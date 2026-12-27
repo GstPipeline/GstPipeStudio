@@ -200,11 +200,12 @@ Outcome package(engine::Catalog& catalog, const Order& order,
       return failed(*why);
     }
   }
-  const auto built = os::Build({source,
-                                made,
-                                {{"GPS_PACKAGE_KIT_DIR", places.kit}},
-                                {"gstreamer-1.0", "gstreamer-base-1.0"}},
-                               line, stop);
+  const auto built = os::Build(
+      {source,
+       made,
+       {{"GPS_PACKAGE_KIT_DIR", places.kit}},
+       {"gstreamer-1.0", "gstreamer-base-1.0", "gstreamer-video-1.0"}},
+      line, stop);
   out.diagnostics = built.diagnostics;
   if (built.end != os::BuildResult::End::kOk) {
     return failed(Failure(built.end) + os::Unexplained(built));

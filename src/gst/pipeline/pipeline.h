@@ -47,11 +47,19 @@ struct HostPort {
                      // otherwise the first frame must tell
 };
 
+struct Detection {
+  std::string label;
+  double confidence;
+  std::int64_t track_id, source_id, left, top, width, height, class_id;
+};
+
 struct Frame {  // the data is valid during the call only
   const std::uint8_t* data = nullptr;
   std::size_t size = 0;
   std::uint64_t pts_ns = 0, duration_ns = 0;  // duration_ns 0: not known
   std::string caps;                           // to push: "" = as before
+  std::uint64_t request_id = 0;               // 0: absent or ambiguous
+  std::vector<Detection> objects{};
 };
 using FrameFn = std::function<void(const Frame&)>;
 
@@ -213,9 +221,9 @@ class LivePipeline {
   std::optional<std::string> Push(
       const std::string& sink_port,
       const Frame& frame);  // why not; from any thread
-  void OnFrame(const std::string& src_port,
-               FrameFn fn);  // called on a GStreamer thread, not after Stop();
-                             // empty: nobody
+  void OnFrame(const std::string& src_port, FrameFn fn,
+               bool metadata_only = false);  // called on a GStreamer thread,
+                                             // not after Stop(); empty: nobody
 
   void Stop();  // NULL; afterwards no handler runs; idempotent
 

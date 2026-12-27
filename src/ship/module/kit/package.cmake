@@ -1,7 +1,7 @@
 # package.cmake – how a packaged pipeline is built: gps_packaged_pipeline(<name> <source>) makes lib<name>.so.
 # <source> is one GPS_PACKAGED_PIPELINE of module.h. This file and all it needs are in one folder, the kit.
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GPS_PACKAGE_GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-base-1.0)
+pkg_check_modules(GPS_PACKAGE_GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-base-1.0 gstreamer-video-1.0)
 find_package(Threads REQUIRED)
 set(GPS_PACKAGE_KIT ${CMAKE_CURRENT_LIST_DIR})
 

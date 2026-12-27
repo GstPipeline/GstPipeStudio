@@ -1176,8 +1176,9 @@ std::optional<std::string> LivePipeline::Push(const std::string& sink_port,
   return impl_->frames->Push(sink_port, frame);
 }
 
-void LivePipeline::OnFrame(const std::string& src_port, FrameFn fn) {
-  impl_->frames->OnFrame(src_port, std::move(fn));
+void LivePipeline::OnFrame(const std::string& src_port, FrameFn fn,
+                           bool metadata_only) {
+  impl_->frames->OnFrame(src_port, std::move(fn), metadata_only);
 }
 
 void LivePipeline::Stop() { impl_->Stop(); }

@@ -18,6 +18,7 @@
 #include <gst/gst.h>
 
 #include "gst/pipeline/pipeline.h"
+#include "gst/pretend/pretend.h"
 #include "model/plan/plan.h"
 #include "testing/check.h"
 
@@ -104,6 +105,50 @@ int main(int argc, char** argv) {
   gst::Options open;
   open.host_ports = {{"in", "id", "sink", false, "ANY"},
                      {"out", "id", "src", true, "ANY"}};
+
+  {
+    Plan drop;
+    drop.elements = {El("id", "identity", {{"drop-probability", "1"}})};
+    auto p = Make(drop, open);
+    std::atomic<int> count{0};
+    p->OnFrame("out", [&](const gst::Frame&) { ++count; });
+    GPS_CHECK(p->Play());
+    std::uint8_t byte = 1;
+    gst::Frame frame{&byte, 1, 42, 0, kCaps};
+    frame.request_id = 8;
+    GPS_CHECK(!p->Push("in", frame));
+    GPS_CHECK_EQ(Finish(*p), std::string("eos"));
+    GPS_CHECK_EQ(count.load(), 0);
+  }
+  {
+    gst::AddPretendDetector();
+    auto detector = filter;
+    detector.elements.front().factory = "pretenddetector";
+    std::vector<gst::Detection> objects;
+    std::vector<std::uint64_t> ids;
+    std::mutex mutex;
+    auto p = Make(detector, open);
+    p->OnFrame("out", [&](const gst::Frame& result) {
+      std::lock_guard<std::mutex> lock(mutex);
+      ids.push_back(result.request_id);
+      objects = result.objects;
+    });
+    GPS_CHECK(p->Play());
+    std::vector<std::uint8_t> data(320 * 240 * 3);
+    gst::Frame frame{
+        data.data(), data.size(), 42, 0,
+        "video/x-raw,format=BGR,width=320,height=240,framerate=30/1"};
+    for (auto id : {10, 11, 0}) {
+      frame.request_id = id;
+      GPS_CHECK(!p->Push("in", frame));
+    }
+    GPS_CHECK_EQ(Finish(*p), std::string("eos"));
+    std::lock_guard<std::mutex> lock(mutex);
+    GPS_CHECK(ids == std::vector<std::uint64_t>({10, 11, 0}));
+    GPS_CHECK(objects.size() == 3 && objects[0].label == "person" &&
+              objects[0].track_id == 1 && objects[0].width > 0 &&
+              objects[0].confidence > 0.9);
+  }
 
   // Twenty frames in, the same twenty out: bytes, times, caps; a format that
   // changes on the way.

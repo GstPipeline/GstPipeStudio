@@ -35,7 +35,7 @@ class Frames {
                   by_name);  // the plan is built: the ends are live now
 
   std::optional<std::string> Push(const std::string& port, const Frame& frame);
-  void OnFrame(const std::string& port, FrameFn fn);
+  void OnFrame(const std::string& port, FrameFn fn, bool metadata_only = false);
   void End();  // no more frames come in
 
  private:

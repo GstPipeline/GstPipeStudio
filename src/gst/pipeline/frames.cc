@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/frames.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -10,12 +11,34 @@
 #include <utility>
 #include <vector>
 
+#include <gps_elem/objects.h>
+
 #include "gst/base/gst.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/plan/plan.h"
 
 namespace gps::gst {
 namespace {
+
+// Keep identity separate from stream time. A transform may discard metadata.
+// Reject multiple markers rather than guessing which input produced a result.
+constexpr const char* kRequest = "timestamp/x-gps-request";
+std::uint64_t RequestOf(GstBuffer* buffer) {
+  gpointer state = nullptr;
+  std::uint64_t id = 0;
+  while (auto* meta = gst_buffer_iterate_meta_filtered(
+             buffer, &state, GST_REFERENCE_TIMESTAMP_META_API_TYPE)) {
+    const auto* ref = reinterpret_cast<const GstReferenceTimestampMeta*>(meta);
+    if (!gst_caps_is_fixed(ref->reference) ||
+        !gst_structure_has_name(gst_caps_get_structure(ref->reference, 0),
+                                kRequest)) {
+      continue;
+    }
+    if (id || !ref->timestamp) return 0;
+    id = ref->timestamp;
+  }
+  return id;
+}
 
 // Core plumbing named like the temporary end's.
 const char* const kIn = "appsrc";
@@ -49,7 +72,8 @@ struct Frames::Port {
   GstElement* end = nullptr;  // the pipeline's; it outlives this
   std::mutex mutex;           // of what follows
   std::string caps;           // sink port: what the appsrc was last told
-  FrameFn fn;                 // src port
+  bool metadata_only = false;
+  FrameFn fn;  // src port
 
   bool SetCaps(const std::string& text) {
     const Caps parsed(text);
@@ -63,13 +87,24 @@ struct Frames::Port {
                         gpointer self) {
     Port* port = static_cast<Port*>(self);
     FrameFn fn;
+    bool metadata_only = false;
     {
       std::lock_guard<std::mutex> lock(port->mutex);
       fn = port->fn;
+      metadata_only = port->metadata_only;
     }
-    GstMapInfo map;
-    if (!fn || !gst_buffer_map(buffer, &map, GST_MAP_READ)) return;
+    GstMapInfo map{};
+    if (!fn ||
+        (!metadata_only && !gst_buffer_map(buffer, &map, GST_MAP_READ))) {
+      return;
+    }
     Frame frame;
+    frame.request_id = RequestOf(buffer);
+    for (const auto& obj : elem::foundObjects(buffer)) {
+      frame.objects.push_back({obj.label, obj.confidence, obj.id, obj.source,
+                               obj.left, obj.top, obj.width, obj.height,
+                               obj.class_id});
+    }
     frame.data = map.data;
     frame.size = map.size;
     if (GST_BUFFER_PTS_IS_VALID(buffer)) frame.pts_ns = GST_BUFFER_PTS(buffer);
@@ -81,7 +116,7 @@ struct Frames::Port {
       gst_caps_unref(caps);
     }
     fn(frame);
-    gst_buffer_unmap(buffer, &map);
+    if (!metadata_only) gst_buffer_unmap(buffer, &map);
   }
 };
 
@@ -150,6 +185,16 @@ std::optional<std::string> Frames::Push(const std::string& name,
   GstBuffer* buffer = gst_buffer_new_allocate(nullptr, frame.size, nullptr);
   if (!buffer) return "no memory for the frame";
   gst_buffer_fill(buffer, 0, frame.data, frame.size);
+  if (frame.request_id) {
+    GstCaps* reference = gst_caps_new_empty_simple(kRequest);
+    auto* marker = gst_buffer_add_reference_timestamp_meta(
+        buffer, reference, frame.request_id, GST_CLOCK_TIME_NONE);
+    gst_caps_unref(reference);
+    if (!marker) {
+      gst_buffer_unref(buffer);
+      return "Cannot attach request ID.";
+    }
+  }
   GST_BUFFER_PTS(buffer) = frame.pts_ns;
   if (frame.duration_ns) GST_BUFFER_DURATION(buffer) = frame.duration_ns;
   GstFlowReturn flow = GST_FLOW_ERROR;
@@ -161,11 +206,12 @@ std::optional<std::string> Frames::Push(const std::string& name,
   return std::nullopt;
 }
 
-void Frames::OnFrame(const std::string& name, FrameFn fn) {
+void Frames::OnFrame(const std::string& name, FrameFn fn, bool metadata_only) {
   const auto it = ports_.find(name);
   if (it == ports_.end() || !it->second->what.is_src) return;
   std::lock_guard<std::mutex> lock(it->second->mutex);
   it->second->fn = std::move(fn);
+  it->second->metadata_only = metadata_only;
 }
 
 void Frames::End() {
