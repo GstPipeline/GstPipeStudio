@@ -1,12 +1,12 @@
 <section class="hero">
   <h1>GStreamer pipelines you can see</h1>
-  <p class="lead">Drag elements together, or paste a gst-launch line. See which link does not fit and which element is slow. Then hand the
-  result over as a library.</p>
+  <p class="lead">Drag elements together or paste a gst-launch line — including NVIDIA DeepStream. See which link does not fit, find which
+  element is slow, and ship the result as a Python or C++ library.</p>
   <div class="do">
     <a class="button main" href="{{root}}guide/install/">Download for Ubuntu</a>
     <a class="button" href="{{root}}guide/first-pipeline/">Your first pipeline, in five minutes</a>
   </div>
-  {{not-yet}}<p class="note">Free and open. No account, and it sends nothing anywhere.</p>
+  {{not-yet}}<p class="note">Free and open. No account, works offline, and sends nothing anywhere.</p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="{{root}}media/window-dark.webp">
     <img class="window" src="{{root}}media/window-light.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
@@ -33,8 +33,10 @@
 
 <section class="step">
   <h2>“Internal data stream error.” Where, though?</h2>
-  <p>It is the message everybody meets. GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio starts the
-  pipeline unseen after every change, follows the data to <strong>the link that refused it</strong>, and says what belongs there.</p>
+  <p>It is the message everybody meets. GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio checks the
+  pipeline unseen in a separate worker process after every change — so a crashing plugin never takes the window down and file or network sinks
+  are never written — follows the data to <strong>the link that refused it</strong>, and says what belongs there, including GPU/CPU memory
+  mismatches (<code>memory:NVMM</code>).</p>
   <div class="exhibit pair">
     <figure class="same" style="margin:0"><figcaption>A video to small pictures, for a detector</figcaption>
 <pre>filesrc location=film.mp4 ! qtdemux ! h264parse ! avdec_h264 ! videoscale ! video/x-raw,format=RGB,width=320 ! fakesink</pre></figure>
@@ -57,8 +59,8 @@ streaming stopped, reason not-negotiated (-4)</pre></figure>
 
 <section class="step">
   <h2>It plays, but it stutters. Which element is it?</h2>
-  <p>Press Run, and every box shows how long it works on a picture and how many pass each second. <strong>One sentence says which one holds the
-  rest up</strong>, and what usually helps.</p>
+  <p>Press Run, and every box shows how long it works on a picture, live latency, queue drops and how many pictures pass each second.
+  <strong>One sentence says which one holds the rest up</strong>, and what usually helps.</p>
   <div class="exhibit">
     <p class="said-first">identity_4 cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through.</p>
     <div style="overflow-x:auto">
@@ -79,33 +81,48 @@ streaming stopped, reason not-negotiated (-4)</pre></figure>
 
 <section class="step">
   <h2>It works on your screen. Now it has to work in your product</h2>
-  <p>A pipeline is one small text file. Run it as it is, use it as an element of its own, or turn it into <strong>a shared library that needs
-  no GstPipeStudio</strong> where it runs.</p>
+  <p>A pipeline is one small text file. Run it as it is, use it as a GStreamer element in any language, or export <strong>a shared library for
+  Python and C++ that needs no GstPipeStudio</strong> where it runs. Name its ports once, match each request to its result, read AI detections
+  without copying pixels, and pull live per-element metrics — on Ubuntu PCs or ARM / Jetson (<code>aarch64</code>), without linking GStreamer
+  or Qt.</p>
   <div class="exhibit">
     <div class="tabs" role="tablist" aria-label="Ways to use a pipeline">
+      <button type="button" role="tab" aria-controls="ship-python">In Python</button>
+      <button type="button" role="tab" aria-controls="ship-cpp">In C++</button>
       <button type="button" role="tab" aria-controls="ship-run">In a terminal</button>
       <button type="button" role="tab" aria-controls="ship-element">As an element</button>
-      <button type="button" role="tab" aria-controls="ship-cpp">In C++</button>
     </div>
+    <div class="tab" id="ship-python" role="tabpanel"><pre><span class="c"># gps-ship detector.conf detector ./exported --port videoconvert_0.sink=image --port nvinfer_0.src=detections</span>
+<span class="k">from</span> gps_runtime <span class="k">import</span> Pipeline
+
+<span class="k">with</span> Pipeline(<span class="s">"./exported/libdetector.so"</span>, metadata_only=True) <span class="k">as</span> pipe:
+    pipe.start()
+    result = pipe.process(<span class="s">"image"</span>, <span class="s">"detections"</span>, image, timeout_ms=2000)
+    <span class="k">for</span> obj <span class="k">in</span> result.objects:
+        print(obj.label, obj.confidence, obj.track_id)
+    print(pipe.metrics())</pre></div>
+    <div class="tab" id="ship-cpp" role="tabpanel"><pre><span class="c">// gps-ship detector.conf detector ./exported --port videoconvert_0.sink=image --port nvinfer_0.src=detections</span>
+std::string why;
+auto pipe = gps::runtime::Pipeline::open(<span class="s">"./exported/libdetector.so"</span>, &amp;why);
+pipe-&gt;enableMetadataReader(<span class="s">"detections"</span>);
+pipe-&gt;start(&amp;why);
+auto result = pipe-&gt;process(<span class="s">"image"</span>, <span class="s">"detections"</span>, input, 2000, &amp;why);
+auto snap = pipe-&gt;metrics(); <span class="c">// per-element time, latency and drops</span></pre></div>
     <div class="tab" id="ship-run" role="tabpanel"><pre><span class="c"># the address was made a parameter in the window</span>
 gps-run door.conf address=rtsp://192.168.1.10/stream1</pre></div>
     <div class="tab" id="ship-element" role="tabpanel"><pre><span class="c"># every .conf in this folder is an element with the file's name</span>
 export GPS_PIPELINE_PATH=~/pipelines
 gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink</pre></div>
-    <div class="tab" id="ship-cpp" role="tabpanel"><pre><span class="c">// gps-ship door.conf door_camera ./door</span>
-std::string why;
-auto camera = gps::runtime::Pipeline::open(<span class="s">"./libdoor_camera.so"</span>, &amp;why);
-camera-&gt;setParam(<span class="s">"address"</span>, <span class="s">"rtsp://192.168.1.10/stream1"</span>, &amp;why);
-camera-&gt;setFrameCallback(<span class="s">"src"</span>, onPicture);
-camera-&gt;start(&amp;why);</pre></div>
   </div>
   <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
 </section>
 
 <section class="step">
   <h2>No element does what you need? Make one, without C++</h2>
-  <p>Pull blocks together and say what happens to a picture. GstPipeStudio writes the GStreamer plugin around it, compiles it and shows before
-  and after beside each other. <strong>Blocks, script and C++ are the same file</strong>: change one and the others follow.</p>
+  <p>Pull blocks together or write a few lines of script. GstPipeStudio compiles it into a native C++ GStreamer plugin (<code>.so</code>)
+  with no GObject boilerplate and shows before and after beside each other. <code>f.objects()</code> automatically reads detected objects
+  and tracker IDs from NVIDIA DeepStream (<code>NvDsBatchMeta</code>) or standard GStreamer ROI metadata. <strong>Blocks, script and C++
+  are the same file</strong>: change one and the others follow.</p>
   <div class="exhibit">
     <div class="tabs" role="tablist" aria-label="Three views of one element">
       <button type="button" role="tab" aria-controls="el-blocks">Blocks</button>
@@ -135,8 +152,9 @@ camera-&gt;start(&amp;why);</pre></div>
 
 <section class="step">
   <h2>Ask an AI, and watch it work</h2>
-  <p>Claude, Codex and other helpers that speak MCP work on the pipeline in front of you. They see the elements your computer really has and get
-  GStreamer's own answer to each check, <strong>so they need not guess</strong>. Every change is one step, and Ctrl+Z takes it back.</p>
+  <p>Claude Code, Codex and other helpers that speak MCP work on the pipeline in front of you — and can scaffold and compile custom elements
+  too. They see the elements your computer really has and get GStreamer's own answer to each check, <strong>so they need not guess</strong>.
+  Every change is one step, and Ctrl+Z takes it back.</p>
   <div class="exhibit talk">
     <p class="you">Put the time on the picture, and tell me if the pipeline keeps up.</p>
     <ol>
