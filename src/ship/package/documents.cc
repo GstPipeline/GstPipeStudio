@@ -162,6 +162,15 @@ std::string GuideText(const Manifest& m, const doc::Shareable& shown) {
       "Keep calls on one thread. For callbacks use `on_frame` or `on_log` "
       "and call `dispatch()` regularly. The default reader keeps only the "
       "latest frame. NumPy arrays use packed CPU video.\n";
+  if (!m.ports.empty()) {
+    doc +=
+        "\nRead detections from `frame.objects`. Use "
+        "`Pipeline(path, metadata_only=True)` to skip pixel copies. "
+        "For a dedicated one-to-one filter, use "
+        "`pipe.process(input_port, output_port, data, caps=caps)`. "
+        "It waits for a matching `request_id` and times out if the "
+        "filter drops the request marker.\n";
+  }
   doc +=
       "\n## C++ Host Usage (`gps::runtime::Pipeline`)\n\n```cpp\n"
       "auto pipe = gps::runtime::Pipeline::open(\"./" +
@@ -175,6 +184,9 @@ std::string GuideText(const Manifest& m, const doc::Shareable& shown) {
       "With CMake, add `add_subdirectory(path/to/export/cpp)` and link "
       "`GpsRuntimeSdk::Runtime`. Call `enableFrameReader(port)` before "
       "starting to read the newest frame with `readFrame(port, 1000)`.\n\n"
+      "Use `enableMetadataReader(port)` to receive detections without "
+      "pixels. For a one-to-one filter, `process(input, output, frame, "
+      "1000, &err)` returns a matching frame or an empty optional.\n\n"
       "Build `example_host.cpp`:\n```sh\n"
       "g++ -std=c++17 example_host.cpp src/pipeline.cpp -Iinclude -ldl "
       "-lpthread -o example_host\n"

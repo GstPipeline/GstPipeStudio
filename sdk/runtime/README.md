@@ -105,6 +105,22 @@ image, including a cropped view. Use `gps::runtime::toBgr(*frame)` to copy
 an owned frame to a Mat. An empty Mat means the output is not standard
 CPU BGR video. Set the output format to BGR inside the pipeline.
 
+## Match a request
+
+For an exported one-to-one filter with ports named `image` and `detections`,
+call `pipe->enableMetadataReader("detections")` before starting to skip
+pixel copies. After starting, pass a Frame containing your bytes and exact
+caps to `pipe->process("image", "detections", input, 1000, &why)`.
+Read `result->requestId` and `result->objects` on success. Each Detection
+has a label, confidence, pixel rectangle, sourceId, classId and trackId.
+
+Use one request at a time and reserve that output for matching. A missing
+marker causes a timeout. An empty optional reports failure through `why`.
+For older packages check `supportsResults()` and re-export if needed.
+The C interface exposes this capability separately via `GPS_RESULTS_SYMBOL`.
+Keep request IDs unique within a handle and reserve 0 and UINT64_MAX.
+Copy results before returning from a C callback.
+
 ## CMake
 
 For a pipeline export under `vendor/camera`, use

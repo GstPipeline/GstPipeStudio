@@ -150,6 +150,84 @@ and exact caps. In C++ enable the reader with `enableFrameReader("id_src")`
 before starting. Call `readFrame("id_src", 1000)` for an owned frame.
 Both readers keep only the newest frame by default.
 
+### Name the interface and match each request
+
+In the export dialog, give open pads names your application can keep even
+when you replace the underlying elements. The names apply to this export.
+The source document and the GStreamer plugin's pad names stay unchanged.
+To repeat the export, pass one `--port element.pad=name` per rename.
+
+```sh
+gps-import --output filter.conf "identity"
+gps-ship filter.conf preview ./exported --port identity_0.sink=image --port identity_0.src=result
+```
+
+This filter echoes its input. Run the Python example with
+`PYTHONPATH=./exported/python` or use the installed SDK.
+
+```python
+from gps_runtime import Pipeline
+
+with Pipeline("./exported/libpreview.so") as pipe:
+    pipe.start()
+    result = pipe.process("image", "result", b"hello",
+                          caps="application/x-test", timeout_ms=1000)
+    print(result.request_id, result.data, result.objects)
+```
+
+The equivalent C++ code uses an owned frame.
+
+```cpp
+#include <iostream>
+#include "gps_runtime/pipeline.hpp"
+
+int main() {
+    std::string why;
+    auto pipe = gps::runtime::Pipeline::open("./exported/libpreview.so", &why);
+    if (!pipe || !pipe->start(&why)) { std::cerr << why; return 1; }
+    gps::runtime::Frame input;
+    input.data = {'h', 'e', 'l', 'l', 'o'};
+    input.caps = "application/x-test";
+    auto result = pipe->process("image", "result", input, 1000, &why);
+    if (!result) { std::cerr << why; return 1; }
+    std::cout << result->requestId << " " << result->objects.size() << "\n";
+}
+```
+
+Use `process` for a dedicated one-to-one output. Keep one request in flight
+and avoid other readers on that port. Each call sends a fresh marker,
+independent of presentation time. A missing or ambiguous marker has ID 0.
+If no matching result arrives, Python raises `TimeoutError` and C++ returns
+an empty optional with an error message. A timeout does not cancel work.
+For older exports check `supports_results` or `supportsResults()` and
+re-export to enable matching. Existing streaming calls still work.
+
+### Read detections without copying pixels
+
+For a camera pipeline, expose the output carrying detector metadata as
+`detections`. Start with the detector's own output before any encoder.
+
+```python
+with Pipeline("./libtraffic.so", metadata_only=True) as pipe:
+    pipe.start()
+    for frame in pipe.frames("detections"):
+        for obj in frame.objects:
+            print(obj.source_id, obj.track_id, obj.label, obj.confidence,
+                  obj.class_id, obj.left, obj.top, obj.width, obj.height)
+```
+
+In C++, call `enableMetadataReader("detections")` before starting, then
+`readFrame("detections", 1000)`. Both SDKs own the returned data.
+For C, look up `GPS_RESULTS_SYMBOL` as `GpsGetResultsV1Fn` after opening
+the v1 module. Copy any data you keep before the callback returns.
+
+Objects come from GStreamer regions of interest or DeepStream batch metadata
+when built with DeepStream headers. An empty list can also mean no metadata
+reached this port. Unknown class, track and confidence values use -1.
+Boxes are in pixels. Source IDs default to 0. A track ID follows an object
+across frames. A request ID identifies a host input. For batches, read the
+objects by source and avoid assuming that one request represents every image.
+
 ## Which one
 
 | | Needs GstPipeStudio there | Good for |
