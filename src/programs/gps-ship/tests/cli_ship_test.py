@@ -156,7 +156,7 @@ try:
     code, _, err = run("gst-launch-1.0", "-q", "test_export", "frames=2", GST_PLUGIN_PATH=out)
     check_eq(code, 0, f"gst-launch: {err[-300:]}")
     names = run("nm", "-D", "--defined-only", d["library"])[1].split()[2::3]
-    check_eq(sorted(names), ["gps_pipeline_get_module_v1", "gst_plugin_test_export_get_desc"], "all it exports")
+    check_eq(sorted(names), ["gps_pipeline_get_module_v1", "gps_pipeline_get_results_v1", "gst_plugin_test_export_get_desc"], "all it exports")
     check("NODELETE" in run("readelf", "-d", d["library"])[1], "stays in memory once loaded")
     check(not re.search(r"gps|libstudio", run("ldd", d["library"])[1].replace("libtest_export", "").replace(tmp, "")), "needs none of us")
 

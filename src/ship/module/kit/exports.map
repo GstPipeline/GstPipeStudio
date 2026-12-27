@@ -2,6 +2,7 @@
 {
     global:
         gps_pipeline_get_module_v1;
+        gps_pipeline_get_results_v1;
         gst_plugin_*_get_desc;
     local:
         *;

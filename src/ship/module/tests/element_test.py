@@ -61,7 +61,7 @@ try:
     check(code == 0 and re.search(r"frames\s+: v\.num-buffers", out), f"does not hang: {err[-300:]}")
 
     out = subprocess.run(["nm", "-D", "--defined-only", os.path.join(packages, "libgpspkgrun.so")], capture_output=True, text=True).stdout
-    check_eq(sorted(line.split()[-1] for line in out.splitlines()), ["gps_pipeline_get_module_v1", "gst_plugin_gpspkgrun_get_desc"], "all it exports")
+    check_eq(sorted(line.split()[-1] for line in out.splitlines()), ["gps_pipeline_get_module_v1", "gps_pipeline_get_results_v1", "gst_plugin_gpspkgrun_get_desc"], "all it exports")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 sys.exit(finish("element_test"))

@@ -10,6 +10,8 @@
 
 namespace gps::ship {
 
+const void* ResultsFace();  // Optional GpsResultsV1 extension.
+
 // Both read the module's own texts: its manifest (ship.manifest) and its plan
 // (wire).
 const void* ModuleFace(
@@ -21,9 +23,13 @@ const void* PluginFace(const char* manifest,
 }  // namespace gps::ship
 
 // The module's whole source, once per shared library: lib<name>.so. The names
-// of both functions are their finders': gps::runtime::Pipeline::open and
+// are fixed by gps::runtime::Pipeline::open and
 // GStreamer's plugin loader.
 #define GPS_PACKAGED_PIPELINE(name, manifest, plan)             \
+  extern "C" __attribute__((visibility("default"))) const void* \
+  gps_pipeline_get_results_v1() {                               \
+    return ::gps::ship::ResultsFace();                          \
+  }                                                             \
   extern "C" __attribute__((visibility("default"))) const void* \
   gps_pipeline_get_module_v1() {                                \
     return ::gps::ship::ModuleFace(manifest, plan);             \

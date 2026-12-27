@@ -94,6 +94,31 @@ typedef struct GpsPipelineModuleV1 {
 
 typedef const GpsPipelineModuleV1* (*GpsPipelineGetModuleV1Fn)(void);
 
+// Optional extension. Resolve independently, after opening the v1 module.
+// Callback data (including strings) belongs to the module until return.
+typedef struct GpsRuntimeDetection {
+    const char* label;
+    double confidence;
+    int64_t track_id, source_id, left, top, width, height, class_id;
+} GpsRuntimeDetection;
+
+typedef struct GpsRuntimeResult {
+    GpsRuntimeFrame frame;
+    uint64_t request_id;  // 0 means no unique marker survived
+    const GpsRuntimeDetection* objects;
+    size_t object_count;
+} GpsRuntimeResult;
+
+typedef void (*GpsResultCallback)(const char*, const GpsRuntimeResult*, void*);
+typedef struct GpsResultsV1 {
+    int (*push)(GpsPipelineHandle*, const char*, const uint8_t*, size_t, uint64_t pts_ns,
+                const char* caps, uint64_t request_id, char*, size_t);
+    // Replaces the frame callback on this port, including a legacy callback.
+    void (*subscribe)(GpsPipelineHandle*, const char*, GpsResultCallback, void*, int metadata_only);
+} GpsResultsV1;
+typedef const GpsResultsV1* (*GpsGetResultsV1Fn)(void);
+#define GPS_RESULTS_SYMBOL "gps_pipeline_get_results_v1"
+
 #define GPS_PIPELINE_MODULE_SYMBOL "gps_pipeline_get_module_v1"
 
 #ifdef __cplusplus

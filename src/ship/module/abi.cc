@@ -38,14 +38,28 @@ const Self* g_self =
 struct Callback {
   GpsRuntimeFrameCallback call = nullptr;
   void* user = nullptr;
+  GpsResultCallback result = nullptr;
+  bool metadata_only = false;
 };
 
 gps::gst::FrameFn frame_fn(const std::string& port, Callback cb) {
-  if (!cb.call) return {};
+  if (!cb.call && !cb.result) return {};
   return [port, cb](const gps::gst::Frame& f) {
     const GpsRuntimeFrame frame{f.data, f.size, f.pts_ns, f.duration_ns,
                                 f.caps.c_str()};
-    cb.call(port.c_str(), &frame, cb.user);
+    if (!cb.result) {
+      cb.call(port.c_str(), &frame, cb.user);
+      return;
+    }
+    std::vector<GpsRuntimeDetection> objects;
+    objects.reserve(f.objects.size());
+    for (const auto& o : f.objects) {
+      objects.push_back({o.label.c_str(), o.confidence, o.track_id, o.source_id,
+                         o.left, o.top, o.width, o.height, o.class_id});
+    }
+    const GpsRuntimeResult result{frame, f.request_id, objects.data(),
+                                  objects.size()};
+    cb.result(port.c_str(), &result, cb.user);
   };
 }
 
@@ -114,7 +128,7 @@ struct GpsPipelineHandle {
       live->pipeline().SetParam(name, text);
     }
     for (const auto& [port, cb] : frames) {
-      live->pipeline().OnFrame(port, frame_fn(port, cb));
+      live->pipeline().OnFrame(port, frame_fn(port, cb), cb.metadata_only);
     }
     return true;
   }
@@ -238,9 +252,9 @@ int GetParam(GpsPipelineHandle* h, const char* name, char* out, size_t cap) {
   });
 }
 
-int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
-              size_t size, uint64_t pts_ns, const char* caps, char* err,
-              size_t cap) {
+int PushTagged(GpsPipelineHandle* h, const char* port, const uint8_t* data,
+               size_t size, uint64_t pts_ns, const char* caps,
+               uint64_t request_id, char* err, size_t cap) {
   return answer(err, cap, [&]() -> Why {
     if (!h) return "";
     if (!FindPort(port, false)) {
@@ -249,6 +263,8 @@ int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
     const auto live = h->current();
     if (!live) return h->why();
     gps::gst::Frame frame;
+    if (request_id == UINT64_MAX) return "Reserved request ID.";
+    frame.request_id = request_id;
     frame.data = data;
     frame.size = size;
     frame.pts_ns = pts_ns;
@@ -257,17 +273,31 @@ int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
   });
 }
 
-void SetFrameCallback(GpsPipelineHandle* h, const char* port,
-                      GpsRuntimeFrameCallback call, void* user) {
+int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
+              size_t size, uint64_t pts_ns, const char* caps, char* err,
+              size_t cap) {
+  return PushTagged(h, port, data, size, pts_ns, caps, 0, err, cap);
+}
+
+void Subscribe(GpsPipelineHandle* h, const char* port, Callback cb) {
   answer([&]() -> Why {
     if (!h || !FindPort(port, true)) return "";
     std::lock_guard<std::mutex> lock(h->state);
-    h->frames[port] = {call, user};
+    h->frames[port] = cb;
     if (h->live) {
-      h->live->pipeline().OnFrame(port, frame_fn(port, {call, user}));
+      h->live->pipeline().OnFrame(port, frame_fn(port, cb), cb.metadata_only);
     }
     return std::nullopt;
   });
+}
+
+void SetFrameCallback(GpsPipelineHandle* h, const char* port,
+                      GpsRuntimeFrameCallback call, void* user) {
+  Subscribe(h, port, {call, user});
+}
+void SetResultCallback(GpsPipelineHandle* h, const char* port,
+                       GpsResultCallback call, void* user, int metadata_only) {
+  Subscribe(h, port, {nullptr, user, call, metadata_only != 0});
 }
 
 void SetLogCallback(GpsPipelineHandle* h, GpsRuntimeLogCallback call,
@@ -343,6 +373,11 @@ struct Module {  // the manifest as the C tables; its texts are the Self's
 };
 
 }  // namespace
+
+const void* gps::ship::ResultsFace() {
+  static const GpsResultsV1 kResults{PushTagged, SetResultCallback};
+  return &kResults;
+}
 
 const void* gps::ship::ModuleFace(const char* manifest, const char* plan) {
   g_self = self(manifest, plan);
