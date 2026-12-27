@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <type_traits>
 
@@ -58,6 +59,41 @@ bool DrawsWithX(GstObject* sink) {
   return true;
 }
 
+// An external window handle makes ximagesink prepend that window's 320x240 size
+// to GST_QUERY_CAPS, which tricks an upstream videoscale into shrinking to it.
+// Snapshot the sink's caps before set_window_handle and serve them on
+// GST_QUERY_CAPS so validation sees the same resolution a real run does.
+GstPadProbeReturn KeepNaturalCaps(GstPad*, GstPadProbeInfo* info,
+                                  gpointer data) {
+  GstQuery* query = GST_PAD_PROBE_INFO_QUERY(info);
+  if (GST_QUERY_TYPE(query) != GST_QUERY_CAPS) return GST_PAD_PROBE_OK;
+  GstCaps* filter = nullptr;
+  gst_query_parse_caps(query, &filter);
+  auto* natural = static_cast<GstCaps*>(data);
+  GstCaps* result =
+      filter != nullptr
+          ? gst_caps_intersect_full(filter, natural, GST_CAPS_INTERSECT_FIRST)
+          : gst_caps_ref(natural);
+  gst_query_set_caps_result(query, result);
+  gst_caps_unref(result);
+  return GST_PAD_PROBE_HANDLED;
+}
+
+void PreserveCaps(GstObject* sink) {
+  if (!GST_IS_ELEMENT(sink)) return;
+  GstPad* pad = gst_element_get_static_pad(GST_ELEMENT(sink), "sink");
+  if (pad == nullptr) return;
+  GstCaps* natural = gst_pad_query_caps(pad, nullptr);
+  if (natural != nullptr && !gst_caps_is_empty(natural)) {
+    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_QUERY_DOWNSTREAM,
+                      &KeepNaturalCaps, natural,
+                      reinterpret_cast<GDestroyNotify>(gst_caps_unref));
+  } else if (natural != nullptr) {
+    gst_caps_unref(natural);
+  }
+  gst_object_unref(pad);
+}
+
 }  // namespace
 
 struct Unseen::Impl {
@@ -67,9 +103,11 @@ struct Unseen::Impl {
   Xlib x;
   void* display = nullptr;
   int windows = 0;
+  std::set<GstObject*> handled;
 
-  XId Window() {
+  XId Window(GstObject* sink) {
     const std::lock_guard<std::mutex> lock(mutex);
+    if (!handled.insert(sink).second) return 0;
     if (!tried) {
       tried = true;
       if (x.Load()) display = x.open(nullptr);
@@ -90,8 +128,9 @@ struct Unseen::Impl {
     }
     GstObject* sink = GST_MESSAGE_SRC(message);
     if (!GST_IS_VIDEO_OVERLAY(sink) || !DrawsWithX(sink)) return GST_BUS_PASS;
-    const auto window = static_cast<Impl*>(self)->Window();
+    const auto window = static_cast<Impl*>(self)->Window(sink);
     if (window == 0) return GST_BUS_PASS;  // it opens its own
+    PreserveCaps(sink);
     gst_video_overlay_set_window_handle(GST_VIDEO_OVERLAY(sink), window);
     gst_message_unref(message);
     return GST_BUS_DROP;
