@@ -15,7 +15,7 @@ In a terminal:
 gps-import --output webcam.conf "v4l2src ! videoconvert ! autovideosink"
 ```
 
-No GStreamer at hand? The [viewer](https://mevlt01001.github.io/GstPipeStudio/view/) on the website draws a command in
+No GStreamer at hand? The [viewer](https://gstpipeline.github.io/GstPipeStudio/view/) on the website draws a command in
 your browser. What you type stays there.
 
 ## A command that does not work

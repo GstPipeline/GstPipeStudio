@@ -25,8 +25,8 @@ import markdown
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
-SITE = 'https://mevlt01001.github.io/GstPipeStudio/'
-CODE = 'https://github.com/mevlt01001/GstPipeStudio/blob/main/'
+SITE = 'https://gstpipeline.github.io/GstPipeStudio/'
+CODE = 'https://github.com/GstPipeline/GstPipeStudio/blob/main/'
 TITLE = 'GstPipeStudio'
 
 GUIDE = [
@@ -148,11 +148,16 @@ class Site:
     lost = path.endswith('.html')
     root = ('/' + SITE.split('/', 3)[3] if lost else
             '../' * path.count('/') or './')
+    extra_head = ''
+    if kind == 'first':
+      extra_head = (f'<link rel="stylesheet" href="{root}home.css">\n'
+                    f'<script defer src="{root}view.js"></script>\n')
+    elif kind == 'viewer':
+      extra_head = f'<script defer src="{root}view.js"></script>\n'
     values = {'root': root, 'site': SITE, 'url': SITE + path, 'kind': kind,
               'title': html.escape(title),
               'description': html.escape(description),
-              'scripts': (f'<script defer src="{root}view.js"></script>\n'
-                          if kind in ('first', 'viewer') else '')}
+              'scripts': extra_head}
     for place in ('guide', 'examples', 'view'):
       here = path.startswith(place + '/')
       values[f'at-{place}'] = ' aria-current="page"' if here else ''
@@ -297,8 +302,10 @@ class Site:
   # ---- the rest
 
   def files(self):
-    for name in ('site.js', 'view.js'):
+    for name in ('site.js', 'view.js', 'home.css', 'branch.js', 'intro.js', 'menu.js'):
       shutil.copy(HERE / name, self.out / name)
+    if (HERE / 'sample').is_dir():
+      shutil.copytree(HERE / 'sample', self.out / 'sample', dirs_exist_ok=True)
     some = next(iter(self.examples.values()))
     # First the picture's own, so that a page can say otherwise.
     (self.out / 'style.css').write_text(
@@ -312,9 +319,16 @@ class Site:
         if file.suffix in ('.png', '.webp', '.mp4', '.svg'):
           shutil.copy(file, media)
     shutil.copy(self.wasm, self.out / 'viewer.wasm')
-    (self.out / 'examples.json').write_text(json.dumps(
-        {n: {'title': e.title, 'text': e.text, 'launch': e.launch}
-         for n, e in self.examples.items()}))
+    ex_json = {n: {'title': e.title, 'text': e.text, 'launch': e.launch}
+               for n, e in self.examples.items()}
+    ex_json.update({
+        'broken': {'launch': 'videotestsrc num-buffers=3 ! video/x-raw,format=I420 ! videoscale ! video/x-raw,format=RGB ! fakesink'},
+        'fixed': {'launch': 'videotestsrc num-buffers=3 ! video/x-raw,format=I420 ! videoscale ! videoconvert ! video/x-raw,format=RGB ! fakesink'},
+        'slow': {'launch': 'videotestsrc is-live=true num-buffers=60 ! video/x-raw,framerate=30/1 ! queue max-size-buffers=5 ! identity sleep-time=80000 ! fakesink'},
+        'fast': {'launch': 'videotestsrc is-live=true num-buffers=60 ! video/x-raw,framerate=30/1 ! queue max-size-buffers=5 ! identity sleep-time=0 ! fakesink'},
+        'demo': {'launch': 'videotestsrc num-buffers=60 ! tee name=t ! queue ! fakesink t. ! queue ! fakesink'},
+    })
+    (self.out / 'examples.json').write_text(json.dumps(ex_json))
     (self.out / '.nojekyll').touch()
     (self.out / 'sitemap.xml').write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset '

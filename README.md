@@ -3,11 +3,11 @@
 <p align="center"><b>GStreamer pipelines you can see.</b><br>
 Build, debug and measure real-time GStreamer and NVIDIA DeepStream pipelines — then ship them as a Python or C++ library. Local, offline, no account.</p>
 <p align="center">
-<a href="https://mevlt01001.github.io/GstPipeStudio/">Website</a> ·
-<a href="https://mevlt01001.github.io/GstPipeStudio/view/">Try the viewer</a> ·
+<a href="https://gstpipeline.github.io/GstPipeStudio/">Website</a> ·
+<a href="https://gstpipeline.github.io/GstPipeStudio/view/">Try the viewer</a> ·
 <a href="docs/guide/README.md">Guide</a> ·
 <a href="examples/README.md">Examples</a> ·
-<a href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Download</a>
+<a href="https://github.com/GstPipeline/GstPipeStudio/releases/latest">Download</a>
 </p>
 
 <p align="center"><img src="docs/media/film.webp" width="960" alt="A gst-launch line is pasted. The link that GStreamer refuses is red. One click puts videoconvert there, and the pipeline plays with its numbers in every box."></p>
@@ -36,7 +36,7 @@ It knows every element you have installed, including [NVIDIA DeepStream](docs/gu
 
 ## Install
 
-Ubuntu 22.04 and 24.04, on a PC or on ARM. Take the [newest package](https://github.com/mevlt01001/GstPipeStudio/releases/latest) for yours:
+Ubuntu 22.04 and 24.04, on a PC or on ARM. Take the [newest package](https://github.com/GstPipeline/GstPipeStudio/releases/latest) for yours:
 
 ```sh
 sudo apt install ./GstPipeStudio-22.04-x86_64.deb
@@ -101,7 +101,7 @@ Neither host app needs GstPipeStudio installed where it runs, and both run on Ub
 
 ## Help and helping
 
-Something does not work, or a sentence was not clear? [Tell us](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose);
+Something does not work, or a sentence was not clear? [Tell us](https://github.com/GstPipeline/GstPipeStudio/issues/new/choose);
 `gps-doctor report` writes most of the report. To change the code, begin with [CONTRIBUTING.md](CONTRIBUTING.md) and
 [Working on GstPipeStudio](docs/development/README.md).
 

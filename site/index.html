@@ -1,37 +1,43 @@
-<section class="hero">
-  <h1>GStreamer pipelines you can see</h1>
-  <p class="lead">Drag elements together or paste a gst-launch line — including NVIDIA DeepStream. See which link does not fit, find which
-  element is slow, and ship the result as a Python or C++ library.</p>
-  <div class="do">
-    <a class="button main" href="{{root}}guide/install/">Download for Ubuntu</a>
-    <a class="button" href="{{root}}guide/first-pipeline/">Your first pipeline, in five minutes</a>
-  </div>
-  {{not-yet}}<p class="note">Free and open. No account, works offline, and sends nothing anywhere.</p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="{{root}}media/window-dark.webp">
-    <img class="window" src="{{root}}media/window-light.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
-  </picture>
+<section class="opening">
+<div class="pitch">
+<h1>Build. Debug.<br>Deploy.</h1>
+<p>Build real-time GStreamer and NVIDIA DeepStream pipelines visually. Find broken links, measure delays and ship your pipeline to Python or C++.</p>
+<div class="actions">
+  <a class="button main" href="{{root}}guide/install/"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Ubuntu</a>
+  <a class="button" href="#try">Try online <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+</div>
+{{not-yet}}<small>Open source <span>·</span> Works offline <span>·</span> No account required</small>
+</div>
+<div class="demo">
+<div class="scenarios" role="group" aria-label="Choose a scenario">
+<button type="button" aria-pressed="true">Detect</button><button type="button" aria-pressed="false">Profile</button><button type="button" aria-pressed="false">Deploy</button>
+<a id="viewer" href="{{root}}view/#example=broken">Open in Viewer ↗</a></div>
+<div class="art"><svg id="branch" viewBox="0 0 640 200" role="img" aria-label="Pipeline example"></svg></div>
+<div class="result"><div aria-live="polite"><strong id="diagnosis"></strong><p id="detail"></p></div><div id="act"></div></div>
+<div id="codebox" hidden></div></div>
 </section>
+<script src="{{root}}branch.js"></script><script src="{{root}}intro.js"></script>
 
-<section class="try canvas" id="try" aria-labelledby="try-title">
-  <div class="inner">
-    <div class="ask"><h2 id="try-title">Try it here: paste a pipeline</h2><p>It is drawn in your browser. What you type stays on this page.</p></div>
-    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line">{{first}}</textarea>
-    <div class="samples">
-      <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
-      <button class="button small" type="button" data-example="four-in-one">Four pictures in one</button>
-      <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
-      <span class="push"><a class="button small" id="larger" href="{{root}}view/{{first-link}}">Open it large</a></span>
-    </div>
-    <div class="drawing" id="drawing">{{first-picture}}</div>
-    <p class="said" id="said" role="status"></p>
-    <noscript><p class="said">To draw one of your own, the page needs JavaScript.</p></noscript>
+<section class="showcase"><div class="wrap">
+<div class="bar">
+  <div class="tabs tour" role="tablist" aria-label="Explore features">
+    <button type="button" role="tab" aria-controls="feature0">Build</button>
+    <button type="button" role="tab" aria-controls="feature1">Debug</button>
+    <button type="button" role="tab" aria-controls="feature2">Profile</button>
+    <button type="button" role="tab" aria-controls="feature3">Extend</button>
+    <button type="button" role="tab" aria-controls="feature4">Deploy</button>
+    <button type="button" role="tab" aria-controls="feature5">AI</button>
+    <button type="button" role="tab" aria-controls="feature6">CLI</button>
   </div>
-</section>
+  <a href="{{root}}guide/first-pipeline/">Quick start <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+</div>
 
-<div class="story">
+<div role="tabpanel" id="feature0"><div class="screens">
+  <img class="window light" src="{{root}}media/window-light.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
+  <img class="window dark" src="{{root}}media/window-dark.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
+</div></div>
 
-<section class="step">
+<div role="tabpanel" id="feature1"><section class="step">
   <h2>“Internal data stream error.” Where, though?</h2>
   <p>It is the message everybody meets. GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio checks the
   pipeline unseen in a separate worker process after every change — so a crashing plugin never takes the window down and file or network sinks
@@ -55,9 +61,9 @@ streaming stopped, reason not-negotiated (-4)</pre></figure>
     <figcaption>A line that GStreamer refuses is pasted, mended with one click and played. 19 seconds, no sound.</figcaption>
   </figure>
   <p class="more"><a href="{{root}}guide/problems/">Mend what a check finds</a></p>
-</section>
+</section></div>
 
-<section class="step">
+<div role="tabpanel" id="feature2"><section class="step">
   <h2>It plays, but it stutters. Which element is it?</h2>
   <p>Press Run, and every box shows how long it works on a picture, live latency, queue drops and how many pictures pass each second.
   <strong>One sentence says which one holds the rest up</strong>, and what usually helps.</p>
@@ -77,9 +83,42 @@ streaming stopped, reason not-negotiated (-4)</pre></figure>
     <p class="finding">It waits that long on purpose: that is its <b>sleep-time</b>. Set it to 0.</p>
   </div>
   <p class="more"><a href="{{root}}guide/slow/">Find what is slow</a></p>
-</section>
+</section></div>
 
-<section class="step">
+<div role="tabpanel" id="feature3"><section class="step">
+  <h2>No element does what you need? Make one, without C++</h2>
+  <p>Pull blocks together or write a few lines of script. GstPipeStudio compiles it into a native C++ GStreamer plugin (<code>.so</code>)
+  with no GObject boilerplate and shows before and after beside each other. <code>f.objects()</code> automatically reads detected objects
+  and tracker IDs from NVIDIA DeepStream (<code>NvDsBatchMeta</code>) or standard GStreamer ROI metadata. <strong>Blocks, script and C++
+  are the same file</strong>: change one and the others follow.</p>
+  <div class="exhibit">
+    <div class="tabs" role="tablist" aria-label="Three views of one element">
+      <button type="button" role="tab" aria-controls="el-blocks">Blocks</button>
+      <button type="button" role="tab" aria-controls="el-script">Script</button>
+      <button type="button" role="tab" aria-controls="el-cpp">C++</button>
+    </div>
+    <div class="tab blocks" id="el-blocks" role="tabpanel">
+      <span class="b" style="--c:#8a6100">when a frame comes</span>
+      <span class="in"><span class="b" style="--c:#1c6fa8">for each object found</span>
+      <span class="in"><span class="b" style="--c:#0f7672">if <span class="v">object's label = person</span></span>
+      <span class="in"><span class="b" style="--c:#1c6fa8">for each pixel of the object</span>
+      <span class="in"><span class="b" style="--c:#4653d9">set <span class="v">red</span> to <span class="v">0</span></span>
+      <span class="b" style="--c:#4653d9">set <span class="v">green</span> to <span class="v">0</span></span>
+      <span class="b" style="--c:#4653d9">set <span class="v">blue</span> to <span class="v">0</span></span></span></span></span></span>
+    </div>
+    <div class="tab" id="el-script" role="tabpanel"><pre><span class="k">on</span> frame(f):
+    <span class="k">for</span> o <span class="k">in</span> f.objects():
+        <span class="k">if</span> o.label == <span class="s">"person"</span>:
+            <span class="k">for</span> p <span class="k">in</span> o.pixels():
+                p.r = 0
+                p.g = 0
+                p.b = 0</pre></div>
+    <div class="tab" id="el-cpp" role="tabpanel"><pre>{{file:hide-people.cpp}}</pre></div>
+  </div>
+  <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
+</section></div>
+
+<div role="tabpanel" id="feature4"><section class="step">
   <h2>It works on your screen. Now it has to work in your product</h2>
   <p>A pipeline is one small text file. Run it as it is, use it as a GStreamer element in any language, or export <strong>a shared library for
   Python and C++ that needs no GstPipeStudio</strong> where it runs. Name its ports once, match each request to its result, read AI detections
@@ -115,42 +154,9 @@ export GPS_PIPELINE_PATH=~/pipelines
 gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink</pre></div>
   </div>
   <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
-</section>
+</section></div>
 
-<section class="step">
-  <h2>No element does what you need? Make one, without C++</h2>
-  <p>Pull blocks together or write a few lines of script. GstPipeStudio compiles it into a native C++ GStreamer plugin (<code>.so</code>)
-  with no GObject boilerplate and shows before and after beside each other. <code>f.objects()</code> automatically reads detected objects
-  and tracker IDs from NVIDIA DeepStream (<code>NvDsBatchMeta</code>) or standard GStreamer ROI metadata. <strong>Blocks, script and C++
-  are the same file</strong>: change one and the others follow.</p>
-  <div class="exhibit">
-    <div class="tabs" role="tablist" aria-label="Three views of one element">
-      <button type="button" role="tab" aria-controls="el-blocks">Blocks</button>
-      <button type="button" role="tab" aria-controls="el-script">Script</button>
-      <button type="button" role="tab" aria-controls="el-cpp">C++</button>
-    </div>
-    <div class="tab blocks" id="el-blocks" role="tabpanel">
-      <span class="b" style="--c:#8a6100">when a frame comes</span>
-      <span class="in"><span class="b" style="--c:#1c6fa8">for each object found</span>
-      <span class="in"><span class="b" style="--c:#0f7672">if <span class="v">object's label = person</span></span>
-      <span class="in"><span class="b" style="--c:#1c6fa8">for each pixel of the object</span>
-      <span class="in"><span class="b" style="--c:#4653d9">set <span class="v">red</span> to <span class="v">0</span></span>
-      <span class="b" style="--c:#4653d9">set <span class="v">green</span> to <span class="v">0</span></span>
-      <span class="b" style="--c:#4653d9">set <span class="v">blue</span> to <span class="v">0</span></span></span></span></span></span>
-    </div>
-    <div class="tab" id="el-script" role="tabpanel"><pre><span class="k">on</span> frame(f):
-    <span class="k">for</span> o <span class="k">in</span> f.objects():
-        <span class="k">if</span> o.label == <span class="s">"person"</span>:
-            <span class="k">for</span> p <span class="k">in</span> o.pixels():
-                p.r = 0
-                p.g = 0
-                p.b = 0</pre></div>
-    <div class="tab" id="el-cpp" role="tabpanel"><pre>{{file:hide-people.cpp}}</pre></div>
-  </div>
-  <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
-</section>
-
-<section class="step">
+<div role="tabpanel" id="feature5"><section class="step">
   <h2>Ask an AI, and watch it work</h2>
   <p>Claude Code, Codex and other helpers that speak MCP work on the pipeline in front of you — and can scaffold and compile custom elements
   too. They see the elements your computer really has and get GStreamer's own answer to each check, <strong>so they need not guess</strong>.
@@ -167,16 +173,9 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
     <p>The time is on the picture now, and it keeps up: all 30 pictures a second pass, and the clock takes 0.3 ms for each.</p>
   </div>
   <p class="more"><a href="{{root}}guide/ai/">Let an AI work with you</a></p>
-</section>
+</section></div>
 
-<section class="step">
-  <h2>Begin with one that works</h2>
-  <p>Each example says what it does and which values are yours to change.</p>
-  {{gallery:webcam,network-camera,four-in-one,live-on-a-web-page,time-on-the-picture,find-the-slow-one}}
-  <p class="more"><a href="{{root}}examples/">All {{examples}} examples</a></p>
-</section>
-
-<section class="step">
+<div role="tabpanel" id="feature6"><section class="step">
   <h2>Everything works in a terminal too</h2>
   <p>On a server, over SSH, in a script: the window has nothing the commands do not have.</p>
   <dl class="commands">
@@ -190,6 +189,33 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
     <div><dt>gps-mcp</dt><dd>serves AI helpers</dd></div>
   </dl>
   <p class="more"><a href="{{root}}guide/commands/">All commands</a></p>
+</section></div>
+
+</div></section>
+
+<section class="try canvas" id="try" aria-labelledby="try-title">
+  <div class="inner">
+    <div class="ask"><h2 id="try-title">Try it here: paste a pipeline</h2><p>It is drawn in your browser. What you type stays on this page.</p></div>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line">{{first}}</textarea>
+    <div class="samples">
+      <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
+      <button class="button small" type="button" data-example="four-in-one">Four pictures in one</button>
+      <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
+      <span class="push"><a class="button small" id="larger" href="{{root}}view/{{first-link}}">Open it large</a></span>
+    </div>
+    <div class="drawing" id="drawing">{{first-picture}}</div>
+    <p class="said" id="said" role="status"></p>
+    <noscript><p class="said">To draw one of your own, the page needs JavaScript.</p></noscript>
+  </div>
+</section>
+
+<div class="story">
+
+<section class="step">
+  <h2>Begin with one that works</h2>
+  <p>Each example says what it does and which values are yours to change.</p>
+  {{gallery:webcam,network-camera,four-in-one,live-on-a-web-page,time-on-the-picture,find-the-slow-one}}
+  <p class="more"><a href="{{root}}examples/">All {{examples}} examples</a></p>
 </section>
 
 <section class="step" id="get">
@@ -199,7 +225,7 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
   <div class="get">
     <div class="code"><pre>sudo apt install ./GstPipeStudio-22.04-x86_64.deb</pre></div>
     <div class="do">
-      <a class="button main" href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Take the newest package</a>
+      <a class="button main" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest">Take the newest package</a>
       <a class="button" href="{{root}}guide/install/">Which one is mine?</a>
     </div>
   </div>

@@ -58,6 +58,14 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 }
 .theme { background: none; border: 0; color: var(--muted); padding: 6px; cursor: pointer; display: grid; }
 .theme:hover { color: var(--text); }
+.top .hamb { display: none; background: none; border: 0; color: var(--muted); padding: 6px; cursor: pointer; place-items: center; }
+.top .hamb:hover { color: var(--text); }
+@media (max-width: 720px) {
+  .top .hamb { display: grid; }
+  .top nav { display: none; position: absolute; top: 64px; left: 0; right: 0; z-index: 8; background: var(--panel); border-block: 1px solid var(--line); padding: 12px 24px; box-shadow: 0 10px 20px #0001; }
+  .top nav.open { display: grid; gap: 0; }
+  .top nav a { padding: 12px 0; }
+}
 
 .bottom { border-top: 1px solid var(--line); margin-top: 96px; }
 .bottom p { max-width: var(--wide); margin: 0 auto; padding: 0 24px; color: var(--muted); font-size: .9375rem; }

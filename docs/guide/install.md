@@ -59,6 +59,6 @@ Your pipelines stay where you saved them. Your own elements, templates and setti
 
 ## Without installing
 
-- The [viewer](https://mevlt01001.github.io/GstPipeStudio/view/) shows a pipeline in your browser. It cannot play one.
+- The [viewer](https://gstpipeline.github.io/GstPipeStudio/view/) shows a pipeline in your browser. It cannot play one.
 - To build it yourself, see [Working on GstPipeStudio](../development/README.md). The command line programs need no Qt and are built in
   a few minutes.
