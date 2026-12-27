@@ -27,6 +27,12 @@ struct ElementAnswer {
 struct PackageAnswer {
   std::string name, version, description;
   std::string folder;  // absolute
+  struct Port {
+    std::string target, name, caps;
+    bool output;
+  };
+  std::vector<Port> ports{};
+  std::vector<std::string> parameters{};
 };
 
 class Prompt {

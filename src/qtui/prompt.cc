@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QInputDialog>
 #include <QKeySequence>
 #include <QLabel>
@@ -27,6 +28,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QTableWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -233,6 +235,36 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   form->addRow("Version", version);
   form->addRow("Description", description);
   form->addRow("Folder", folder_row);
+  auto* ports = new QTableWidget(0, 3, &dialog);
+  ports->setHorizontalHeaderLabels({"Direction", "Open pad", "Runtime name"});
+  ports->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+  ports->verticalHeader()->hide();
+  for (const auto& port : proposed.ports) {
+    const int row = ports->rowCount();
+    ports->insertRow(row);
+    auto* direction = new QTableWidgetItem(port.output ? "Output" : "Input");
+    auto* target = new QTableWidgetItem(Q(port.target));
+    direction->setFlags(Qt::ItemIsEnabled);
+    target->setFlags(Qt::ItemIsEnabled);
+    target->setToolTip(Q(port.caps));
+    ports->setItem(row, 0, direction);
+    ports->setItem(row, 1, target);
+    ports->setItem(row, 2, new QTableWidgetItem(Q(port.name)));
+  }
+  if (!proposed.ports.empty()) {
+    form->addRow(
+        new QLabel("Pipeline interface — edit runtime names for this export."));
+    form->addRow(ports);
+  } else {
+    ports->hide();
+  }
+  if (!proposed.parameters.empty()) {
+    QStringList names;
+    for (const auto& param : proposed.parameters) names << Q(param);
+    auto* list = new QLabel(names.join(", "));
+    list->setWordWrap(true);
+    form->addRow("Parameters", list);
+  }
   form->addRow(makes);
   form->addRow(buttons);
   const auto show = [&, folder = folder] {
@@ -252,10 +284,15 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
                    &QDialog::reject);
   show();
   if (dialog.exec() != QDialog::Accepted) return std::nullopt;
-  return PackageAnswer{name->text().trimmed().toStdString(),
+  PackageAnswer result{name->text().trimmed().toStdString(),
                        version->text().trimmed().toStdString(),
                        description->text().trimmed().toStdString(),
                        folder->text().trimmed().toStdString()};
+  result.ports = proposed.ports;
+  for (int i = 0; i < ports->rowCount(); ++i) {
+    result.ports[i].name = ports->item(i, 2)->text().trimmed().toStdString();
+  }
+  return result;
 }
 
 std::optional<ElementAnswer> DialogPrompt::AskElement(

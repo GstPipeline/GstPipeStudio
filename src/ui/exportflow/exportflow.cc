@@ -18,6 +18,7 @@
 #include "model/plan/plan.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
+#include "ship/manifest/manifest.h"
 #include "ship/package/package.h"
 #include "ui/panes/logpane.h"
 
@@ -41,8 +42,22 @@ void ExportFlow::Export() {
     return;
   }
   const ship::Suggestion offered = ship::SuggestFor(session_.path());
+  qtui::PackageAnswer proposed{offered.name, "", "", offered.folder};
+  const auto face = ship::InterfaceOf(catalog_, std::get<model::Plan>(plan));
+  if (const auto* manifest = std::get_if<ship::Manifest>(&face)) {
+    for (const auto& port : manifest->ports) {
+      proposed.ports.push_back(
+          {port.element + "." + port.pad, port.name, port.caps, port.is_src});
+    }
+    for (const auto& param : manifest->params) {
+      proposed.parameters.push_back(param.name);
+    }
+  } else {
+    prompt_.ShowError(std::get<std::string>(face));
+    return;
+  }
   const std::optional<qtui::PackageAnswer> answer =
-      prompt_.AskPackage({offered.name, "", "", offered.folder});
+      prompt_.AskPackage(proposed);
   if (!answer) return;
   auto order = std::make_shared<ship::Order>(
       ship::Order{answer->name,
@@ -50,6 +65,13 @@ void ExportFlow::Export() {
                   answer->description,
                   std::move(std::get<model::Plan>(plan)),
                   {}});
+  for (const auto& port : answer->ports) {
+    for (const auto& original : proposed.ports) {
+      if (port.target == original.target && port.name != original.name) {
+        order->port_names[port.target] = port.name;
+      }
+    }
+  }
   const ship::Places places{folders_.kit, answer->folder};
   auto outcome = std::make_shared<ship::Outcome>();
   auto stop = stop_ = std::make_shared<std::atomic<bool>>(false);
