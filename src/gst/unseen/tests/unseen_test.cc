@@ -49,8 +49,8 @@ int main(int argc, char** argv) {
     GstElement* scale = gst_element_factory_make("videoscale", nullptr);
     GstElement* end = gst_element_factory_make("ximagesink", nullptr);
     if (source && capsfilter && convert && scale && end) {
-      GstCaps* want = gst_caps_from_string(
-          "video/x-raw,format=RGB,width=1280,height=720");
+      GstCaps* want =
+          gst_caps_from_string("video/x-raw,format=RGB,width=1280,height=720");
       g_object_set(capsfilter, "caps", want, nullptr);
       gst_caps_unref(want);
       gst_bin_add_many(GST_BIN(pipeline), source, capsfilter, convert, scale,
