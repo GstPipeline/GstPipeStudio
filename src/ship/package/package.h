@@ -32,7 +32,12 @@ struct Order {
   std::map<std::string, std::string>
       modules;  // factory -> its plugin file, to go into the package if the
                 // plan uses it
+  std::map<std::string, std::string> port_names{};  // element.pad -> host name
 };
+
+// Public port and parameter names before the package has a name.
+std::variant<Manifest, std::string> InterfaceOf(engine::Catalog& catalog,
+                                                const model::Plan& plan);
 
 struct Places {        // absolute folders
   std::string kit;     // what a package is built with (ship/module/kit)

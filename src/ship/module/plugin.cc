@@ -2,6 +2,7 @@
 // package's name.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/bin_host.h"
+#include "model/padkey/padkey.h"
 #include "ship/manifest/manifest.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"
@@ -16,7 +17,9 @@ void Load(gst::PluginLoad& plugin) {
   gst::BinDefinition bin{
       m.name, "GpsBin_" + m.name, m.name, m.description, g_self->plan,
       {},     ShowBundledPlugins};
-  for (const Port& p : m.ports) bin.pads.push_back({p.name, p.is_src, p.caps});
+  for (const Port& p : m.ports) {
+    bin.pads.push_back({model::OpenName(p.element, p.pad), p.is_src, p.caps});
+  }
   if (auto why = plugin.Define(bin)) plugin.Warn(*why);
 }
 

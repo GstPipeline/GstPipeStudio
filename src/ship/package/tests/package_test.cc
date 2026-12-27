@@ -468,12 +468,28 @@ int main() {
   GPS_CHECK_EQ(os::ReadFile(out + "/libdemo.so").value_or(""),
                std::string("the old one"));
 
+  order.port_names = {{"f.src", "result"}, {"f.sink", "image"}};
+  auto preview = GuideOf(catalog, order);
+  GPS_CHECK(std::holds_alternative<gps::ship::Guide>(preview));
+  if (auto* g = std::get_if<gps::ship::Guide>(&preview)) {
+    GPS_CHECK(Contains(g->text, "result") && Contains(g->text, "image"));
+  }
+  for (const auto* bad : {"image", "bad name", "1bad", ""}) {
+    order.port_names["f.src"] = bad;
+    GPS_CHECK(std::holds_alternative<std::string>(GuideOf(catalog, order)));
+  }
+  order.port_names = {{"gone.pad", "image"}};
+  GPS_CHECK(std::holds_alternative<std::string>(GuideOf(catalog, order)));
+  order.port_names.clear();
   // two open pads of one name
   order.plan.elements = {{"a", "filter", {}, {}}, {"a_b", "odd", {}, {}}};
   order.plan.params.clear();
   order.plan.links.clear();
   catalog.known["filter"].pad_templates = {Pad("b_c", true)};
   catalog.Add("odd").pad_templates = {Pad("c", true)};
+  GPS_CHECK_EQ(pack().message,
+               std::string("Two open pads would both be called a_b_c."));
+  order.port_names = {{"a.b_c", "renamed"}};
   GPS_CHECK_EQ(pack().message,
                std::string("Two open pads would both be called a_b_c."));
   return testing::Finish("package_test");

@@ -62,14 +62,17 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
   const bool inside =
       std::any_of(plan.elements.begin(), plan.elements.end(),
                   [&](const auto& e) { return e.factory == order.name; });
-  const Answer same = catalog.Factory(order.name);
-  const auto* taken = std::get_if<model::FactoryInfo>(&same);
-  if (inside || (taken && !IsOwnPackage(*taken, order.name))) {
-    return "The name " + order.name + " is already a GStreamer element.";
+  if (!order.name.empty()) {
+    const Answer same = catalog.Factory(order.name);
+    const auto* taken = std::get_if<model::FactoryInfo>(&same);
+    if (inside || (taken && !IsOwnPackage(*taken, order.name))) {
+      return "The name " + order.name + " is already a GStreamer element.";
+    }
   }
-
   std::map<std::string, Answer> known;
   std::set<std::string> names;
+  std::set<std::string> plugin_pads;
+  auto aliases = order.port_names;
   for (const auto& e : plan.elements) {
     const Answer& answer =
         known.count(e.factory)
@@ -90,7 +93,23 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
           Linked(plan, e.name, pad.name, pad.is_src)) {
         continue;
       }
-      const std::string name = model::OpenName(e.name, pad.name);
+      std::string name = model::OpenName(e.name, pad.name);
+      if (!plugin_pads.insert(name).second) {
+        return "Two open pads would both be called " + name + ".";
+      }
+      auto alias = aliases.find(e.name + "." + pad.name);
+      if (alias != aliases.end()) {
+        name = alias->second;
+        if (name.empty() || name.size() > 64 ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"
+                                   "RSTUVWXYZ0123456789_") !=
+                std::string::npos ||
+            (name.front() >= '0' && name.front() <= '9')) {
+          return "Choose a port name of up to 64 letters, digits or "
+                 "underscores. Do not start with a digit.";
+        }
+        aliases.erase(alias);
+      }
       if (!names.insert(name).second) {
         return "Two open pads would both be called " + name + ".";
       }
@@ -98,6 +117,9 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
     }
   }
 
+  if (!aliases.empty()) {
+    return "Choose an open pad instead of " + aliases.begin()->first + ".";
+  }
   for (const model::Plan::Param& p : plan.params) {
     const model::Plan::Element& element =
         *plan.Find(p.element);  // model::check saw to it
@@ -119,6 +141,12 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
                                TypeOf(property->kind)});
   }
   return manifest;
+}
+
+std::variant<Manifest, std::string> InterfaceOf(engine::Catalog& catalog,
+                                                const model::Plan& plan) {
+  if (auto why = model::Check(plan)) return why->message;
+  return Describe(catalog, Order{"", "", "", plan, {}});
 }
 
 }  // namespace gps::ship

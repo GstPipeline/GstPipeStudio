@@ -46,6 +46,7 @@ Makes a shared library with Python and C++ examples and a guide.
 
 <name>               The library's: lib<name>.so
 <folder>             Where the library and INTEGRATION.md go
+--port <element.pad=name>   Name an open runtime port. Repeat for each pad.
 --plugins <folder>   Where your own elements are; otherwise your own folder.
                      Those the pipeline uses go with it
 
@@ -75,10 +76,18 @@ Reply Said(const ship::Outcome& outcome) {
 
 Reply answer(const std::vector<std::string>& arguments) {
   std::vector<std::string> words;
+  std::map<std::string, std::string> ports;
   std::map<std::string, std::string> options{
       {"--version", ""}, {"--description", ""}, {"--plugins", ""}};
   for (size_t i = 0; i < arguments.size(); ++i) {
-    if (options.count(arguments[i]) && i + 1 < arguments.size()) {
+    if (arguments[i] == "--port" && i + 1 < arguments.size()) {
+      const auto& spec = arguments[++i];
+      const auto eq = spec.find('=');
+      if (eq == std::string::npos || !eq ||
+          !ports.emplace(spec.substr(0, eq), spec.substr(eq + 1)).second) {
+        return Usage();
+      }
+    } else if (options.count(arguments[i]) && i + 1 < arguments.size()) {
       const std::string& option = arguments[i++];
       options[option] = arguments[i];
     } else if (arguments[i].rfind("--", 0) == 0) {
@@ -105,6 +114,7 @@ Reply answer(const std::vector<std::string>& arguments) {
                                : os::AbsolutePath(options["--plugins"]);
   const engine::SupervisorOptions engine_options{own.worker,
                                                  {forge::Binaries(root)}};
+  order.port_names = std::move(ports);
   order.modules = forge::Store(root).InstalledModules();
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);
