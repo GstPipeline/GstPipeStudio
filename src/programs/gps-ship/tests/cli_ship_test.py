@@ -187,10 +187,39 @@ with Pipeline('./libflt.so') as pipe:
     pipe.push_frame('c_sink', pixels, pts_ns=123, caps='video/x-raw,format=I420,width=16,height=16,framerate=25/1')
     frame = pipe.read_frame('s_src')
     assert frame.data == pixels and frame.pts_ns == 123
+    answer = pipe.process('c_sink', 's_src', pixels, pts_ns=123,
+                          caps='video/x-raw,format=I420,width=16,height=16,framerate=25/1')
+    assert answer.request_id == 1 and answer.data == pixels and answer.pts_ns == 123
     pipe.send_eos()
     pipe.wait_for_eos()
 """, cwd=os.path.dirname(d["library"]), PYTHONPATH="python")
     check(code == 0, f"Python input and output: {text} {err}")
+
+    named = packed(conf([("id", "identity", {"sleep-time": 40000})], []), "named", "out/named",
+                   "--port", "id.sink=image", "--port", "id.src=preview")
+    check_eq(sorted(p["name"] for p in named["ports"]), ["image", "preview"], "named ports")
+    code, text, err = run("gst-inspect-1.0", "named", GST_PLUGIN_PATH=os.path.dirname(named["library"]))
+    check(code == 0 and "SINK template: 'id_sink'" in text and "SRC template: 'id_src'" in text,
+          f"renaming host ports preserves plugin pads: {err}")
+    code, text, err = run(sys.executable, "-B", "-c", """
+from gps_runtime import Pipeline
+with Pipeline('./libnamed.so') as pipe:
+    assert pipe.supports_results
+    pipe.start()
+    try:
+        pipe.process('image', 'preview', b'late', caps='application/x-test', timeout_ms=1)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError('Expected timeout')
+    result = pipe.process('image', 'preview', b'new', caps='application/x-test')
+    assert result.data == b'new' and result.request_id == 2 and not result.objects
+    pipe.stop()
+    pipe.start()
+    result = pipe.process('image', 'preview', b'again', caps='application/x-test')
+    assert result.request_id == 3
+""", cwd=os.path.dirname(named["library"]), PYTHONPATH="python")
+    check(code == 0, f"Python request identity: {text} {err}")
 
     # ---- templates, as in gps-run
     head = "[gstpipestudio]\nversion=1\n\n"

@@ -70,3 +70,35 @@ def load(path):
     if not api.create or not api.destroy:
         raise ValueError("Missing pipeline constructor or destructor")
     return library, api
+
+
+class _Detection(c.Structure):
+    _fields_ = [('label', _str), ('confidence', c.c_double),
+                ('track_id', c.c_int64), ('source_id', c.c_int64),
+                ('left', c.c_int64), ('top', c.c_int64),
+                ('width', c.c_int64), ('height', c.c_int64), ('class_id', c.c_int64)]
+
+
+class _Result(c.Structure):
+    _fields_ = [('frame', Frame), ('request_id', c.c_uint64),
+                ('objects', c.POINTER(_Detection)), ('count', _size)]
+
+
+ResultCallback = _fn(None, _str, c.POINTER(_Result), _ptr)
+
+
+class _Results(c.Structure):
+    _fields_ = [
+        ('push', _fn(_int, _ptr, _str, _ptr, _size, c.c_uint64, _str, c.c_uint64, *_err)),
+        ('subscribe', _fn(None, _ptr, _str, ResultCallback, _ptr, _int)),
+    ]
+
+
+def results(library):
+    getter = getattr(library, 'gps_pipeline_get_results_v1', None)
+    if getter is None:
+        return None
+    getter.argtypes = []
+    getter.restype = c.POINTER(_Results)
+    api = getter()
+    return api.contents if api and api.contents.push and api.contents.subscribe else None

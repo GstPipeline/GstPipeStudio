@@ -13,6 +13,9 @@ LIB = Path(sys.argv.pop(1))
 class Runtime(unittest.TestCase):
     def test_controls(self):
         with Pipeline(LIB) as pipe:
+            self.assertFalse(pipe.supports_results)
+            with self.assertRaises(NotImplementedError):
+                pipe.process('sink_in', 'src_out', b'data')
             self.assertEqual(pipe.manifest.name, 'mock_pipeline')
             self.assertEqual(pipe.manifest.params[0].kind, 'double')
             self.assertEqual(pipe.manifest.ports[1].name, 'src_out')

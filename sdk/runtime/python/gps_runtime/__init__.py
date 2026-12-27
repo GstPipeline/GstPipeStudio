@@ -48,11 +48,26 @@ def _manifest(api):
 
 
 @dataclass(frozen=True)
+class Detection:
+    label: str
+    confidence: float
+    track_id: int
+    source_id: int
+    left: int
+    top: int
+    width: int
+    height: int
+    class_id: int = -1
+
+
+@dataclass(frozen=True)
 class Frame:
     data: bytes
     pts_ns: int
     duration_ns: int
     caps: str
+    request_id: int = 0
+    objects: tuple[Detection, ...] = ()
 
     def numpy(self):
         """Return a read-only NumPy view in the negotiated channel order."""
@@ -72,12 +87,21 @@ def _latest(queue, value):
                 pass
 
 
-def _receiver(queue):
-    @_abi.FrameCallback
+def _receiver(queue, extended):
+    callback = _abi.ResultCallback if extended else _abi.FrameCallback
+
+    @callback
     def receive(port, pointer, user):
-        frame = pointer.contents
-        _latest(queue, Frame(c.string_at(frame.data, frame.size), frame.pts_ns,
-                             frame.duration_ns, _text(frame.caps)))
+        result = pointer.contents
+        frame = result.frame if extended else result
+        objects = ()
+        if extended and result.count:
+            objects = tuple(Detection(_text(d.label), d.confidence, d.track_id, d.source_id,
+                                      d.left, d.top, d.width, d.height, d.class_id)
+                            for d in result.objects[:result.count])
+        _latest(queue, Frame(c.string_at(frame.data, frame.size) if frame.size else b"", frame.pts_ns,
+                             frame.duration_ns, _text(frame.caps),
+                             result.request_id if extended else 0, objects))
     return receive
 
 
@@ -98,12 +122,16 @@ def _encoded(value):
 
 
 class Pipeline:
-    def __init__(self, path, *, queue_size=1):
+    def __init__(self, path, *, queue_size=1, metadata_only=False):
         if type(queue_size) is not int or queue_size < 1:
             raise ValueError("queue_size must be a positive integer")
         self._owner = threading.current_thread()
         self._lib, api = _abi.load(path)
         self._api = api
+        self._results = _abi.results(self._lib)
+        if metadata_only and not self.supports_results:
+            raise NotImplementedError('Re-export the pipeline to read metadata')
+        self._next_request = 1
         self.manifest = _manifest(api)
         self.parameters = tuple(p.name for p in self.manifest.params)
         err = c.create_string_buffer(2048)
@@ -122,8 +150,12 @@ class Pipeline:
             for port in self.manifest.ports:
                 if port.direction == 'src':
                     queue = self._frames[port.name] = Queue(queue_size)
-                    callbacks.append(_receiver(queue))
-                    self._function('set_frame_callback')(self._handle, port.name.encode(), callbacks[-1], None)
+                    callbacks.append(_receiver(queue, self.supports_results))
+                    args = (self._handle, port.name.encode(), callbacks[-1], None)
+                    if self.supports_results:
+                        self._results.subscribe(*args, int(metadata_only))
+                    else:
+                        self._function('set_frame_callback')(*args)
             if api.set_log_callback:
                 logs = self._logs
                 callbacks.append(_abi.LogCallback(lambda level, msg, _: _latest(logs, (level, _text(msg)))))
@@ -206,7 +238,11 @@ class Pipeline:
             while not queue.empty():
                 queue.get_nowait()
 
-    def push_frame(self, port, data, *, pts_ns=0, caps='', pixel_format=None):
+    @property
+    def supports_results(self):
+        return self._results is not None
+
+    def _input(self, port, data, pts_ns, caps, pixel_format):
         if not any(p.name == port and p.direction == 'sink' for p in self.manifest.ports):
             raise KeyError(port)
         if type(pts_ns) is not int or not 0 <= pts_ns < 2**64:
@@ -217,7 +253,40 @@ class Pipeline:
             if pixel_format:
                 raise ValueError('Use pixel_format with an array instead of explicit caps')
             payload = memoryview(data).tobytes()
-        self._call('push_frame', port.encode(), payload, len(payload), pts_ns, _encoded(caps))
+        return port.encode(), payload, len(payload), pts_ns, _encoded(caps)
+
+    def push_frame(self, port, data, *, pts_ns=0, caps='', pixel_format=None):
+        self._call('push_frame', *self._input(port, data, pts_ns, caps, pixel_format))
+
+    def process(self, input_port, output_port, data, *, timeout_ms=5000, pts_ns=0,
+                caps='', pixel_format=None):
+        """Use a dedicated one-to-one output. Only a matching marker can satisfy this call."""
+        handle = self._active()
+        if not self.supports_results:
+            raise NotImplementedError('Re-export the pipeline to enable correlated results')
+        if output_port not in self._frames:
+            raise KeyError(output_port)
+        if type(timeout_ms) is not int or not 0 <= timeout_ms < 2**31:
+            raise ValueError('Expected a nonnegative timeout in milliseconds')
+        args = self._input(input_port, data, pts_ns, caps, pixel_format)
+        request = self._next_request
+        if request >= 2**64 - 1:
+            raise OverflowError('Reopen the pipeline to reset request IDs')
+        self._next_request += 1
+        err = c.create_string_buffer(2048)
+        if not self._results.push(handle, *args, request, err, len(err)):
+            raise RuntimeError(_text(err.value) or 'Cannot push frame')
+        deadline = time.monotonic() + timeout_ms / 1000
+        while True:
+            try:
+                frame = self._frames[output_port].get(timeout=max(0, deadline - time.monotonic()))
+            except Empty:
+                break
+            if frame.request_id == request:
+                return frame
+            if time.monotonic() >= deadline:
+                break
+        raise TimeoutError(f'No matching result on {output_port} for request {request}')
 
     def read_frame(self, port, timeout_ms=5000):
         """Return an owned frame. A full queue drops the oldest frame."""
