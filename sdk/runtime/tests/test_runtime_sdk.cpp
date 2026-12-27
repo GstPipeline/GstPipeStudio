@@ -31,6 +31,8 @@ int main() {
         }
     });
 
+    CHECK(!pipe->supportsResults());
+    CHECK(!pipe->process("sink_in", "src_out", {}, 1));
     CHECK(!pipe->enableFrameReader("sink_in"));
     CHECK(pipe->enableFrameReader("src_out"));
     CHECK(!pipe->readFrame("src_out", 1));

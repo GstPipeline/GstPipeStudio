@@ -28,7 +28,7 @@ foreach(file
 endforeach()
 
 # Packages written by hand, one source and one GPS_TEST_<name> each, in ${CMAKE_BINARY_DIR}/ship-tests.
-foreach(name run filter missing refused fail late nofile bundled broken)
+foreach(name run filter detector missing refused fail late nofile bundled broken)
     string(TOUPPER ${name} upper)
     add_library(gpspkg${name} MODULE tests/package.cc)
     target_compile_definitions(gpspkg${name} PRIVATE GPS_TEST_${upper})
@@ -38,6 +38,8 @@ foreach(name run filter missing refused fail late nofile bundled broken)
                           LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/kit/exports.map)
     list(APPEND packages gpspkg${name})
 endforeach()
+target_link_libraries(gpspkgdetector PRIVATE gps_gst_pretend)
+set_property(GLOBAL APPEND PROPERTY GPS_MAP_TEST_USES_ship.module gst.pretend)
 add_custom_command(TARGET gpspkgbundled POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/ship-tests/plugins
                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:gpstestsound> ${CMAKE_BINARY_DIR}/ship-tests/plugins)

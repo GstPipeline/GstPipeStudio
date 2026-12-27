@@ -48,12 +48,22 @@ struct MetricsSnapshot {
 };
 
 // The view is valid only during the callback.
+struct Detection {
+    std::string label;
+    double confidence = -1;
+    std::int64_t trackId = -1, sourceId = 0;
+    std::int64_t left = 0, top = 0, width = 0, height = 0;
+    std::int64_t classId = -1;
+};
+
 struct FrameView {
     const std::uint8_t* data = nullptr;
     std::size_t size = 0;
     std::uint64_t ptsNs = 0;
     std::uint64_t durationNs = 0;
     std::string caps;
+    std::uint64_t requestId = 0;
+    std::vector<Detection> objects{};
 };
 
 struct Frame {
@@ -61,6 +71,8 @@ struct Frame {
     std::uint64_t ptsNs = 0;
     std::uint64_t durationNs = 0;
     std::string caps;
+    std::uint64_t requestId = 0;
+    std::vector<Detection> objects{};
 };
 
 class Pipeline final {
@@ -101,14 +113,20 @@ public:
 
     bool pushFrame(const std::string& port, const std::uint8_t* data, std::size_t size, std::uint64_t ptsNs = 0,
                    const std::string& caps = {}, std::string* error = nullptr);
+    bool supportsResults() const noexcept;
+    // A dedicated one-to-one output, one request at a time. No PTS fallback.
+    std::optional<Frame> process(const std::string& input, const std::string& output, const Frame& frame,
+                                 std::int64_t timeoutMs = 5000, std::string* error = nullptr);
     void setFrameCallback(const std::string& port, FrameCallback callback);
     // Opt in before start. Keep only the newest unread frame on this output.
     bool enableFrameReader(const std::string& port);
+    bool enableMetadataReader(const std::string& port);
     std::optional<Frame> readFrame(const std::string& port, std::int64_t timeoutMs = 5000);
     void setLogCallback(LogCallback callback);
     MetricsSnapshot metrics() const;
 
 private:
+    bool enableReader(const std::string& port, std::optional<bool> metadataOnly);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

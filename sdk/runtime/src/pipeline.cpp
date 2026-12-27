@@ -13,6 +13,9 @@ namespace gps::runtime {
 struct Pipeline::Impl {
     void* dlHandle = nullptr;
     const GpsPipelineModuleV1* mod = nullptr;
+    const GpsResultsV1* results = nullptr;
+    std::mutex processing;
+    std::uint64_t nextRequest = 1;
     GpsPipelineHandle* instance = nullptr;
     Manifest manifest;
 
@@ -34,7 +37,29 @@ struct Pipeline::Impl {
         }
     }
 
+    void subscribe(const std::string& port, bool metadataOnly = false) {
+        if (results) results->subscribe(instance, port.c_str(), onResult, this, metadataOnly);
+        else mod->set_frame_callback(instance, port.c_str(), onFrame, this);
+    }
+
     static void onFrame(const char* port, const GpsRuntimeFrame* frame, void* userData) {
+        receive(port, frame, userData, 0, {});
+    }
+
+    static void onResult(const char* port, const GpsRuntimeResult* result, void* userData) {
+        if (!result) return;
+        std::vector<Detection> objects;
+        objects.reserve(result->object_count);
+        for (std::size_t i = 0; i < result->object_count; ++i) {
+            const auto& d = result->objects[i];
+            objects.push_back({d.label ? d.label : "", d.confidence, d.track_id, d.source_id,
+                               d.left, d.top, d.width, d.height, d.class_id});
+        }
+        receive(port, &result->frame, userData, result->request_id, std::move(objects));
+    }
+
+    static void receive(const char* port, const GpsRuntimeFrame* frame, void* userData, std::uint64_t requestId,
+                        std::vector<Detection> objects) {
         if (!userData || !port || !frame) return;
         auto* self = static_cast<Impl*>(userData);
         FrameCallback cb;
@@ -45,6 +70,8 @@ struct Pipeline::Impl {
             const auto reader = self->readers.find(port);
             if (reader != self->readers.end()) {
                 Frame copy;
+                copy.requestId = requestId;
+                copy.objects = objects;
                 if (frame->size) copy.data.assign(frame->data, frame->data + frame->size);
                 copy.ptsNs = frame->pts_ns;
                 copy.durationNs = frame->duration_ns;
@@ -55,6 +82,8 @@ struct Pipeline::Impl {
         }
         if (cb) {
             FrameView view;
+            view.requestId = requestId;
+            view.objects = std::move(objects);
             view.data = frame->data;
             view.size = frame->size;
             view.ptsNs = frame->pts_ns;
@@ -108,6 +137,11 @@ std::optional<Pipeline> Pipeline::open(const std::string& soPath, std::string* e
         return std::nullopt;
     }
     impl->mod = mod;
+    auto ext = reinterpret_cast<GpsGetResultsV1Fn>(dlsym(impl->dlHandle, GPS_RESULTS_SYMBOL));
+    if (ext) {
+        const auto* api = ext();
+        if (api && api->push && api->subscribe) impl->results = api;
+    }
 
     char errBuf[512] = {};
     impl->instance = mod->create(errBuf, sizeof(errBuf));
@@ -215,27 +249,66 @@ bool Pipeline::pushFrame(const std::string& port, const std::uint8_t* data, std:
     return ok != 0;
 }
 
+bool Pipeline::supportsResults() const noexcept { return isOpen() && impl_->results; }
+
+std::optional<Frame> Pipeline::process(const std::string& input, const std::string& output, const Frame& frame,
+                                       std::int64_t timeoutMs, std::string* error) {
+    auto fail = [&](const char* message) -> std::optional<Frame> {
+        if (error) *error = message;
+        return std::nullopt;
+    };
+    if (!supportsResults()) return fail("Re-export the pipeline to enable correlated results.");
+    if (timeoutMs < 0 || timeoutMs > INT32_MAX) return fail("Invalid timeout.");
+    std::unique_lock<std::mutex> single(impl_->processing, std::try_to_lock);
+    if (!single.owns_lock()) return fail("Another request is pending.");
+    if (!enableReader(output, std::nullopt)) return fail("Unknown output port.");
+    if (impl_->nextRequest == UINT64_MAX) return fail("Reopen the pipeline to reset request IDs.");
+    const auto id = impl_->nextRequest++;
+    std::unique_lock<std::mutex> lock(impl_->cbMutex);
+    const auto generation = impl_->generation;
+    auto& answer = impl_->readers.at(output);
+    lock.unlock();
+    char err[512] = {};
+    if (!impl_->results->push(impl_->instance, input.c_str(), frame.data.data(), frame.data.size(),
+                              frame.ptsNs, frame.caps.c_str(), id, err, sizeof(err))) return fail(err);
+    lock.lock();
+    impl_->available.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
+        return (answer && answer->requestId == id) || generation != impl_->generation;
+    });
+    if (generation != impl_->generation) return fail("Pipeline stopped.");
+    if (!answer || answer->requestId != id) return fail("Timed out waiting for this request ID.");
+    return std::exchange(answer, std::nullopt);
+}
+
 void Pipeline::setFrameCallback(const std::string& port, FrameCallback callback) {
     if (!isOpen() || !impl_->mod->set_frame_callback) return;
     {
         std::lock_guard<std::mutex> lock(impl_->cbMutex);
         impl_->frameCallbacks[port] = std::move(callback);
     }
-    impl_->mod->set_frame_callback(impl_->instance, port.c_str(), &Impl::onFrame, impl_.get());
+    impl_->subscribe(port);
 }
 
-bool Pipeline::enableFrameReader(const std::string& port) {
+bool Pipeline::enableReader(const std::string& port, std::optional<bool> metadataOnly) {
     if (!isOpen() || !impl_->mod->set_frame_callback) return false;
     for (const auto& info : impl_->manifest.ports) {
         if (info.direction != GPS_PORT_SRC || info.name != port) continue;
         {
             std::lock_guard<std::mutex> lock(impl_->cbMutex);
-            impl_->readers.try_emplace(port);
+            if (!impl_->readers.try_emplace(port).second && !metadataOnly.has_value()) return true;
         }
-        impl_->mod->set_frame_callback(impl_->instance, port.c_str(), &Impl::onFrame, impl_.get());
+        impl_->subscribe(port, metadataOnly.value_or(false));
         return true;
     }
     return false;
+}
+
+bool Pipeline::enableFrameReader(const std::string& port) {
+    return enableReader(port, false);
+}
+
+bool Pipeline::enableMetadataReader(const std::string& port) {
+    return supportsResults() && enableReader(port, true);
 }
 
 std::optional<Frame> Pipeline::readFrame(const std::string& port, std::int64_t timeoutMs) {

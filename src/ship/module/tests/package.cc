@@ -20,6 +20,24 @@ GPS_PACKAGED_PIPELINE(
         "ports":[{"name":"id_sink","element":"id","pad":"sink","isSrc":false,"caps":"ANY"},
                  {"name":"id_src","element":"id","pad":"src","isSrc":true,"caps":"video/x-raw"}]})",
     R"({"elements":[{"name":"id","factory":"identity"}],"params":[{"name":"sleep","element":"id","property":"sleep-time"}]})")
+#elif defined(GPS_TEST_DETECTOR)
+#include <string>
+
+#include "gst/base/init.h"
+#include "gst/pretend/pretend.h"
+namespace {
+const char* TestDetector() {
+  std::string why;
+  if (!gps::gst::Init(nullptr, nullptr, &why)) return "";
+  gps::gst::AddPretendDetector();
+  return R"({"name":"gpspkgdetector","version":"1","description":"ROI test",
+        "ports":[{"name":"image","element":"det","pad":"sink","isSrc":false,"caps":"ANY"},
+                 {"name":"detections","element":"det","pad":"src","isSrc":true,"caps":"video/x-raw"}]})";
+}
+}  // namespace
+GPS_PACKAGED_PIPELINE(
+    gpspkgdetector, TestDetector(),
+    R"({"elements":[{"name":"det","factory":"pretenddetector"}]})")
 #elif defined(GPS_TEST_MISSING)
 GPS_PACKAGED_PIPELINE(
     gpspkgmissing,

@@ -54,6 +54,49 @@ void EndWhilePaused(Pipeline& p) {
   p.stop();
 }
 
+void CheckResults() {
+  if (auto p = Open("filter")) {
+    GPS_CHECK(p->supportsResults());
+    GPS_CHECK(p->setParam("sleep", 40000));
+    GPS_CHECK(p->start());
+    gps::runtime::Frame frame;
+    frame.caps = "application/x-test";
+    frame.ptsNs = 7;
+    frame.data = {1};
+    GPS_CHECK(!p->process("id_sink", "wrong", frame, 100));
+    GPS_CHECK(!p->process("id_sink", "id_src", frame, 1));
+    frame.data = {2};
+    auto received = p->process("id_sink", "id_src", frame);
+    GPS_CHECK(received && received->requestId == 2 &&
+              received->data == frame.data && received->ptsNs == 7);
+    p->stop();
+    GPS_CHECK(p->start());
+    received = p->process("id_sink", "id_src", frame);
+    GPS_CHECK(received && received->requestId == 3);
+    p->stop();
+  }
+  if (auto p = Open("detector")) {
+    gps::runtime::Frame input;
+    input.caps = "video/x-raw,format=BGR,width=320,height=240,framerate=30/1";
+    input.data.resize(320 * 240 * 3);
+    GPS_CHECK(p->start());
+    auto answer = p->process("image", "detections", input);
+    GPS_CHECK(p->enableMetadataReader("detections"));
+    auto correlated = p->process("image", "detections", input);
+    GPS_CHECK(correlated && correlated->requestId == 2 &&
+              correlated->objects.size() == 3 && correlated->data.empty());
+    GPS_CHECK(p->pushFrame("image", input.data.data(), input.data.size(), 1,
+                           input.caps));
+    auto metadata = p->readFrame("detections");
+    GPS_CHECK(metadata && metadata->objects.size() == 3 &&
+              metadata->data.empty());
+    p->stop();
+    GPS_CHECK(answer && answer->requestId == 1 && answer->objects.size() == 3 &&
+              answer->objects[0].label == "person" &&
+              answer->objects[2].trackId == 3);
+  }
+}
+
 }  // namespace
 
 int main(int, char** argv) {
@@ -151,6 +194,7 @@ int main(int, char** argv) {
     GPS_CHECK_EQ(told, std::string("The pipeline was stopped."));
   }
 
+  CheckResults();
   // Frames in and out; what the host set stays over a stop.
   if (auto p = Open("filter")) {
     GPS_CHECK_EQ(p->manifest().ports.size(), size_t(2));
