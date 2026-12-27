@@ -140,6 +140,37 @@ def elements():
     check_eq((p.returncode, size_in(file)), (0, ("320", "240")), f"the .conf as an element: {p.stderr[-500:]}")
 
 
+def runtime_results(video, sound):
+    """Read real detections at an open pad, without copying the video to Python."""
+    path = imported("runtime", f"{video}identity ! fakesink sync=false{sound}", timeout_s=600)
+    names = factories(path)
+    sink = next(name for name, factory in names.items() if factory == "fakesink")
+    output = next(name for name, factory in names.items() if factory == "identity")
+    code, _, said = tool("gps-edit", "edit", path, json.dumps([{"op": "remove_element", "element": sink}]))
+    check_eq(code, 0, f"open the video output: {said[-500:]}")
+    folder = os.path.join(TMP, "export")
+    code, _, said = tool("gps-ship", path, "traffic", folder, "--port", f"{output}.src=detections", timeout=300)
+    check_eq(code, 0, f"export the detector: {said[-500:]}")
+    if code:
+        return
+    run = subprocess.run([sys.executable, "-c", """
+from gps_runtime import Pipeline
+with Pipeline("./libtraffic.so", metadata_only=True) as pipe:
+    pipe.start()
+    cars = 0
+    for frame in pipe.frames("detections", timeout_ms=60000):
+        assert not frame.data
+        for obj in frame.objects:
+            if obj.label == "car" and obj.confidence > 0.5:
+                assert obj.width > 0 and obj.height > 0 and obj.source_id == 0 and obj.class_id >= 0
+                cars += 1
+    print("Runtime detections:", cars)
+    assert cars > 0
+"""], cwd=folder, env=dict(ENV, PYTHONPATH="python"), capture_output=True, text=True, timeout=300)
+    print(run.stdout[-300:])
+    check_eq(run.returncode, 0, f"read detections with the runtime: {run.stderr[-1000:]}")
+
+
 def model():
     """DeepStream's own sample model, its configuration changed to live in the cache: the engine is written beside it."""
     source = f"{SAMPLES}/models/Primary_Detector"
@@ -170,6 +201,7 @@ def model():
                             "nvinfer.src": [NVMM, "width=(int)1280"]}, timeout_s=600)
     check(os.path.exists(os.path.join(CACHE, engine)), "the engine is kept")
     played("model", path, timeout_s=300)
+    runtime_results(video, sound)
 
     print("-- an element written as a script reads what the model found")
     ports = [{"name": n, "direction": d, "capsPreset": "VideoRaw", "capsDetail": "RGBA"} for n, d in (("sink", "Sink"), ("src", "Src"))]
