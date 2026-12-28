@@ -12,7 +12,7 @@ foreach(module
         colors commands layoutengine geometry utf8 routing sight json calls cppliteral identifier search
         os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
-        forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
+        forge/spec forge/parts forge/codegen forge/script forge/store
         model/padkey model/caps model/capswords model/mismatch model/catalog model/kind model/everyday model/factoryfilter model/stock model/plan model/graph model/meter
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
@@ -34,7 +34,7 @@ endforeach()
 if(Qt6_FOUND)
     foreach(module
             qtui ui/look ui/dock ui/installrow
-            ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/zoombar ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
+            ui/codeview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/zoombar ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
             ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/shareflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window
             programs/gstpipestudio)

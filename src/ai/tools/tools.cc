@@ -322,21 +322,6 @@ const std::vector<Tool>& Tools() {
         {"script", Type::kText, "the whole script", kRequired}},
        {"wrote", "write", "the script of the element {/id}"},
        SetCustomPluginScript},
-      {"get_custom_plugin_blocks",
-       "A custom element's work as blocks (the script as JSON), and the "
-       "`palette`: every block its kind can use, with its words, its script "
-       "and the line it must stand under.",
-       {{"id", Type::kText, "the element's id", kRequired}},
-       {},
-       GetCustomPluginBlocks},
-      {"set_custom_plugin_blocks",
-       "Writes a custom element's work from blocks: the `blocks` of "
-       "get_custom_plugin_blocks, changed. They are written as the script, "
-       "and the script as C++.",
-       {{"id", Type::kText, "the element's id", kRequired},
-        {"blocks", Type::kJson, "{\"hooks\": […]}", kRequired}},
-       {"wrote", "write", "the blocks of the element {/id}"},
-       SetCustomPluginBlocks},
       {"analyze_custom_plugin",
        "The compiler checks a custom element's C++ without building it, in "
        "seconds. Each diagnostic names its `part` and, under a script, the "

@@ -71,11 +71,6 @@ def scripted(m, folder):
     check(any(d["part"] == "work" and d["scriptLine"] == 5 and "nonsense_call" in d["message"] for d in bad["diagnostics"]), f"analyzed: {bad}")
     m.tool("set_custom_plugin_script", id="redden", script=script)
     check(m.tool("analyze_custom_plugin", id="redden")["status"] == "ok", "clean")
-    # the same work as blocks, sent back: the same script
-    blocks = m.tool("get_custom_plugin_blocks", id="redden")
-    check(any(e["script"] == "amount" for e in blocks["palette"]), "the palette has the property")
-    m.tool("set_custom_plugin_blocks", id="redden", blocks=blocks["blocks"])
-    check(m.tool("get_custom_plugin_script", id="redden")["script"] == script, "blocks are the script")
     check(m.tool("build_custom_plugin", id="redden")["factories"] == ["redden"], "built")
     raw = os.path.join(folder, "r.raw")
     m.edit({"op": "clear"}, {"op": "add_gst_launch", "description": "videotestsrc num-buffers=1 pattern=black ! videoconvert ! "

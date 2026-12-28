@@ -10,7 +10,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -18,7 +17,6 @@
 #include <vector>
 
 #include <QButtonGroup>
-#include <QCursor>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -31,7 +29,6 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QToolButton>
-#include <QToolTip>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QWidget>
@@ -39,24 +36,18 @@
 
 #include "doc/panechoice/panechoice.h"
 #include "doc/standing/standing.h"
-#include "forge/blocks/blocks.h"
 #include "forge/parts/parts.h"
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "forge/trial/trial.h"
-#include "forge/way/way.h"
 #include "forge/workshop/workshop.h"
-#include "json/json.h"
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
-#include "ui/blocksview/blockpalette.h"
-#include "ui/blocksview/blocksview.h"
 #include "ui/codeview/codeview.h"
 #include "ui/definitionform/definitionform.h"
 #include "ui/dock/dock.h"
 #include "ui/elementstudio/partsview.h"
-#include "ui/elementstudio/wayview.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
 #include "ui/trialview/trialview.h"
@@ -128,21 +119,16 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
       draft_(shared.workshop, id_),
       check_(Button("Check C++", "BarButton")),
       build_(Button("Build and try", "Primary")),
-      palette_(new BlockPalette),
       outline_(new QListWidget),
-      left_(new QStackedWidget),
       pages_(new QStackedWidget),
       right_(new QStackedWidget),
-      banner_(new QLabel),
-      blocks_(new BlocksView),
       script_(new CodeView(CodeView::Language::kScript)),
       made_title_(Title("THE C++ THIS SCRIPT BECOMES")),
       made_(new CodeView(CodeView::Language::kCpp)),
       cards_(new PartsView(PartsView::Look::kCards)),
       file_(new PartsView(PartsView::Look::kFile)),
       start_text_(Hint()),
-      start_(Button("Begin with blocks", "Primary")),
-      way_(new WayView),
+      start_(Button("Begin with a script", "Primary")),
       definition_(new QLabel),
       form_(new DefinitionForm),
       problems_(new ProblemsPane),
@@ -168,7 +154,7 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
   }
   Connect();
   Load();
-  ShowView(scripted_ ? View::kBlocks : old_ ? View::kCpp : View::kParts);
+  ShowView(scripted_ ? View::kScript : old_ ? View::kCpp : View::kParts);
   script_->document()->clearUndoRedoStacks();
 }
 
@@ -187,9 +173,7 @@ QWidget* ElementStudio::Bar() {
   layout->setSpacing(4);
   auto* group = new QButtonGroup(this);
   for (const auto& [view, text, tip] :
-       {std::tuple{View::kBlocks, "Blocks",
-                   "Put the work together from blocks"},
-        std::tuple{View::kScript, "Script", "The same work, written"},
+       {std::tuple{View::kScript, "Script", "The work, written as a script"},
         std::tuple{View::kParts, "Parts", "What each part of its C++ does"},
         std::tuple{View::kCpp, "C++", "The whole C++ file"}}) {
     QToolButton* b = Button(text, "ViewButton");
@@ -226,26 +210,11 @@ QWidget* ElementStudio::Left() {
   layout->addWidget(
       Hint("Locked parts are the same for every element of this kind; the "
            "studio writes them from the definition. Those with ✎ are yours."));
-  left_->addWidget(palette_);
-  left_->addWidget(outline);
-  left_->setMinimumWidth(180);
-  return left_;
+  outline->setMinimumWidth(180);
+  return outline;
 }
 
 QWidget* ElementStudio::Middle() {
-  auto* blocks_page = new QWidget;
-  auto* blocks_layout = new QVBoxLayout(blocks_page);
-  blocks_layout->setContentsMargins(0, 0, 0, 0);
-  blocks_layout->setSpacing(0);
-  banner_->setObjectName("Banner");
-  banner_->setWordWrap(true);
-  banner_->hide();
-  auto* scroll = new QScrollArea;
-  scroll->setWidgetResizable(true);
-  scroll->setWidget(blocks_);
-  blocks_layout->addWidget(banner_);
-  blocks_layout->addWidget(scroll, 1);
-
   auto* made = new QWidget;
   auto* made_layout = new QVBoxLayout(made);
   made_layout->setContentsMargins(0, 6, 0, 0);
@@ -275,8 +244,8 @@ QWidget* ElementStudio::Middle() {
   start_layout->addWidget(start_, 0, Qt::AlignCenter);
   start_layout->addStretch();
 
-  for (QWidget* page : std::initializer_list<QWidget*>{blocks_page, script_page,
-                                                       cards_, file_, start}) {
+  for (QWidget* page :
+       std::initializer_list<QWidget*>{script_page, cards_, file_, start}) {
     pages_->addWidget(page);
   }
   return pages_;
@@ -287,12 +256,9 @@ QWidget* ElementStudio::Right() {
   follow->setObjectName("Inspector");
   auto* layout = new QVBoxLayout(follow);
   layout->setContentsMargins(12, 10, 8, 8);
-  layout->addWidget(Title("WHAT HAPPENS INSIDE"));
   auto* column = new QWidget;
   auto* column_layout = new QVBoxLayout(column);
   column_layout->setContentsMargins(0, 0, 4, 0);
-  column_layout->addWidget(way_);
-  column_layout->addSpacing(10);
   auto* row = new QHBoxLayout;
   row->addWidget(Title("DEFINITION"));
   row->addStretch();
@@ -327,32 +293,6 @@ QWidget* ElementStudio::Right() {
 }
 
 void ElementStudio::Connect() {
-  connect(blocks_, &BlocksView::Changed, this,
-          [this](const std::string& script) {
-            script_->Replace(script);  // Edited, one step to undo
-            ReadScript();              // seen at once
-          });
-  connect(blocks_, &BlocksView::Refused, this,
-          [this](const std::string& why) { Refused(why); });
-  connect(blocks_, &BlocksView::LineChosen, this,
-          [this](int line) { Choose(line); });
-  connect(palette_, &BlockPalette::Taken, this,
-          [this](const std::string& entry) {
-            if (view_ == View::kBlocks) {
-              blocks_->Add(entry);
-              return;
-            }
-            const auto word = json::Parse(entry);
-            if (!word || !scripted_) return;
-            const std::string shape = word->Find("shape")->text;
-            const std::string& text = word->Find("script")->text;
-            if (shape == "reporter" || shape == "boolean") {
-              script_->insertPlainText(Q(text));
-            } else {
-              script_->InsertAfterLine(text);
-            }
-            script_->setFocus();
-          });
   connect(script_, &CodeView::Edited, this, [this] { Changed(); });
   connect(script_, &CodeView::LineChosen, this, [this](int line) {
     if (view_ == View::kScript) Choose(line);
@@ -362,7 +302,6 @@ void ElementStudio::Connect() {
       Choose(lines_[static_cast<std::size_t>(line) - 1]);
     }
   });
-  connect(way_, &WayView::LineChosen, this, [this](int line) { Choose(line); });
   for (PartsView* parts : {cards_, file_}) {
     connect(parts, &PartsView::HoleEdited, this,
             [this, parts](const std::string& hole) {
@@ -419,14 +358,11 @@ void ElementStudio::Connect() {
 void ElementStudio::ShowView(View view) {
   view_ = view;
   views_.at(view)->setChecked(true);
-  const bool work = view == View::kBlocks || view == View::kScript;
-  pages_->setCurrentIndex(work && !scripted_ ? 4 : static_cast<int>(view));
-  left_->setCurrentIndex(work && scripted_ ? 0 : 1);
+  pages_->setCurrentIndex(
+      view == View::kScript && !scripted_ ? 3 : static_cast<int>(view));
   if (view == View::kScript && scripted_) {
     if (line_ > 0) script_->GoTo(line_);
     script_->setFocus();
-  } else if (view == View::kBlocks && scripted_) {
-    blocks_->setFocus();
   }
   emit StateChanged();
 }
@@ -459,21 +395,20 @@ void ElementStudio::Load() {
     }
   } else {
     script_->ShowCode("");
-    blocks_->Show("");
     lines_.clear();
     script_problems_.clear();
     script_ok_ = true;
     const bool can = !old_ && !forge::StarterScript(spec_).empty();
     start_text_->setText(
-        old_ ? "This element was made before the studio had blocks. All of its "
-               "C++ is in the C++ view, to read and to change. For blocks, "
-               "make a new element."
+        old_ ? "This element was made before the studio had scripts. All of "
+               "its C++ is in the C++ view, to read and to change. For a "
+               "script, make a new element."
         : can
-            ? "This element's work is written in C++, so it has no blocks and "
-              "no script. You can begin again with blocks: they then take the "
-              "place of that C++."
-            : "The studio has no blocks for this kind yet: write its work in "
-              "C++. The Parts view says what each part does.");
+            ? "This element's work is written in C++, so it has no script. You "
+              "can begin again with a script: it then takes the place of that "
+              "C++."
+            : "The studio has no script for this kind: write its work in C++. "
+              "The Parts view says what each part does.");
     start_->setVisible(can);
   }
   if (scripted_) ReadScript();
@@ -514,23 +449,7 @@ void ElementStudio::ReadScript() {
     script_problems_.push_back(
         {p.severity == "error", p.message, p.fix, p.line, p.column, "", 0});
   }
-  const forge::ScriptBlocks blocks = forge::BlocksOf(spec_, text);
-  if (!blocks.json.empty()) {
-    blocks_->Show(blocks.json);
-    ShowWords(text);
-  }
-  banner_->setVisible(blocks.json.empty());
-  blocks_->setEnabled(!blocks.json.empty());
-  if (blocks.json.empty()) {
-    banner_->setText(
-        Q("The script cannot be read" +
-          (blocks.problems.empty()
-               ? "."
-               : ": line " + std::to_string(blocks.problems[0].line) + ", " +
-                     blocks.problems[0].message + ".") +
-          " These are its blocks from before; put it right in Script."));
-  }
-  way_->Show(forge::WayOf(spec_, text));
+  ShowWords(text);
   made_title_->setText(script_ok_
                            ? "THE C++ THIS SCRIPT BECOMES"
                            : "THE C++ OF THE LAST SCRIPT WITHOUT ERRORS");
@@ -594,12 +513,10 @@ void ElementStudio::ShowSpec() {
   }
   definition_->setText(text);
   ShowWords(script_->Code());
-  if (!scripted_) way_->Show(forge::WayOf(spec_, ""));
 }
 
 // What can be written: the kind's words, the definition's and the script's own.
 void ElementStudio::ShowWords(const std::string& script) {
-  palette_->Show(forge::PaletteOf(spec_, script));
   std::vector<CodeView::Word> words;
   std::vector<std::string> names;
   for (const forge::ScriptWord& w : forge::WordsOf(spec_, script)) {
@@ -618,8 +535,6 @@ void ElementStudio::Choose(int line) {
   if (choosing_) return;
   choosing_ = true;
   line_ = line;
-  blocks_->Choose(line);
-  way_->Choose(line);
   if (view_ != View::kScript && scripted_ && line > 0) script_->GoTo(line);
   script_->Light(line, line);
   const auto [first, last] = From(lines_, line);
@@ -634,10 +549,9 @@ void ElementStudio::Choose(int line) {
 
 void ElementStudio::Go(const Problem& p) {
   if (p.line > 0) {
-    ShowView(view_ == View::kBlocks && banner_->isHidden() ? View::kBlocks
-                                                           : View::kScript);
+    ShowView(View::kScript);
     Choose(p.line);
-    if (view_ == View::kScript) script_->GoTo(p.line, std::max(1, p.column));
+    script_->GoTo(p.line, std::max(1, p.column));
   } else if (!p.part.empty()) {
     if (view_ != View::kParts) ShowView(View::kCpp);
     PartsView* parts = view_ == View::kParts ? cards_ : file_;
@@ -647,11 +561,6 @@ void ElementStudio::Go(const Problem& p) {
       code->setFocus();
     }
   }
-}
-
-void ElementStudio::Refused(const std::string& why) {
-  dock_->Say(Q(why));
-  QToolTip::showText(QCursor::pos(), Q(why), this);  // where the eye is
 }
 
 std::vector<ElementStudio::Problem> ElementStudio::FileProblems() {
@@ -715,7 +624,6 @@ void ElementStudio::ShowProblems() {
   std::vector<ProblemsPane::Entry> entries;
   std::vector<CodeView::Mark> in_script;
   std::map<std::string, std::vector<CodeView::Mark>> in_parts;
-  std::set<int> bad;
   const auto add = [&](const Problem& p) {
     ProblemsPane::Entry entry{
         p.error,
@@ -736,7 +644,6 @@ void ElementStudio::ShowProblems() {
     entries.push_back(std::move(entry));
     if (p.line > 0) {
       in_script.push_back({p.line, p.column, p.error, p.message});
-      if (p.error) bad.insert(p.line);
     }
     if (!p.part.empty()) {
       in_parts[p.part].push_back({p.part_line, 0, p.error, p.message});
@@ -749,7 +656,6 @@ void ElementStudio::ShowProblems() {
   for (const Problem& p : listed_) add(p);
   problems_->List(std::move(entries), "No problems.");
   script_->SetMarks(in_script);
-  blocks_->SetBad(bad);
   cards_->SetMarks(in_parts);
   file_->SetMarks(in_parts);
   ShowState();
@@ -847,8 +753,8 @@ void ElementStudio::Apply() {
 void ElementStudio::BeginScript() {
   Write();
   const std::string script = forge::StarterScript(spec_);
-  const std::vector<std::string> answers{"Begin with blocks", "Keep the C++"};
-  if (shared_.prompt.AskChoice("Begin with blocks",
+  const std::vector<std::string> answers{"Begin with a script", "Keep the C++"};
+  if (shared_.prompt.AskChoice("Begin with a script",
                                "The C++ of this element's work is then gone.",
                                answers) != answers[0]) {
     return;
@@ -870,7 +776,7 @@ void ElementStudio::LeaveScript() {
   if (shared_.prompt.AskChoice(
           "Go on in C++",
           "The work is then the C++ the script made, and yours to change. Its "
-          "blocks and its script are gone.",
+          "script is gone.",
           answers) != answers[0]) {
     return;
   }

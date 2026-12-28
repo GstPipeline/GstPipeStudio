@@ -19,10 +19,9 @@ It opens in a tab of its own.
 
 ## 2. Say what it does
 
-There are four views of one and the same C++ file. A change in one is a change in all.
+There are three views of one and the same C++ file. A change in one is a change in all.
 
-- **Blocks**: pull blocks together. "when a frame comes", in it "for each pixel", in it "set red to 0": that is a finished element.
-- **Script**: the same as text, in a small language that reads like Python:
+- **Script**: a small language that reads like Python:
 
   ```python
   on frame(f):
@@ -32,8 +31,6 @@ There are four views of one and the same C++ file. A change in one is a change i
 
 - **Parts**: the C++ file cut into pieces. The ones that never change are locked and say what they are for; yours are open.
 - **C++**: the whole file.
-
-At the right, **What happens inside** follows a picture on its way through the element, step by step.
 
 Mistakes are marked while you write, in words, and often with the correction to press.
 

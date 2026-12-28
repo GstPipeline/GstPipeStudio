@@ -132,7 +132,7 @@ CommandText TextOf(Command command) {
       return {"&Close Tab", "Ctrl+W"};
     case Command::kNewElement:
       return {"&New Custom Element…", "",
-              "An element of your own, made of blocks, in a script or in C++"};
+              "An element of your own, in a script or in C++"};
     case Command::kOpenElement:
       return {"&Edit Custom Element…", ""};
     case Command::kBuildElement:

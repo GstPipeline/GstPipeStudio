@@ -77,9 +77,8 @@ Run GetStudioManual, GetPipelineState, EditPipeline, ValidatePipeline,
     ListTemplates, InspectTemplate, SaveTemplate,  // library.cc
     ListCustomPlugins, ScaffoldCustomPlugin, GetCustomPluginCode,
     UpdateCustomPluginCode, GetCustomPluginParts, SetCustomPluginHole,
-    GetCustomPluginScript, SetCustomPluginScript, GetCustomPluginBlocks,
-    SetCustomPluginBlocks, AnalyzeCustomPlugin, BuildCustomPlugin,
-    TryCustomPlugin,                                  // workshop.cc
+    GetCustomPluginScript, SetCustomPluginScript, AnalyzeCustomPlugin,
+    BuildCustomPlugin, TryCustomPlugin,               // workshop.cc
     ExportPipelineSo, GenerateHostIntegrationPrompt;  // package.cc
 
 // ---- the manual, the resources and the prompts (manual.cc)

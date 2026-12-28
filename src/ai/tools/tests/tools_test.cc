@@ -681,22 +681,6 @@ void elements() {
       c.No("set_custom_plugin_script",
            R"({"id":"tint","script":"on frame(f):\n    n = amount\n"})"),
       "there is no name `amount`"));
-  const std::string blocks =
-      c.Tool("get_custom_plugin_blocks", R"({"id":"tint"})");
-  GPS_CHECK(Contains(blocks, R"("block":"for")") &&
-            Contains(blocks, R"("palette":[)"));
-  GPS_CHECK(Contains(
-      c.Tool(
-          "set_custom_plugin_blocks",
-          R"({"id":"tint","blocks":{"hooks":[{"block":"hook","name":"frame","param":"f","body":[{"block":"pass","note":"from blocks"}]}]}})"),
-      R"("status":"ok")"));
-  const auto from_blocks =
-      json::Parse(c.Tool("get_custom_plugin_script", R"({"id":"tint"})"));
-  GPS_CHECK(from_blocks && from_blocks->Find("script")->text ==
-                               "on frame(f):\n    pass  # from blocks\n");
-  GPS_CHECK(Contains(
-      c.No("set_custom_plugin_blocks", R"({"id":"tint","blocks":"{"})"),
-      "The blocks are not a script: the blocks are not JSON"));
   GPS_CHECK(Contains(c.Tool("get_custom_plugin_parts", R"({"id":"tint"})"),
                      R"("name":"work","kind":"hole")"));
   GPS_CHECK(
@@ -731,8 +715,7 @@ void elements() {
   for (const char* tool :
        {"get_custom_plugin_code", "update_custom_plugin_code",
         "build_custom_plugin", "get_custom_plugin_parts",
-        "get_custom_plugin_script", "get_custom_plugin_blocks",
-        "try_custom_plugin"}) {
+        "get_custom_plugin_script", "try_custom_plugin"}) {
     GPS_CHECK(
         Contains(c.No(tool, std::string(R"({"id":"none")") +
                                 (tool[0] == 'u' ? R"(,"source":""})" : "}")),

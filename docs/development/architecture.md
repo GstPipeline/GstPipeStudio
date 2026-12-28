@@ -84,8 +84,7 @@ those counts, and a number nobody can know is left out rather than guessed.
 
 One C++ file is the truth of a custom element. `forge.parts` says which of its parts are frozen (written from the
 definition) and which are the author's. The script (`forge.script`) is a small Python-like language that becomes C++ in the
-author's part, and the blocks (`forge.blocks`) are another view of the script. Whichever view is changed, the C++ file is
-what changes, and `forge.workshop` builds, checks and installs it.
+author's part. Whichever view is changed, the C++ file is what changes, and `forge.workshop` builds, checks and installs it.
 
 ## Where a change goes
 

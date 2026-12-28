@@ -1,5 +1,5 @@
 // workshop.cc – the tools of the custom elements: list, define, read, write
-// (the file, a hole, the script, the blocks), check, build. See table.h.
+// (the file, a hole, the script), check, build. See table.h.
 // SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
@@ -103,24 +103,6 @@ Answer SetCustomPluginScript(const Studio& studio, const json::Value& arguments,
   const wire::ElementScript script = studio.workshop.SetScript(
       Text(arguments, "id"), Text(arguments, "script"));
   return {wire::ToJson(script), script.status == "ok"};
-}
-
-Answer GetCustomPluginBlocks(const Studio& studio, const json::Value& arguments,
-                             const Stop&) {
-  const wire::ElementBlocks blocks =
-      studio.workshop.Blocks(Text(arguments, "id"));
-  return {wire::ToJson(blocks), blocks.status == "ok"};
-}
-
-Answer SetCustomPluginBlocks(const Studio& studio, const json::Value& arguments,
-                             const Stop&) {
-  const json::Value& given = *arguments.Find("blocks");
-  const std::string text = given.type == json::Value::Type::kString
-                               ? given.text
-                               : json::Writer().value(given).str();
-  const wire::ElementBlocks blocks =
-      studio.workshop.SetBlocks(Text(arguments, "id"), text);
-  return {wire::ToJson(blocks), blocks.status == "ok"};
 }
 
 Answer AnalyzeCustomPlugin(const Studio& studio, const json::Value& arguments,

@@ -27,7 +27,6 @@
 #include "qtui/tests/silent.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
-#include "ui/blocksview/blocksview.h"
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
 #include "ui/document/document.h"
@@ -126,14 +125,14 @@ int main(int argc, char** argv) {
   GPS_CHECK(Contains(w.document().log().text(), "Made " + library));
   Shoot(w, "smoke-export");
 
-  std::puts("-- a custom element: made of blocks, installed, in the catalog");
+  std::puts(
+      "-- a custom element: written in a script, installed, in the catalog");
   w.action(Command::kNewElement)->trigger();
   GPS_CHECK(w.studio() != nullptr);
   gps::ui::ElementStudio& studio = *w.studio();
   studio.script().Replace(
       "on frame(f):\n    for p in f.pixels():\n        p.r = 255 - p.r\n");
   GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 300000));
-  GPS_CHECK(studio.blocks().RectOf("/hooks/0/body/0/body/0").has_value());
   GPS_CHECK_EQ(studio.errors(), 0);  // the compiler's word too
   w.action(Command::kBuildElement)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 300000));

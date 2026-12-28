@@ -148,32 +148,6 @@ std::string ToJson(const ElementScript& script);
 struct RawJson {
   std::string json;
 };
-// An element's work as blocks (gps-element blocks, set-blocks): the blocks are
-// forge.blocks' JSON.
-struct ElementBlocks {
-  std::string status, message;  // "ok" and "", or "error" and why
-  std::string id, hole;         // hole: "work"
-  std::string language;         // script|cpp: how the hole is written now
-  RawJson blocks;   // null when the work is C++ or its script cannot be read
-  RawJson palette;  // the blocks this kind's hook can be written with
-  std::vector<ScriptProblem> problems;
-};
-// {"status","message","id","hole","language","blocks":{"hooks":[…],"notes":[…]},"palette":[…],"problems":[…]}
-std::string ToJson(const ElementBlocks& blocks);
-
-// A buffer's way through an element, step by step (gps-element way).
-struct ElementWay {
-  std::string status, message;  // "ok" and "", or "error" and why
-  std::string id;
-  struct Step {
-    std::string title, about;
-    int line = 0;   // the script's; 0 when a locked part, or C++, does it
-    int depth = 0;  // how many loops and ifs it stands in
-  };
-  std::vector<Step> steps;
-};
-// {"status","message","id","steps":[{"title","about","line","depth"}]}
-std::string ToJson(const ElementWay& way);
 
 // An element tried on a moving test picture (gps-element try).
 struct ElementTrial {

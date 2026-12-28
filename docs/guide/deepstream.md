@@ -50,7 +50,7 @@ picture does not enter `nvinfer`. Put `nvvideoconvert` where one becomes the oth
 
 ## Do something with what was found
 
-Behind `nvinfer`, an [element of your own](own-element.md) reads every object with a few lines or blocks:
+Behind `nvinfer`, an [element of your own](own-element.md) reads every object with a few lines:
 
 ```python
 on frame(f):

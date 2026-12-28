@@ -1,9 +1,7 @@
 // elementstudio.h – a custom element made by hand, in a tab.
-// Secret: how the four views of one C++ file, its blocks, its script, its parts
-// and itself, follow each other. The file is the base: what is written in any
-// view is written there (forge.workshop), and every view is read from it. The
-// script's editor holds the one text the blocks and the script share, and its
-// one undo.
+// Secret: how the three views of one C++ file, its script, its parts and
+// itself, follow each other. The file is the base: what is written in any view
+// is written there (forge.workshop), and every view is read from it.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
 #define GPS_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
@@ -37,8 +35,6 @@ class QToolButton;
 
 namespace gps::ui {
 
-class BlockPalette;
-class BlocksView;
 class CodeView;
 class DefinitionForm;
 class Dock;
@@ -46,13 +42,12 @@ class LogPane;
 class PartsView;
 class ProblemsPane;
 class TrialView;
-class WayView;
 
 class ElementStudio : public QWidget {
   Q_OBJECT
 
  public:
-  enum class View { kBlocks, kScript, kParts, kCpp };
+  enum class View { kScript, kParts, kCpp };
   struct Shared {  // the window's; they outlive it
     forge::Workshop& workshop;
     qtui::Background& background;
@@ -87,11 +82,9 @@ class ElementStudio : public QWidget {
 
   Dock& dock() const { return *dock_; }
   LogPane& output() const { return *output_; }
-  BlocksView& blocks() const { return *blocks_; }
   CodeView& script() const { return *script_; }
   PartsView& file() const { return *file_; }
   PartsView& cards() const { return *cards_; }
-  WayView& way() const { return *way_; }
   TrialView& Result() const { return *result_; }
   DefinitionForm& form() const { return *form_; }
 
@@ -133,9 +126,8 @@ class ElementStudio : public QWidget {
   void Repair();                        // the file's own parts
   CodeView* Written() const;            // the hole being written in, or nullptr
   void Apply();                         // the definition as the form has it
-  void BeginScript();  // the work in blocks, in place of its C++
+  void BeginScript();  // the work in a script, in place of its C++
   void LeaveScript();  // the work in C++, from what the script made
-  void Refused(const std::string& why);
   void Changed();      // the script was edited
   void Watch();        // the file, also when it was written anew
   void FileChanged();  // by another program
@@ -149,7 +141,7 @@ class ElementStudio : public QWidget {
   std::string unread_;                // why there are no parts to show
   bool scripted_ = false;
   bool old_ = false;  // made before its C++ was in parts: one hole, all of it
-  View view_ = View::kBlocks;
+  View view_ = View::kScript;
   int line_ = 0;  // chosen, the script's
   bool choosing_ = false;
   bool script_ok_ = true;
@@ -164,18 +156,14 @@ class ElementStudio : public QWidget {
 
   std::map<View, QToolButton*> views_;
   QToolButton *check_, *build_;
-  BlockPalette* palette_;
   QListWidget* outline_;
-  QStackedWidget *left_, *pages_, *right_;
-  QLabel* banner_;  // over the blocks: the script cannot be read
-  BlocksView* blocks_;
+  QStackedWidget *pages_, *right_;
   CodeView* script_;
   QLabel* made_title_;
   CodeView* made_;  // the C++ the script becomes
   PartsView *cards_, *file_;
   QLabel* start_text_;
   QToolButton* start_;
-  WayView* way_;
   QLabel* definition_;
   DefinitionForm* form_;
   ProblemsPane* problems_;

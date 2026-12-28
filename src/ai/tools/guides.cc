@@ -26,12 +26,11 @@ When no installed element does what is needed, make one. It is compiled here and
 
 1. `scaffold_custom_plugin` with a definition: writes a source that compiles as it is and passes the stream on.
    With the id of one that is there, its definition is changed and your code stays.
-2. Write its work, in one of three ways. Each writes the same C++ file.
+2. Write its work, in one of two ways. Each writes the same C++ file.
    - **The element language**, short and like Python: pixels, samples, buffers, found objects; every kind but a `GeneralElement`.
      `get_studio_manual` with `topic` `element-language`, then `set_custom_plugin_script`.
    - **C++**, for what the language does not have: a library, the mouse and the keys, several inputs. `topic` `element-code`, then
      `set_custom_plugin_hole`.
-   - **Blocks**: `get_custom_plugin_blocks` gives the work as blocks and those there are to choose from; `set_custom_plugin_blocks`.
 3. `analyze_custom_plugin`, then `build_custom_plugin`; mend what the `diagnostics` say. `try_custom_plugin` plays it on a test picture.
 4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
 

@@ -35,11 +35,9 @@
 #include "qtui/tests/silent.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
-#include "ui/blocksview/blocksview.h"
 #include "ui/codeview/codeview.h"
 #include "ui/definitionform/definitionform.h"
 #include "ui/elementstudio/partsview.h"
-#include "ui/elementstudio/wayview.h"
 #include "ui/trialview/trialview.h"
 
 namespace forge = gps::forge;
@@ -114,18 +112,12 @@ int main(int argc, char** argv) {
   studio.resize(1280, 760);
   studio.show();
 
-  std::puts("-- opened: its blocks, its script, the way of a frame");
+  std::puts("-- opened: its script, changed and undone");
   GPS_CHECK_EQ(studio.script().Code(), first);
-  GPS_CHECK(studio.blocks().RectOf("/hooks/0/body/1/body/0").has_value());
-  GPS_CHECK_EQ(studio.way().steps(), 7);
   GPS_CHECK(!studio.CanUndo());
-  emit studio.blocks().LineChosen(4);
-  GPS_CHECK_EQ(studio.way().chosen(), 4);
-  Shoot(studio, "studio-blocks");
-
-  std::puts("-- a block changed: the script and the C++ file with it; undone");
-  emit studio.blocks().Changed(
+  studio.script().Replace(
       QString::fromStdString(first).replace("0, 255", "0, 200").toStdString());
+  studio.Write();
   GPS_CHECK(Contains(studio.script().Code(), "0, 200"));
   GPS_CHECK(Contains(shop.Script("tint").script, "0, 200"));
   GPS_CHECK(studio.CanUndo());
@@ -297,17 +289,17 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(studio));
   GPS_CHECK_EQ(studio.errors(), 1);
 
-  std::puts("-- to C++ and back to blocks, each asked about");
+  std::puts("-- to C++ and back to a script, each asked about");
   studio.script().Replace(first);
   studio.Write();
   prompt.choices = {0};
   ButtonOf(studio, "Go on in C++…")->click();
   GPS_CHECK_EQ(shop.Script("tint").language, std::string("cpp"));
   GPS_CHECK(!studio.file().CodeOf("work")->isReadOnly());
-  studio.ShowView(View::kBlocks);
+  studio.ShowView(View::kScript);
   Shoot(studio, "studio-start");
   prompt.choices = {0};
-  ButtonOf(studio, "Begin with blocks")->click();
+  ButtonOf(studio, "Begin with a script")->click();
   GPS_CHECK_EQ(shop.Script("tint").language, std::string("script"));
 
   std::puts("-- an element made before the parts: its whole C++, to change");

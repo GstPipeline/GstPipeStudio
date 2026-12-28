@@ -1,6 +1,6 @@
 ---
 name: custom-element-sdk
-description: Writes, builds and tries custom GStreamer elements in GstPipeStudio, as a short Python-like script, as blocks or in C++17. Use when no installed element does what the user needs.
+description: Writes, builds and tries custom GStreamer elements in GstPipeStudio, as a short Python-like script or in C++17. Use when no installed element does what the user needs.
 ---
 
 # An element of one's own
