@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "model/padkey/padkey.h"
@@ -59,8 +60,6 @@ std::optional<PlanError> Check(const Plan& plan) {
     }
   }
 
-  std::vector<std::vector<size_t>> downstream(plan.elements.size());
-  std::vector<size_t> incoming(plan.elements.size());
   std::set<SrcPadKey> src_pads;
   std::set<SinkPadKey> sink_pads;
   for (const Plan::Link& l : plan.links) {
@@ -77,21 +76,8 @@ std::optional<PlanError> Check(const Plan& plan) {
     if (!l.sink.IsRequestTemplate() && !sink_pads.insert(l.sink).second) {
       return Error("sink pad " + DisplayName(l.sink) + " has two links");
     }
-    downstream[from->second].push_back(to->second);
-    ++incoming[to->second];
   }
-  // Without a cycle, taking away the elements that have no input left reaches
-  // every element.
-  std::vector<size_t> ready;
-  for (size_t i = 0; i < incoming.size(); ++i) {
-    if (incoming[i] == 0) ready.push_back(i);
-  }
-  for (size_t i = 0; i < ready.size(); ++i) {
-    for (size_t next : downstream[ready[i]]) {
-      if (--incoming[next] == 0) ready.push_back(next);
-    }
-  }
-  if (ready.size() != plan.elements.size()) {
+  if (FlowOrder(plan).size() != plan.elements.size()) {
     return Error("the links make a cycle");
   }
 
@@ -129,6 +115,39 @@ std::optional<PlanError> CheckValues(const Plan& plan,
                  (known.empty() ? "none" : "these: " + known));
   }
   return std::nullopt;
+}
+
+std::vector<std::string> FlowOrder(const Plan& plan) {
+  const std::size_t n = plan.elements.size();
+  std::map<std::string, std::size_t> index;
+  for (std::size_t i = 0; i < n; ++i) index.emplace(plan.elements[i].name, i);
+  std::vector<std::vector<std::size_t>> downstream(n);
+  std::vector<std::size_t> incoming(n, 0);
+  for (const Plan::Link& l : plan.links) {
+    const auto from = index.find(l.src.element);
+    const auto to = index.find(l.sink.element);
+    if (from == index.end() || to == index.end()) continue;
+    downstream[from->second].push_back(to->second);
+    ++incoming[to->second];
+  }
+  std::vector<std::size_t> wave;
+  for (std::size_t i = 0; i < n; ++i) {
+    if (incoming[i] == 0) wave.push_back(i);
+  }
+  std::vector<std::string> order;
+  order.reserve(n);
+  while (!wave.empty()) {
+    std::vector<std::size_t> next_wave;
+    for (const std::size_t i : wave) {
+      order.push_back(plan.elements[i].name);
+      for (const std::size_t to : downstream[i]) {
+        if (--incoming[to] == 0) next_wave.push_back(to);
+      }
+    }
+    std::sort(next_wave.begin(), next_wave.end());
+    wave = std::move(next_wave);
+  }
+  return order;
 }
 
 }  // namespace gps::model

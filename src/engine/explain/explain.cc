@@ -140,7 +140,7 @@ class Look {
  public:
   Look(const model::Plan& plan, const std::deque<MetricsSample>& samples,
        double ms)
-      : plan_(plan), ms_(ms) {
+      : plan_(plan), ms_(ms), order_(model::FlowOrder(plan)) {
     for (const MetricsSample& s : samples) {
       for (const ElementMetrics& m : s.elements) {
         Sum& sum = sums_[m.element];
@@ -175,24 +175,7 @@ class Look {
   double PerSecond(double count) const { return count * 1000 / ms_; }
 
   // The elements in the stream's order: each after those that lead to it.
-  std::vector<std::string> Order() const {
-    std::vector<std::string> order;
-    std::set<std::string> done;
-    while (order.size() < plan_.elements.size()) {
-      const std::size_t before = order.size();
-      for (const auto& e : plan_.elements) {
-        const bool ready =
-            !done.contains(e.name) &&
-            std::ranges::none_of(plan_.links, [&](const auto& l) {
-              return l.sink.element == e.name && !done.contains(l.src.element);
-            });
-        if (ready) order.push_back(e.name);
-      }
-      for (std::size_t i = before; i < order.size(); ++i) done.insert(order[i]);
-      if (order.size() == before) break;  // a loop: a plan has none
-    }
-    return order;
-  }
+  const std::vector<std::string>& Order() const { return order_; }
 
   // The busiest first.
   std::vector<Load> Loads() const {
@@ -276,6 +259,7 @@ class Look {
  private:
   const model::Plan& plan_;
   double ms_;
+  std::vector<std::string> order_;
   std::map<std::string, Sum> sums_;
 };
 

@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: MIT
 #include "model/plan/plan.h"
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 #include "testing/check.h"
 
 using gps::model::Check;
 using gps::model::CheckValues;
+using gps::model::FlowOrder;
 using gps::model::Plan;
 using gps::testing::Contains;
 
@@ -88,5 +91,38 @@ int main() {
   p.params.clear();
   const auto none = CheckValues(p, {{"nope", "1"}});
   GPS_CHECK(none && Contains(none->message, "This pipeline has none"));
+
+  // FlowOrder: wave-by-wave preserving declaration order, including diamond
+  // DAGs, unlinked elements, and long chains.
+  {
+    Plan diamond;
+    diamond.elements = {{"sink", "fakesink", {}, {}},
+                        {"b", "identity", {}, {}},
+                        {"a", "identity", {}, {}},
+                        {"src", "videotestsrc", {}, {}},
+                        {"loose", "identity", {}, {}}};
+    diamond.links = {{{"src", "src"}, {"b", "sink"}, "", {}},
+                     {{"src", "src", 1}, {"a", "sink"}, "", {}},
+                     {{"b", "src"}, {"sink", "sink_%u"}, "", {}},
+                     {{"a", "src"}, {"sink", "sink_%u"}, "", {}}};
+    GPS_CHECK(FlowOrder(diamond) ==
+              std::vector<std::string>({"src", "loose", "b", "a", "sink"}));
+
+    Plan long_chain;
+    for (int i = 0; i < 256; ++i) {
+      long_chain.elements.push_back(
+          {"e" + std::to_string(i), "identity", {}, {}});
+      if (i > 0) {
+        long_chain.links.push_back({{"e" + std::to_string(i - 1), "src"},
+                                    {"e" + std::to_string(i), "sink"},
+                                    "",
+                                    {}});
+      }
+    }
+    const auto ordered = FlowOrder(long_chain);
+    GPS_CHECK_EQ(ordered.size(), size_t(256));
+    GPS_CHECK_EQ(ordered.front(), std::string("e0"));
+    GPS_CHECK_EQ(ordered.back(), std::string("e255"));
+  }
   return gps::testing::Finish("plan_test");
 }

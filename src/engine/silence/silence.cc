@@ -67,21 +67,8 @@ std::string Names(const std::vector<std::string>& names) {
 // The sources first, each other element after those that lead to it.
 std::vector<const Element*> WithTheStream(const model::Plan& plan) {
   std::vector<const Element*> order;
-  std::set<std::string> done;
-  while (order.size() < plan.elements.size()) {
-    const std::size_t before = order.size();
-    for (const Element& e : plan.elements) {
-      const bool ready =
-          !done.contains(e.name) &&
-          std::ranges::none_of(plan.links, [&](const model::Plan::Link& l) {
-            return l.sink.element == e.name && !done.contains(l.src.element);
-          });
-      if (ready) order.push_back(&e);
-    }
-    if (order.size() == before) break;  // a loop
-    for (std::size_t i = before; i < order.size(); ++i) {
-      done.insert(order[i]->name);
-    }
+  for (const std::string& name : model::FlowOrder(plan)) {
+    if (const Element* e = plan.Find(name)) order.push_back(e);
   }
   return order;
 }
