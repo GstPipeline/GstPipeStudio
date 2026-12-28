@@ -58,8 +58,11 @@ class Library : public engine::Engine {
       const engine::CancelToken& cancel) override;
 
  private:
+  void ForgetLocked();
+
   engine::Engine& engine_;
   mutable std::mutex mutex_;  // the engine is asked without it
+  std::uint64_t generation_ = 0;
   std::optional<model::VersionInfo> version_;
   std::optional<std::vector<model::FactoryEntry>> factories_;
   std::map<std::string, std::variant<model::FactoryInfo, std::string>> factory_;
