@@ -13,7 +13,7 @@ foreach(module
         os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/store
-        model/padkey model/caps model/capswords model/mismatch model/catalog model/kind model/everyday model/factoryfilter model/stock model/plan model/graph model/meter
+        model/padkey model/caps model/capswords model/mismatch model/catalog model/kind model/everyday model/factoryfilter model/stock model/plan model/planjson model/graph model/meter
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
         engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/local engine/supervisor

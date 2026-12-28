@@ -24,6 +24,7 @@ What the other modules speak in: a document, a plan, caps, pads. No GStreamer, n
 | [`model.mismatch`](../../src/model/mismatch) | 1 | Why two formats do not meet, and which element makes them. | Which fields of a format decide, how each is said in a few words, and what turns one into the other. |
 | [`model.padkey`](../../src/model/padkey) | 0 | The name of a pad inside a plan. | The naming scheme. |
 | [`model.plan`](../../src/model/plan) | 1 | What the engine runs: elements, links and run-time parameters, as plain values. | The representation of the engine's input and its structural rules. |
+| [`model.planjson`](../../src/model/planjson) | 2 | A Plan written as JSON, read back from JSON. | The JSON shape of an executable Plan embedded inside a packaged pipeline module. |
 | [`model.stock`](../../src/model/stock) | 4 | What there is to add to a pipeline, as a list in groups. | Which groups there are and their order (the user's own first, then the everyday ones, then all from A to Z), what is told of each thing, and that a search looks through all of them at once. |
 
 ## GStreamer

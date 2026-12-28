@@ -11,15 +11,15 @@
 #include <utility>
 
 #include "gst/base/init.h"
+#include "model/planjson/planjson.h"
 #include "ship/manifest/manifest.h"
-#include "wire/wire.h"
 
 namespace gps::ship {
 
 const Self* self(const char* manifest, const char* plan) {
   static const std::optional<Self> kSelf = [&]() -> std::optional<Self> {
     auto m = ManifestOf(manifest);
-    auto p = wire::PlanOf(plan);
+    auto p = model::PlanOf(plan);
     if (!m || !p) return std::nullopt;
     return Self{std::move(*m), std::move(*p)};
   }();

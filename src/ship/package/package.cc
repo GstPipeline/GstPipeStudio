@@ -23,6 +23,7 @@
 #include "identifier/identifier.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
+#include "model/planjson/planjson.h"
 #include "os/files/files.h"
 #include "os/toolchain/toolchain.h"
 #include "ship/manifest/manifest.h"
@@ -243,7 +244,7 @@ std::optional<std::string> WriteSources(const std::string& folder,
           folder + "/" + m.name + ".cpp",
           "#include \"module.h\"\n\nGPS_PACKAGED_PIPELINE(" + m.name +
               ",\n    " + CppLiteral(ToJson(m)) + ",\n    " +
-              CppLiteral(wire::ToJson(plan)) + ")\n")) {
+              CppLiteral(model::ToJson(plan)) + ")\n")) {
     return why;
   }
   return os::WriteFileAtomic(

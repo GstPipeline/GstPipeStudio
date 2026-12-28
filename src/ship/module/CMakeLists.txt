@@ -1,5 +1,5 @@
 gps_module(ship.module SOURCES self.cc live.cc abi.cc plugin.cc
-           DEPS engine.api engine.metrics engine.verdict gst.base gst.pipeline model.padkey model.plan ship.manifest wire
+           DEPS engine.api engine.metrics engine.verdict gst.base gst.pipeline model.padkey model.plan model.planjson ship.manifest
            LIBS ${CMAKE_DL_LIBS})
 target_include_directories(gps_ship_module PRIVATE ${GPS_REPO_ROOT}/sdk/runtime/include)  # abi.h, not its loader
 

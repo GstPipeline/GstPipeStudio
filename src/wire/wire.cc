@@ -25,6 +25,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "model/planjson/planjson.h"
 #include "os/packages/packages.h"
 
 namespace gps::wire {
@@ -971,14 +972,10 @@ std::optional<Request> RequestOf(const std::string& line) {
   return r;
 }
 
-std::string ToJson(const model::Plan& plan) { return Written(plan); }
+std::string ToJson(const model::Plan& plan) { return model::ToJson(plan); }
 
 std::optional<model::Plan> PlanOf(const std::string& json) {
-  const auto v = json::Parse(json);
-  if (!v || v->type != json::Value::Type::kObject) return std::nullopt;
-  model::Plan plan;
-  Reader::Get(*v, plan);
-  return plan;
+  return model::PlanOf(json);
 }
 
 std::string LogLine(const std::string& text) {
