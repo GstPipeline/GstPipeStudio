@@ -265,6 +265,10 @@ bool WritesNothing(const std::string& property) {
 // Those that read what the property names, or have a sink inside that writes.
 bool ReadsFrom(const std::string& element, const std::string& kind,
                const std::string& property) {
+  // DeepStream 7.1 passes this address to the nvunixfdsrc inside the bin.
+  if (property == "ipc-socket-path") {
+    return element == "nvurisrcbin" || element == "nvmultiurisrcbin";
+  }
   if (Contains(kind, "Source") || element.ends_with("src")) {
     return property == "location" || property == "socket-path" ||
            property == "address";

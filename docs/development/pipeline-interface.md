@@ -53,9 +53,9 @@ GStreamer or DeepStream. Keep existing .conf, .gpsproj and ABI v1 exports usable
 
 Use the repository build instructions in AGENTS.md. After the build, use
 `ctest --test-dir build -j4 --output-on-failure -R 'frames_test|package_test|module_test|results_test|interface_test|cli_ship_test|runtime'`
-for the short loop. Include Qt for the dialog. Run `deepstream.model` in
-the DeepStream image with GPU access. The test counts detections above the
-threshold across frames, not unique vehicles. Run the full test suite and
+for the short loop. Include Qt for the dialog. Run `deepstream.model` on
+the [host GPU](README.md#test-deepstream-on-the-host). The test counts
+detections above the threshold across frames. Run the full test suite and
 regenerate diagrams before merging.
 
 ## Adoption and rollback

@@ -31,6 +31,21 @@ Each compiler takes up to 1.5 GB of memory: `-j4` fits a computer with 8 GB.
 A module's own tests: `ctest --test-dir build -L doc.session`. The tests start the real programs and play real pipelines
 with GStreamer's test sources. They never read or write your own elements, templates or projects.
 
+## Test DeepStream on the host
+
+Use a terminal where the host's DeepStream libraries and GStreamer plugins are available. Set `DS_ROOT` to the SDK
+folder that contains `samples`, `sources` and `lib`. The default is `/opt/nvidia/deepstream/deepstream`.
+
+```sh
+gst-inspect-1.0 nvstreammux && gst-inspect-1.0 nvinfer && gst-inspect-1.0 nvv4l2decoder
+cmake -S . -B build-native -DDS_ROOT="${DS_ROOT:-/opt/nvidia/deepstream/deepstream}"
+cmake --build build-native -j4
+ctest --test-dir build-native -j4 -L deepstream -V
+```
+
+Check that both tests ran. CTest can skip them when the host cannot load `nvstreammux`. Keep a separate build
+folder for each SDK and GPU so the model cache belongs to that installation. The first run builds the model.
+
 ## The same in Docker
 
 `docker/dev.sh` runs a command in an image that has everything, the lint tools included, as your own user:

@@ -26,7 +26,7 @@ pkg_check_modules(GPS_ELEM_GST REQUIRED IMPORTED_TARGET
     gstreamer-allocators-1.0
 )
 
-set(DS_ROOT "/opt/nvidia/deepstream/deepstream")
+set(DS_ROOT "/opt/nvidia/deepstream/deepstream" CACHE PATH "DeepStream SDK installation directory")
 set(GPS_ELEM_DS_FOUND FALSE)
 if(GPS_ELEM_WITH_DEEPSTREAM)
     if(EXISTS "${DS_ROOT}/sources/includes/nvbufsurface.h" AND

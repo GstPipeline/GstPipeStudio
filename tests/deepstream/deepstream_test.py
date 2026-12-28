@@ -1,6 +1,6 @@
 """The programs with NVIDIA DeepStream on a real graphics card: pipelines are imported, checked (each pad's caps looked at)
 and played; a model finds cars in DeepStream's sample video, and an element written as a script reads what it found.
-Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|model
+Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|model <samples folder>
 Exit: 0 passed, 1 not, 77 skipped: no DeepStream here. The first start of a model takes minutes (TensorRT makes an engine
 for the card); the engine is kept in the cache folder."""
 import json
@@ -13,12 +13,19 @@ import tempfile
 
 from clitest import check, check_eq, finish
 
-BIN, PLUGIN, CACHE, GROUP = sys.argv[1:5]
-SAMPLES = "/opt/nvidia/deepstream/deepstream/samples"
+BIN, PLUGIN, CACHE, GROUP, SAMPLES = sys.argv[1:]
 SKIPPED = 77
 NVMM = "video/x-raw(memory:NVMM)"
 TMP = tempfile.mkdtemp(prefix="gps-ds-")
-ENV = dict(os.environ, GPS_USER_DIR=os.path.join(TMP, "user"))
+ENV = dict(os.environ, GPS_USER_DIR=os.path.join(TMP, "user"), LC_NUMERIC="C")
+
+
+def with_plugin(folder, registry):
+    """Keep the host's DeepStream plugins visible when testing an extra plugin."""
+    path = ENV.get("GST_PLUGIN_PATH_1_0", ENV.get("GST_PLUGIN_PATH", ""))
+    return dict(ENV, GST_PLUGIN_PATH_1_0=os.pathsep.join(filter(None, (folder, path))),
+                GST_REGISTRY_1_0=os.path.join(TMP, registry))
+
 
 # A picture in the computer's memory, brought to the card.
 RAW = "videotestsrc num-buffers=30 ! video/x-raw,format=I420,width=640,height=480 ! nvvideoconvert"
@@ -135,7 +142,7 @@ def elements():
         played("sized", path, f"out={file}", *params)
         check_eq(size_in(file), size, f"the video made with {params}")
     file = os.path.join(TMP, "element.h264")
-    env = dict(ENV, GST_REGISTRY=os.path.join(TMP, "registry.bin"), GST_PLUGIN_PATH=PLUGIN, GPS_PIPELINE_PATH=TMP)
+    env = dict(with_plugin(PLUGIN, "registry.bin"), GPS_PIPELINE_PATH=TMP)
     p = subprocess.run(["gst-launch-1.0", "-q", "sized", f"out={file}", *small], capture_output=True, text=True, env=env, timeout=300)
     check_eq((p.returncode, size_in(file)), (0, ("320", "240")), f"the .conf as an element: {p.stderr[-500:]}")
 
@@ -213,7 +220,7 @@ def model():
     for args in (["new", f"{TMP}/cars.json"], ["set-script", "gpscars", f"{TMP}/cars.gps"], ["build", "gpscars"], ["install", "gpscars"]):
         code, answer, said = tool("gps-element", *args, timeout=300)
         check_eq(code, 0, f"{args[0]}: {answer.get('message', said[-800:])}")
-    env = dict(ENV, GST_PLUGIN_PATH=os.path.dirname(answer["module"]), GST_REGISTRY=os.path.join(TMP, "cars.bin"))
+    env = with_plugin(os.path.dirname(answer["module"]), "cars.bin")
     line = f"{video}video/x-raw,format=RGBA ! gpscars ! fakesink sync=false{sound}"
     p = subprocess.run(["gst-launch-1.0", *line.split()], capture_output=True, text=True, timeout=300, env=env)
     check_eq(p.returncode, 0, f"the element in gst-launch-1.0: {p.stderr[-500:]}")
