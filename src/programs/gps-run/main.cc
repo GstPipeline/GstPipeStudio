@@ -11,8 +11,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -23,6 +25,7 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
@@ -41,12 +44,14 @@ namespace wire = gps::wire;
 
 const char* const kHelp =
     R"(Usage: gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms <N>]
-               [--json]
+               [--played | --only <elements>] [--json]
 
 Plays a pipeline. Ctrl+C ends it, and the files it writes are finished.
 
 <parameter>=<value>   A value for one of its parameters
 --timeout-ms <N>      Ends it after this long
+--played              Run only the part a source leads to
+--only <elements>     Run only these elements (comma-separated or repeated)
 --json                The answer for a program, in a terminal too
 
 In a terminal the answer is in words; a program that reads it gets one line of
@@ -126,6 +131,8 @@ int main(int argc, char** argv) {
   options.measure = true;  // else nobody knows what never came
   std::string path;
   model::ParamValues values;
+  bool played = false;
+  std::vector<std::string> only;
   for (size_t i = 0; i < args.size(); ++i) {
     const std::string& a = args[i];
     if (a == "--timeout-ms") {
@@ -136,6 +143,11 @@ int main(int argc, char** argv) {
       if (auto* why = std::get_if<std::string>(&ms)) return Usage(out, *why);
       options.timeout_ms = std::get<std::int64_t>(ms);
       ++i;
+    } else if (a == "--played") {
+      played = true;
+    } else if (a == "--only") {
+      if (i + 1 >= args.size()) return Usage(out, "--only needs element names");
+      only.push_back(args[++i]);
     } else if (const size_t eq = a.find('=');
                eq != std::string::npos && eq > 0 && a.rfind("--", 0) != 0) {
       values[a.substr(0, eq)] = a.substr(eq + 1);
@@ -145,7 +157,7 @@ int main(int argc, char** argv) {
       return Usage(out, kUsage);
     }
   }
-  if (path.empty()) return Usage(out, kUsage);
+  if (path.empty() || (played && !only.empty())) return Usage(out, kUsage);
 
   // The document, its plan, its parameters.
   const char* library =
@@ -157,7 +169,25 @@ int main(int argc, char** argv) {
     Failed(out, named ? *why : path + ": " + *why);
     return os::ReadFile(path) ? 1 : 2;
   }
-  const model::Plan& plan = std::get<model::Plan>(planned);
+  engine::LocalEngine engine;
+  model::Plan plan = std::move(std::get<model::Plan>(planned));
+  if (played) {
+    plan = doc::SelectPlayed(plan, [&, known = std::map<std::string, bool>()](
+                                       const std::string& factory) mutable {
+             const auto it = known.find(factory);
+             if (it != known.end()) return it->second;
+             const auto answer = engine.Factory(factory);
+             const auto* info = std::get_if<model::FactoryInfo>(&answer);
+             return known[factory] = !info || info->entry.is_source;
+           }).plan;
+  } else if (!only.empty()) {
+    auto picked = doc::SelectOnly(plan, only);
+    if (auto* bad = std::get_if<std::string>(&picked)) {
+      Failed(out, *bad);
+      return 1;
+    }
+    plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
+  }
   if (auto e = model::CheckValues(plan, values)) return Usage(out, e->message);
 
   // The run.
@@ -166,7 +196,6 @@ int main(int argc, char** argv) {
   if (options.timeout_ms > 0) {  // also while an element blocks at its start
     os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
   }
-  engine::LocalEngine engine;
   if (out.ForPerson()) {
     out.Line("Running " + path + ". Ctrl+C ends it.");
   }

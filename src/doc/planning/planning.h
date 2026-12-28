@@ -43,6 +43,23 @@ model::Plan Reached(
     const model::Plan& plan,
     const std::function<bool(const std::string& factory)>& is_source);
 
+// A target subgraph taken from a document's plan, with the elements left out.
+struct SelectedPlan {
+  model::Plan plan;
+  std::vector<std::string> left;
+  bool operator==(const SelectedPlan&) const = default;
+};
+
+// What a source leads to, or all of whole when no element is a source.
+SelectedPlan SelectPlayed(
+    const model::Plan& whole,
+    const std::function<bool(const std::string& factory)>& is_source);
+
+// Only the named elements (each item may be comma-separated), their links and
+// their parameters; the string says why not.
+std::variant<SelectedPlan, std::string> SelectOnly(
+    const model::Plan& whole, const std::vector<std::string>& names);
+
 }  // namespace gps::doc
 
 #endif  // GPS_DOC_PLANNING_PLANNING_H_

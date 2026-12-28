@@ -285,5 +285,19 @@ with tempfile.TemporaryDirectory() as tmp:
     code, answer = run("show", os.path.join(tmp, "none.conf"))
     check(code == 1 and "cannot read" in answer["error"], f"no file: {answer}")
 
+    # flows reports elements left out because no source leads to them
+    loose = os.path.join(tmp, "loose.conf")
+    check(run("new", loose)[0] == 0, "new loose")
+    code, edited = run("edit", loose, json.dumps([
+        {"op": "add_element", "factory": "videotestsrc", "id": "s"},
+        {"op": "add_after", "element": "s", "factory": "fakesink", "id": "k"},
+        {"op": "add_element", "factory": "identity", "id": "d"},
+    ]))
+    check(code == 0, f"edit loose: {edited}")
+    code, flowed = run("flows", loose)
+    check(code == 0 and flowed["ok"] and not flowed["complete"]
+          and flowed["left"] == [edited["created"][2]],
+          f"flows left: {flowed}")
+
 print("cli_doc_test:", "FAILED" if failed else "ok")
 sys.exit(1 if failed else 0)

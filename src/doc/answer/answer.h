@@ -7,6 +7,7 @@
 #define GPS_DOC_ANSWER_ANSWER_H_
 
 #include <string>
+#include <vector>
 
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
@@ -19,7 +20,8 @@ namespace gps::doc {
 
 // The verdict, each problem with its element, then each link of the plan with
 // the format on it.
-std::string Said(const engine::Report& report, const model::Plan& plan);
+std::string Said(const engine::Report& report, const model::Plan& plan,
+                 const std::vector<std::string>& left = {});
 // How a run ended.
 std::string Said(const engine::RunResult& result);
 // A row an element: what the last second was like. Only the columns that some

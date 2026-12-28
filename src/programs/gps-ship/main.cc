@@ -41,11 +41,13 @@ namespace wire = gps::wire;
 const char* const kHelp =
     R"(Usage: gps-ship <pipeline.conf> <name> <folder> [--version <text>]
                 [--description <text>] [--plugins <folder>]
+                [--only <element[,element...]>]
 
 Makes a shared library with Python and C++ examples and a guide.
 
 <name>               The library's: lib<name>.so
 <folder>             Where the library and INTEGRATION.md go
+--only <elements>    Package only these elements (comma-separated or repeated)
 --port <element.pad=name>   Name an open runtime port. Repeat for each pad.
 --plugins <folder>   Where your own elements are; otherwise your own folder.
                      Those the pipeline uses go with it
@@ -76,6 +78,7 @@ Reply Said(const ship::Outcome& outcome) {
 
 Reply answer(const std::vector<std::string>& arguments) {
   std::vector<std::string> words;
+  std::vector<std::string> only;
   std::map<std::string, std::string> ports;
   std::map<std::string, std::string> options{
       {"--version", ""}, {"--description", ""}, {"--plugins", ""}};
@@ -87,6 +90,8 @@ Reply answer(const std::vector<std::string>& arguments) {
           !ports.emplace(spec.substr(0, eq), spec.substr(eq + 1)).second) {
         return Usage();
       }
+    } else if (arguments[i] == "--only" && i + 1 < arguments.size()) {
+      only.push_back(arguments[++i]);
     } else if (options.count(arguments[i]) && i + 1 < arguments.size()) {
       const std::string& option = arguments[i++];
       options[option] = arguments[i];
@@ -103,10 +108,18 @@ Reply answer(const std::vector<std::string>& arguments) {
   if (auto* why = std::get_if<std::string>(&planned)) {
     return Said({std::nullopt, words[0] + ": " + *why, {}});
   }
+  model::Plan plan = std::move(std::get<model::Plan>(planned));
+  if (!only.empty()) {
+    auto selected = doc::SelectOnly(plan, only);
+    if (auto* why = std::get_if<std::string>(&selected)) {
+      return Said({std::nullopt, *why, {}});
+    }
+    plan = std::move(std::get<doc::SelectedPlan>(selected).plan);
+  }
   ship::Order order{words[1],
                     options["--version"],
                     options["--description"],
-                    std::move(std::get<model::Plan>(planned)),
+                    std::move(plan),
                     {}};
 
   const std::string root = options["--plugins"].empty()

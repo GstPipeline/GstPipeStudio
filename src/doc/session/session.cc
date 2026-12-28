@@ -31,17 +31,15 @@ namespace {
 // The part of whole a source leads to; an element that is not installed is
 // played, to hear it. All of it when there is no source: that is a part, which
 // the engine looks at as one.
-model::Plan PlayedOf(const model::Plan& whole, engine::Engine& engine) {
-  model::Plan reached =
-      Reached(whole, [&, known = std::map<std::string, bool>()](
-                         const std::string& factory) mutable {
-        const auto it = known.find(factory);
-        if (it != known.end()) return it->second;
-        const auto answer = engine.Factory(factory);
-        const auto* info = std::get_if<model::FactoryInfo>(&answer);
-        return known[factory] = !info || info->entry.is_source;
-      });
-  return reached.elements.empty() ? whole : reached;
+SelectedPlan PlayedSelection(const model::Plan& whole, engine::Engine& engine) {
+  return SelectPlayed(whole, [&, known = std::map<std::string, bool>()](
+                                 const std::string& factory) mutable {
+    const auto it = known.find(factory);
+    if (it != known.end()) return it->second;
+    const auto answer = engine.Factory(factory);
+    const auto* info = std::get_if<model::FactoryInfo>(&answer);
+    return known[factory] = !info || info->entry.is_source;
+  });
 }
 
 constexpr std::string_view kConf = ".conf";
@@ -320,7 +318,7 @@ std::map<std::string, std::string> Session::Owners() const {
 std::variant<model::Plan, std::string> Session::PlayedPlan() const {
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
-  return PlayedOf(std::get<model::Plan>(planned), engine_);
+  return PlayedSelection(std::get<model::Plan>(planned), engine_).plan;
 }
 
 std::variant<ValidationJob, std::string> Session::StartValidation(
@@ -328,13 +326,15 @@ std::variant<ValidationJob, std::string> Session::StartValidation(
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
   const model::Plan& whole = std::get<model::Plan>(planned);
-  ValidationJob job{history_.at(), PlayedOf(whole, engine_), {}, fresh, {}};
+  SelectedPlan selected = PlayedSelection(whole, engine_);
+  ValidationJob job{history_.at(),
+                    std::move(selected.plan),
+                    std::move(selected.left),
+                    fresh,
+                    {}};
   const auto it = std::ranges::find(
       played_, job.played, &std::pair<model::Plan, engine::Report>::first);
   if (!fresh && it != played_.end()) job.known = it->second;
-  for (const auto& e : whole.elements) {
-    if (!job.played.Find(e.name)) job.left.push_back(e.name);
-  }
   return job;
 }
 

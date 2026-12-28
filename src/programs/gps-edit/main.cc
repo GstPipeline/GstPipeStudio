@@ -270,12 +270,15 @@ int Flows(os::JsonOut& out, doc::Session& session) {
   if (const auto* why = std::get_if<std::string>(&checked)) {
     return Failed(out, *why);
   }
-  const auto& report = std::get<doc::Validation>(checked).report;
+  const auto& validation = std::get<doc::Validation>(checked);
+  const auto& report = validation.report;
   const auto flows = doc::FlowsOf(session);
   gps::json::Writer w;
   w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
   w.Key("complete").Boolean(report.complete);
-  w.Key("message").String(report.message).Key("links").BeginArray();
+  w.Key("message").String(report.message).Key("left").BeginArray();
+  for (const std::string& name : validation.left) w.String(name);
+  w.End().Key("links").BeginArray();
   for (const auto& l : session.graph().links()) {
     const auto it = flows.find(l.src);
     const std::string caps = it == flows.end() ? "" : it->second;

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
@@ -86,5 +87,43 @@ int main() {
       doc::Reached(std::get<model::Plan>(doc::PlanOf(loose)), is_source) == p);
   GPS_CHECK(doc::Reached(p, [](const std::string&) { return false; }) ==
             model::Plan{});
+
+  // SelectPlayed keeps the source-reached subgraph and names what was left out,
+  // or keeps a sourceless part whole.
+  const model::Plan loose_plan = std::get<model::Plan>(doc::PlanOf(loose));
+  const doc::SelectedPlan played = doc::SelectPlayed(loose_plan, is_source);
+  GPS_CHECK(played.plan == p);
+  GPS_CHECK(played.left == std::vector<std::string>({"mix", "far"}));
+  const doc::SelectedPlan part =
+      doc::SelectPlayed(p, [](const std::string&) { return false; });
+  GPS_CHECK(part.plan == p && part.left.empty());
+
+  // SelectOnly extracts an explicit subgraph, its internal links and params,
+  // and refuses missing or empty selections.
+  model::Graph harness;
+  harness.Add(model::Graph::Element{"s", "videotestsrc", "", {}, {}, {}});
+  harness.Add(model::Graph::Element{"f", "identity", "", {}, {}, {}});
+  harness.Add(model::Graph::Element{"k", "fakesink", "", {}, {}, {}});
+  harness.Add(model::Graph::Link{{"s", "src"}, {"f", "sink"}, "", {}});
+  harness.Add(model::Graph::Link{{"f", "src"}, {"k", "sink"}, "", {}});
+  harness.Add(model::Graph::Expose{"silent", "f", "silent"});
+  harness.Add(model::Graph::Expose{"frames", "s", "num-buffers"});
+  const model::Plan harness_plan = std::get<model::Plan>(doc::PlanOf(harness));
+  const auto only_filter = doc::SelectOnly(harness_plan, {"f"});
+  GPS_CHECK(std::holds_alternative<doc::SelectedPlan>(only_filter));
+  const auto& sel = std::get<doc::SelectedPlan>(only_filter);
+  GPS_CHECK_EQ(sel.plan.elements.size(), size_t(1));
+  GPS_CHECK_EQ(sel.plan.elements[0].name, std::string("f"));
+  GPS_CHECK(sel.plan.links.empty());
+  GPS_CHECK_EQ(sel.plan.params.size(), size_t(1));
+  GPS_CHECK_EQ(sel.plan.params[0].name, std::string("silent"));
+  GPS_CHECK(sel.left == std::vector<std::string>({"s", "k"}));
+  const auto two = doc::SelectOnly(harness_plan, {"s,f"});
+  GPS_CHECK(std::holds_alternative<doc::SelectedPlan>(two));
+  GPS_CHECK_EQ(std::get<doc::SelectedPlan>(two).plan.links.size(), size_t(1));
+  GPS_CHECK(std::holds_alternative<std::string>(
+      doc::SelectOnly(harness_plan, {"missing"})));
+  GPS_CHECK(
+      std::holds_alternative<std::string>(doc::SelectOnly(harness_plan, {""})));
   return gps::testing::Finish("planning_test");
 }

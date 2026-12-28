@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +26,7 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/clock/clock.h"
@@ -43,13 +45,15 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>] [--json]
+    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>] [--played | --only <elements>] [--json]
 
 Plays a pipeline and measures every element while it plays: how long it takes,
 what waits, what is dropped. After a few seconds it says what sets the pace and
 what would help. Ctrl+C ends it.
 
 --timeout-ms <N>   Ends it after this long
+--played           Monitor only the part a source leads to
+--only <elements>  Monitor only these elements (comma-separated or repeated)
 --json             The answer for a program, in a terminal too
 
 In a terminal the answer is a table; a program that reads it gets one line of
@@ -139,6 +143,8 @@ int main(int argc, char** argv) {
   engine::RunOptions options;
   options.measure = true;
   std::string path;
+  bool played = false;
+  std::vector<std::string> only;
   for (size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--timeout-ms") {
       if (i + 1 >= args.size()) {
@@ -147,19 +153,23 @@ int main(int argc, char** argv) {
       const auto ms = engine::policy::TimeoutFromText(args[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
       options.timeout_ms = std::get<std::int64_t>(ms);
+    } else if (args[i] == "--played") {
+      played = true;
+    } else if (args[i] == "--only") {
+      if (i + 1 >= args.size()) return Usage(out, "--only needs element names");
+      only.push_back(args[++i]);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {
       return Usage(out, kUsage);
     }
   }
-  if (path.empty()) return Usage(out, kUsage);
+  if (path.empty() || (played && !only.empty())) return Usage(out, kUsage);
 
   const char* library =
       std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
                                          // here, passed down
-  const auto planned =
-      doc::PlanOfFile(path, os::PathList(library ? library : ""));
+  auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* bad = std::get_if<std::string>(&planned)) return Usage(out, *bad);
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
@@ -168,7 +178,21 @@ int main(int argc, char** argv) {
     os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
   }
   engine::LocalEngine engine;
-  const model::Plan& plan = std::get<model::Plan>(planned);
+  model::Plan plan = std::move(std::get<model::Plan>(planned));
+  if (played) {
+    plan = doc::SelectPlayed(plan, [&, known = std::map<std::string, bool>()](
+                                       const std::string& factory) mutable {
+             const auto it = known.find(factory);
+             if (it != known.end()) return it->second;
+             const auto answer = engine.Factory(factory);
+             const auto* info = std::get_if<model::FactoryInfo>(&answer);
+             return known[factory] = !info || info->entry.is_source;
+           }).plan;
+  } else if (!only.empty()) {
+    auto picked = doc::SelectOnly(plan, only);
+    if (auto* bad = std::get_if<std::string>(&picked)) return Usage(out, *bad);
+    plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
+  }
   const auto print = std::make_shared<Print>(out, path, plan);
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =

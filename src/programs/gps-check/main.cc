@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -20,6 +22,7 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
@@ -37,7 +40,7 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>] [--json]
+    R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>] [--played | --only <elements>] [--json]
 
 Checks a pipeline without showing anything: that every part is there and fits
 the next, and what flows between them.
@@ -45,6 +48,8 @@ the next, and what flows between them.
 --timeout-ms <N>   How long all of it may take. Without it the elements get 10
                    minutes to start, as one that loads a model needs the first
                    time, and then 10 seconds for the first buffers
+--played           Check only the part a source leads to (as the editor does)
+--only <elements>  Check only these elements (comma-separated or repeated)
 --json             The answer for a program, in a terminal too
 
 In a terminal the answer is in words; a program that reads it gets one line of
@@ -64,13 +69,15 @@ int Usage(os::JsonOut& out, const std::string& message) {
 }
 
 std::string Words(const os::JsonOut& out, const engine::Report& report,
-                  const model::Plan& plan) {
-  return out.ForPerson() ? doc::Said(report, plan) : wire::ToJson(report);
+                  const model::Plan& plan,
+                  const std::vector<std::string>& left = {}) {
+  return out.ForPerson() ? doc::Said(report, plan, left) : wire::ToJson(report);
 }
 
 void Answer(os::JsonOut& out, const engine::Report& report,
-            const model::Plan& plan) {
-  out.Line(Words(out, report, plan));
+            const model::Plan& plan,
+            const std::vector<std::string>& left = {}) {
+  out.Line(Words(out, report, plan, left));
 }
 
 // There is no plan to check. The answer is a report too, for whoever reads its
@@ -99,6 +106,8 @@ int main(int argc, char** argv) {
   engine::ValidateOptions options;
   options.log = [&out](const std::string& line) { out.Log(line); };
   std::string path;
+  bool played = false;
+  std::vector<std::string> only;
   for (size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--timeout-ms") {
       if (i + 1 >= args.size()) {
@@ -107,13 +116,20 @@ int main(int argc, char** argv) {
       const auto ms = engine::policy::TimeoutFromText(args[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
       options.timeout_ms = std::get<std::int64_t>(ms);
+    } else if (args[i] == "--played") {
+      played = true;
+    } else if (args[i] == "--only") {
+      if (i + 1 >= args.size()) {
+        return Usage(out, "--only needs element names");
+      }
+      only.push_back(args[++i]);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {
       return Usage(out, kUsage);
     }
   }
-  if (path.empty()) return Usage(out, kUsage);
+  if (path.empty() || (played && !only.empty())) return Usage(out, kUsage);
 
   const char* library =
       std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
@@ -128,18 +144,39 @@ int main(int argc, char** argv) {
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
   const engine::CancelToken cancel(os::StopRequested);
-  const model::Plan& plan = std::get<model::Plan>(planned);
+  doc::SelectedPlan selected{std::move(std::get<model::Plan>(planned)), {}};
+  if (played) {
+    selected = doc::SelectPlayed(
+        selected.plan, [&, known = std::map<std::string, bool>()](
+                           const std::string& factory) mutable {
+          const auto it = known.find(factory);
+          if (it != known.end()) return it->second;
+          const auto answer = engine.Factory(factory);
+          const auto* info = std::get_if<model::FactoryInfo>(&answer);
+          return known[factory] = !info || info->entry.is_source;
+        });
+  } else if (!only.empty()) {
+    auto picked = doc::SelectOnly(selected.plan, only);
+    if (auto* bad = std::get_if<std::string>(&picked)) {
+      Failed(out, *bad);
+      return 0;
+    }
+    selected = std::move(std::get<doc::SelectedPlan>(picked));
+  }
+  const model::Plan& plan = selected.plan;
   engine::Report hangs;  // an element may, as it starts and as it ends
   hangs.status = engine::Report::Status::kTimeout;
   hangs.message = engine::Hangs().message;
-  os::ForceEndSays(out, Words(out, hangs, plan));
+  os::ForceEndSays(out, Words(out, hangs, plan, selected.left));
   os::ForceEndIn(engine::policy::ValidateLimitMs(options.timeout_ms) +
                  engine::policy::kStopForceKillMs);
-  options.found = [&](const engine::Report& r) {
-    os::AnswerFound(out, Words(out, r, plan), 0,
+  options.found = [&](engine::Report r) {
+    if (!selected.left.empty()) r.complete = false;
+    os::AnswerFound(out, Words(out, r, plan, selected.left), 0,
                     engine::policy::kStopForceKillMs);
   };
-  const engine::Report report = engine.Validate(plan, options, cancel);
-  return os::LastLine(out, Words(out, report, plan), 0,
+  engine::Report report = engine.Validate(plan, options, cancel);
+  if (!selected.left.empty()) report.complete = false;
+  return os::LastLine(out, Words(out, report, plan, selected.left), 0,
                       engine::policy::kStopForceKillMs);
 }

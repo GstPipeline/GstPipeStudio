@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include "doc/planning/planning.h"
 
+#include <cstddef>
 #include <functional>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -97,6 +99,54 @@ model::Plan Reached(
     if (in.count(p.element)) out.params.push_back(p);
   }
   return out;
+}
+
+SelectedPlan SelectPlayed(
+    const model::Plan& whole,
+    const std::function<bool(const std::string& factory)>& is_source) {
+  model::Plan reached = Reached(whole, is_source);
+  if (reached.elements.empty()) return {whole, {}};
+  std::vector<std::string> left;
+  for (const auto& e : whole.elements) {
+    if (!reached.Find(e.name)) left.push_back(e.name);
+  }
+  return {std::move(reached), std::move(left)};
+}
+
+std::variant<SelectedPlan, std::string> SelectOnly(
+    const model::Plan& whole, const std::vector<std::string>& names) {
+  std::set<std::string> chosen;
+  for (const std::string& item : names) {
+    for (std::size_t start = 0;;) {
+      const std::size_t comma = item.find(',', start);
+      const std::string part = item.substr(
+          start, comma == std::string::npos ? comma : comma - start);
+      if (!part.empty()) {
+        if (!whole.Find(part)) return "no element " + part;
+        chosen.insert(part);
+      }
+      if (comma == std::string::npos) break;
+      start = comma + 1;
+    }
+  }
+  if (chosen.empty()) return std::string("name at least one element");
+  SelectedPlan selected;
+  for (const auto& e : whole.elements) {
+    if (chosen.contains(e.name)) {
+      selected.plan.elements.push_back(e);
+    } else {
+      selected.left.push_back(e.name);
+    }
+  }
+  for (const auto& l : whole.links) {
+    if (chosen.contains(l.src.element) && chosen.contains(l.sink.element)) {
+      selected.plan.links.push_back(l);
+    }
+  }
+  for (const auto& p : whole.params) {
+    if (chosen.contains(p.element)) selected.plan.params.push_back(p);
+  }
+  return selected;
 }
 
 }  // namespace gps::doc

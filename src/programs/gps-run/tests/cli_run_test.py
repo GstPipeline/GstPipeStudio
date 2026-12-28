@@ -169,6 +169,18 @@ def main():
         check(code == 1 and re.search(r"it\.\nEnding: what it writes is finished first\. Ctrl\+C again ends it at once\.\n✓ Stopped after [\d.]+ m?s\.\n$", seen), f"Ctrl+C: {seen!r}")
         code, seen = t.at_terminal("gps-run", "--json", plan, log=t.path("log.txt"))
         check_eq((code, json.loads(seen)["status"]), (0, "eos"), "--json on a terminal")
+
+        # --played runs the source-reached branch while ignoring unlinked drafts
+        scoped = t.write("scoped.conf", conf(
+            [("s", "videotestsrc", {"num-buffers": 3}),
+             ("k", "fakesink", {}),
+             ("draft", "identity", {})],
+            [("s", "src", "k", "sink")],
+        ))
+        code, r, _ = t.json("gps-run", scoped)
+        check_eq((code, r["status"]), (3, "refused"), "whole document with unlinked draft is refused")
+        code, r, _ = t.json("gps-run", "--played", scoped)
+        check_eq((code, r["status"]), (0, "eos"), "--played runs connected branch to eos")
     finally:
         t.cleanup()
     return finish("cli_run_test")

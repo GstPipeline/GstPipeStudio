@@ -228,6 +228,21 @@ def main():
         code, d, err = t.json("gps-check", done, env={"GST_DEBUG": "4"})
         check_eq((code, d["status"]), (0, "ok"), "GST_DEBUG run")
         check(len(err) > 2000, "GST_DEBUG goes to stderr")
+
+        # --played and --only target scopes on a document with a draft element
+        scoped = t.write("scoped.conf", conf(
+            [("s", "videotestsrc", {"num-buffers": 3}),
+             ("f", "identity", {}),
+             ("k", "fakesink", {}),
+             ("draft", "videoconvert", {})],
+            [("s", "src", "f", "sink"), ("f", "src", "k", "sink")],
+        ))
+        code, r, _ = t.json("gps-check", "--played", scoped)
+        check_eq((code, r["status"], r["complete"]), (0, "ok", False), "--played leaves draft out")
+        code, r, _ = t.json("gps-check", "--only", "f", scoped)
+        check_eq((code, r["status"], r["part"], r["complete"]), (0, "ok", True, False), "--only checks filter as a part")
+        code, r, _ = t.json("gps-check", "--played", "--only", "f", scoped)
+        check_eq(code, 2, "--played and --only are mutually exclusive")
     finally:
         t.cleanup()
     return finish("cli_check_test")

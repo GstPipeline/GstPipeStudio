@@ -134,7 +134,8 @@ std::string Links(const engine::Report& r, const model::Plan& plan) {
 
 }  // namespace
 
-std::string Said(const engine::Report& report, const model::Plan& plan) {
+std::string Said(const engine::Report& report, const model::Plan& plan,
+                 const std::vector<std::string>& left) {
   const std::vector<std::string> problems = Problems(report);
   std::string text;
   if (problems.empty()) {
@@ -154,6 +155,13 @@ std::string Said(const engine::Report& report, const model::Plan& plan) {
   } else {
     text = kBad + std::to_string(problems.size()) + " problems:";
     for (const std::string& p : problems) text += "\n  " + p;
+  }
+  if (!left.empty()) {
+    std::string names;
+    for (const std::string& name : left) {
+      names += (names.empty() ? "" : ", ") + name;
+    }
+    text += "\nLeft out: " + names;
   }
   return text + Links(report, plan);
 }

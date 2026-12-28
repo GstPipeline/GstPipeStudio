@@ -303,6 +303,23 @@ with Pipeline('./libnamed.so') as pipe:
     check_eq(content(out), before, "stopped: the folder is as it was")
     check_eq(os.listdir(os.path.join(tmp, "t")), [], "nothing is left in TMPDIR")
 
+    # ---- --only exports a chosen filter out of a document with harness and drafts
+    scoped = write("scoped.conf", conf(
+        [("s", "videotestsrc", {"num-buffers": 3}),
+         ("f", "identity", {}),
+         ("k", "fakesink", {}),
+         ("draft", "videoconvert", {})],
+        [("s", "src", "f", "sink"), ("f", "src", "k", "sink")],
+    ))
+    only_out = os.path.join(tmp, "out/onlyfilter")
+    code, r, _ = ship(scoped, "onlyfilter", only_out, "--only", "f",
+                      "--port", "f.sink=image", "--port", "f.src=result")
+    check_eq((code, r["status"]), (0, "ok"), f"--only ship: {r}")
+    check_eq(sorted((p["name"], p["direction"]) for p in r["ports"]),
+             [("image", "sink"), ("result", "src")], "--only exports only f's ports")
+    hcode, hout, _ = hosted(r["library"])
+    check(hcode == 0 and "frames 5 bytes 1920" in hout, f"--only library runs: {hcode} {hout}")
+
     # ---- usage
     for args in ([], [demo], [demo, "a"], [demo, "a", "b", "c"], [demo, "a", "b", "--what"], [demo, "a", "b", "--version"], [demo, "a", "b", "--plugins"]):
         code, r, err = ship(*args)
