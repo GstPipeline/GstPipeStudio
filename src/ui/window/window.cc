@@ -38,7 +38,6 @@
 #include <Qt>
 
 #include "ai/audit/audit.h"
-#include "ai/handoff/handoff.h"
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
@@ -63,7 +62,6 @@
 #include "qtui/theme.h"
 #include "ui/activity/activity.h"
 #include "ui/aiguest/aiguest.h"
-#include "ui/askflow/askflow.h"
 #include "ui/canvas/canvas.h"
 #include "ui/dock/dock.h"
 #include "ui/document/document.h"
@@ -79,7 +77,6 @@
 #include "ui/inspector/inspector.h"
 #include "ui/menus/menus.h"
 #include "ui/panes/logpane.h"
-#include "ui/panes/problemspane.h"
 #include "ui/settings/settings.h"
 #include "ui/sidebar/sidebar.h"
 #include "ui/tabs/tabs.h"
@@ -161,12 +158,6 @@ Window::Window(engine::Engine& engine, Folders folders,
                    if (studio->id() == id) studio->Tried(trial);
                  }
                }}),
-      ask_(*prompt_,
-           {folders_.clients.places, folders_.clients.program, folders_.ai_app},
-           {.let = [this] { return menus_->AiAction()->isChecked(); },
-            .let_them = [this] { menus_->AiAction()->trigger(); },
-            .settings = [this] { OpenSettings(); },
-            .say = [this](const std::string& text) { Say(text); }}),
       finder_(new Finder(
           this, library_, background_,
           {.document = [this]() -> Document& { return document(); },
@@ -516,9 +507,6 @@ void Window::Do(Command command) {
     case Command::kSettings:
       OpenSettings();
       break;
-    case Command::kAskAi:
-      AskAi();
-      break;
     case Command::kGuide:
     case Command::kExample:
     case Command::kShortcuts:
@@ -670,7 +658,6 @@ Document* Window::AddDocument() {
   d->set_number(number);
   connect(d, &Document::OwnWanted, this, [this] { Do(Command::kNewElement); });
   connect(d, &Document::FileWanted, this, [this] { Do(Command::kOpen); });
-  connect(d, &Document::AskWanted, this, [this] { Do(Command::kAskAi); });
   connect(d, &Document::Pasted, this,
           [this](const std::string& text) { Import(text); });
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
@@ -832,14 +819,6 @@ void Window::ShowMenu(const QPoint& at) {
   add({Command::kUndo, Command::kRedo});
   add({Command::kFit, Command::kArrange, Command::kValidate, Command::kRun});
   menu->popup(at);
-}
-
-void Window::AskAi() {
-  std::vector<ai::Trouble> troubles;
-  for (const ProblemsPane::Entry& entry : document().problems().shown()) {
-    if (entry.is_error) troubles.push_back({entry.where, entry.text});
-  }
-  ask_.Ask(troubles);
 }
 
 void Window::OpenSettings() {

@@ -6,15 +6,7 @@ pipeline in front of you, and you watch each change appear.
 It sees the real elements of your computer and gets GStreamer's own answer to each check. So it does not have to guess names from memory,
 which is where such helpers usually go wrong.
 
-## Ask it
-
-A check found a problem you cannot solve? Press **Ask AI** under the list of problems, or **Pipeline > Ask AI about It…**. Claude opens with the
-question written down. Read it, send it, and watch the pipeline change. The first time you are asked whether Claude may see and change what you
-have open; there is nothing else to set up.
-
-This needs the Claude app on this computer. With another connected helper the question is copied, and you paste it into a new chat there.
-
-## Connect another helper
+## Connect a helper
 
 In the window: **Edit > Settings**, then **Connect** beside your helper. The line under the list tells when one was last here. Or in a terminal:
 

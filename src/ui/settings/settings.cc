@@ -18,7 +18,6 @@
 
 #include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
-#include "ai/handoff/handoff.h"
 #include "qtui/scale.h"
 #include "qtui/theme.h"
 #include "qtui/words.h"
@@ -180,10 +179,6 @@ void SettingsDialog::Change(const std::string& client) {
   } else {
     said_->setText(
         out ? name + " is disconnected."
-        : client == ai::kAppClient
-            ? name +
-                  " is connected. Now press Ask AI beside a problem, or "
-                  "open a new session there and ask about your pipeline."
             : name +
                   " is connected. Start it again, then ask it about the "
                   "pipeline you have open here.");

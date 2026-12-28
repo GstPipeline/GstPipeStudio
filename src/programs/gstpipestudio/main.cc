@@ -19,7 +19,6 @@
 #include <QVariant>
 #include <QtEnvironmentVariables>
 
-#include "ai/handoff/handoff.h"
 #include "commands/commands.h"
 #include "doc/environment/environment.h"
 #include "doc/known/known.h"
@@ -123,7 +122,6 @@ int main(int argc, char** argv) {
         }},
        places.mcp_audit,
        places.home,
-       gps::ai::AppIsHere,
        doc::KnownFiles(places.known, {places.examples, places.templates})},
       check);
   window.ShowScheme(scheme);
