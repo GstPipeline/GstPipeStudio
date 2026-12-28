@@ -53,7 +53,7 @@ def main():
         why = "A queue is missing: the branches after t wait for each other. Put a queue at the beginning of each."
         code, out, err = t.run("gps-monitor", stuck, "--timeout-ms", "6500")
         last = json.loads(out.strip().splitlines()[-1])
-        check(code == 0 and last["message"] == why and last["explanation"]["what"] == why, f"why nothing moves: {code} {last}")
+        check(code == 0 and last["message"] == why and last["explanation"]["what"] == why and last["findings"] == [last["explanation"]], f"why nothing moves: {code} {last}")
         check("It keeps up" not in out and '"silence":{"element":"t"' in out, "and never that it keeps up")
         code, seen = t.at_terminal("gps-run", stuck, stop_at="at the beginning of each.")
         check(code == 1 and seen.count(why) == 2 and "✗ Stopped after" in seen, f"gps-run tells while it waits, and at the end: {seen!r}")

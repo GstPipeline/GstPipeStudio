@@ -266,12 +266,16 @@ std::string ToJson(const Validation& validation);
 struct RunSummary {  // gps-monitor's last line: a RunResult's keys and one more
   engine::RunResult result;
   std::optional<engine::Explanation> explanation;
+  std::vector<engine::Explanation> findings{};
+  std::vector<engine::Incident> incidents{};
 };
 std::string ToJson(const RunSummary& summary);  // "explanation" as in a Probe
 struct Probe {
   engine::RunResult result;
   std::vector<engine::ElementMetrics> elements;
   std::optional<engine::Explanation> explanation;
+  std::vector<engine::Explanation> findings{};
+  std::vector<engine::Incident> incidents{};
 };
 // {"status","message","ms","elements":[..],"explanation":null|{"kind":"fine|
 // pace|trouble","element","what","help","edit":null|{"op",..}}}; the edit is

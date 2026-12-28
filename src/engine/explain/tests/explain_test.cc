@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/explain/explain.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
@@ -247,5 +248,88 @@ int main() {
                 Works("nobody", 9, 9)});
   GPS_CHECK(Says(said, Kind::kPace, "enc", "5 ms for each piece of sound"));
   GPS_CHECK(!Explainer(Plan{}).Now());
+
+  std::puts("-- five branches: two independent bottlenecks are both reported");
+  {
+    Plan five;
+    for (int i = 1; i <= 5; ++i) {
+      const std::string s = "src" + std::to_string(i);
+      const std::string q = "q" + std::to_string(i);
+      const std::string w = "work" + std::to_string(i);
+      const std::string k = "sink" + std::to_string(i);
+      five.elements.push_back({s, "videotestsrc", {{"is-live", "true"}}, {}});
+      five.elements.push_back({q, "queue", {}, {}});
+      five.elements.push_back({w, "identity", {}, {}});
+      five.elements.push_back({k, "fakesink", {}, {}});
+      five.links.push_back({{s, "src", -1}, {q, "sink"}, "", {}});
+      five.links.push_back({{q, "src", -1}, {w, "sink"}, "", {}});
+      five.links.push_back({{w, "src", -1}, {k, "sink"}, "", {}});
+    }
+    auto run_five = [&](bool slow2, bool slow4) {
+      Explainer ex(five);
+      for (double ms = 250; ms <= 5000; ms += 250) {
+        std::vector<ElementMetrics> row;
+        for (int i = 1; i <= 5; ++i) {
+          const std::string id = std::to_string(i);
+          const bool slow = (i == 2 && slow2) || (i == 4 && slow4);
+          const int th = 10 + i;
+          row.push_back(Source("src" + id, 8, true));
+          row.push_back(Queue("q" + id, 8, slow ? 5 : 0, slow ? 1.0 : 0.1));
+          const double work_ms = i == 4 && slow4 ? 80.0 : slow ? 75.0 : 1.0;
+          const std::uint64_t out_n = slow ? 3 : 8;
+          row.push_back(Works("work" + id, work_ms, out_n, th));
+          row.push_back(Sink("sink" + id, out_n));
+        }
+        ex.Add({ms, row});
+      }
+      return ex.AllNow();
+    };
+    const auto both = run_five(true, true);
+    GPS_CHECK_EQ(both.size(), size_t(2));
+    GPS_CHECK(both[0].kind == Kind::kTrouble && both[0].element == "work4");
+    GPS_CHECK(both[1].kind == Kind::kTrouble && both[1].element == "work2");
+    const auto one = run_five(true, false);
+    GPS_CHECK_EQ(one.size(), size_t(1));
+    GPS_CHECK(one[0].kind == Kind::kTrouble && one[0].element == "work2");
+    const auto none = run_five(false, false);
+    GPS_CHECK_EQ(none.size(), size_t(1));
+    GPS_CHECK(none[0].kind == Kind::kFine);
+  }
+
+  std::puts("-- five cameras: a temporary outage is kept after recovery");
+  {
+    Plan cams;
+    cams.elements.push_back({"mux", "nvstreammux", {}, {}});
+    cams.elements.push_back({"out", "fakesink", {}, {}});
+    cams.links.push_back({{"mux", "src", -1}, {"out", "sink"}, "", {}});
+    for (int i = 1; i <= 5; ++i) {
+      const std::string c = "cam" + std::to_string(i);
+      cams.elements.push_back({c, "rtspsrc", {}, {}});
+      cams.links.push_back({{c, "src", -1}, {"mux", "sink_%u"}, "", {}});
+    }
+    Explainer ex(cams);
+    for (double ms = 250; ms <= 16000; ms += 250) {
+      std::vector<ElementMetrics> row;
+      for (int i = 1; i <= 5; ++i) {
+        const bool silent = (i == 3 && ms > 4000 && ms <= 10250);
+        row.push_back(Source("cam" + std::to_string(i), silent ? 0 : 4, true));
+      }
+      row.push_back(Works("mux", 1, 4));
+      row.push_back(Sink("out", 4));
+      ex.Add({ms, row});
+      if (ms == 10000) {
+        const auto during = ex.Now();
+        GPS_CHECK(Says(during, Kind::kTrouble, "cam3",
+                       "Nothing has come from cam3 for 6 seconds"));
+      }
+    }
+    GPS_CHECK(Says(ex.Now(), Kind::kFine, "", "It keeps up."));
+    const auto incidents = ex.Incidents();
+    GPS_CHECK_EQ(incidents.size(), size_t(1));
+    GPS_CHECK(
+        incidents[0].element == "cam3" && incidents[0].recovered &&
+        incidents[0].from_ms == 4000 && incidents[0].duration_ms == 6500 &&
+        incidents[0].what == "cam3 gave nothing for 7 seconds and came back.");
+  }
   return gps::testing::Finish("explain_test");
 }

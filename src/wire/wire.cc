@@ -699,14 +699,26 @@ void Fields(V& v, engine::Explanation& e) {
   v("edit", RawJson{EditOf(e.remedy)});
 }
 template <class V>
+void Fields(V& v, engine::Incident& i) {
+  v("element", i.element);
+  v("fromMs", i.from_ms);
+  v("durationMs", i.duration_ms);
+  v("recovered", i.recovered);
+  v("what", i.what);
+}
+template <class V>
 void Fields(V& v, RunSummary& s) {
   Fields(v, s.result);
+  v.Unless(s.findings.empty(), "findings", s.findings);
+  v.Unless(s.incidents.empty(), "incidents", s.incidents);
   v("explanation", s.explanation);
 }
 template <class V>
 void Fields(V& v, Probe& p) {
   Fields(v, p.result);
   v("elements", p.elements);
+  v.Unless(p.findings.empty(), "findings", p.findings);
+  v.Unless(p.incidents.empty(), "incidents", p.incidents);
   v("explanation", p.explanation);
 }
 

@@ -29,6 +29,9 @@ std::string Said(const engine::RunResult& result);
 std::string Said(const Trend& trend);
 // What sets the pace, then what helps.
 std::string Said(const engine::Explanation& explanation);
+// Every active finding, then any source silence incidents from the run.
+std::string Said(const std::vector<engine::Explanation>& findings,
+                 const std::vector<engine::Incident>& incidents = {});
 
 }  // namespace gps::doc
 

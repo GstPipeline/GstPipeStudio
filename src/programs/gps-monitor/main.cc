@@ -75,9 +75,12 @@ int Usage(os::JsonOut& out, const std::string& message) {
 }
 
 std::string Summary(const os::JsonOut& out, const engine::RunResult& result,
-                    const std::optional<engine::Explanation>& why) {
-  return out.ForPerson() ? doc::Said(result)
-                         : wire::ToJson(wire::RunSummary{result, why});
+                    const std::optional<engine::Explanation>& why,
+                    const std::vector<engine::Explanation>& findings = {},
+                    const std::vector<engine::Incident>& incidents = {}) {
+  return out.ForPerson()
+             ? doc::Said(result)
+             : wire::ToJson(wire::RunSummary{result, why, findings, incidents});
 }
 
 int ExitCode(const engine::RunResult& result) {
@@ -111,13 +114,14 @@ struct Print : engine::RunObserver {
     if (s.elapsed_ms - drawn_ms < kDrawEveryMs) return;
     drawn_ms = s.elapsed_ms;
     table = doc::Said(trend);
-    const auto why = explainer.Now();
-    words = why ? doc::Said(*why) : "";
+    words = doc::Said(explainer.AllNow(), explainer.Incidents());
     out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it.", table,
              words);
   }
   void Ending(const engine::RunResult& result) override {
-    os::AnswerFound(out, Summary(out, result, explainer.Now()),
+    os::AnswerFound(out,
+                    Summary(out, result, explainer.Now(), explainer.AllNow(),
+                            explainer.Incidents()),
                     ExitCode(result), engine::policy::kStopForceKillMs);
   }
   // The table stays: the last whole second, without the end's own pause.
@@ -197,6 +201,9 @@ int main(int argc, char** argv) {
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  return os::LastLine(out, Summary(out, result, print->explainer.Now()),
-                      ExitCode(result), engine::policy::kStopForceKillMs);
+  return os::LastLine(
+      out,
+      Summary(out, result, print->explainer.Now(), print->explainer.AllNow(),
+              print->explainer.Incidents()),
+      ExitCode(result), engine::policy::kStopForceKillMs);
 }

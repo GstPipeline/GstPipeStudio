@@ -192,6 +192,20 @@ std::string Said(const engine::Explanation& explanation) {
          (explanation.help.empty() ? "" : "\n" + explanation.help);
 }
 
+std::string Said(const std::vector<engine::Explanation>& findings,
+                 const std::vector<engine::Incident>& incidents) {
+  std::string text;
+  for (const engine::Explanation& finding : findings) {
+    if (!text.empty()) text += "\n";
+    text += Said(finding);
+  }
+  for (const engine::Incident& incident : incidents) {
+    if (!text.empty()) text += "\n";
+    text += incident.what;
+  }
+  return text;
+}
+
 std::string Said(const Trend& trend) {
   const std::vector<Row>& rows = trend.rows();
   // By column: its title, its unit, then a cell for each element.

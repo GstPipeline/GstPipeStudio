@@ -46,24 +46,42 @@ struct Explanation {
   bool operator==(const Explanation&) const = default;
 };
 
+// A source that went silent for at least the silence threshold during the run.
+struct Incident {
+  std::string element;
+  double from_ms = 0;
+  double duration_ms = 0;
+  bool recovered = false;
+  std::string what;
+  bool operator==(const Incident&) const = default;
+};
+
 // Hears the samples of one run; it looks at the last few seconds.
 class Explainer {
  public:
   explicit Explainer(model::Plan plan);
   void Add(const MetricsSample& sample);
-  // nullopt: too early to say.
+  // nullopt: too early to say. The first of AllNow().
   std::optional<Explanation> Now() const;
+  // Every independent active finding, busiest first; empty when too early.
+  std::vector<Explanation> AllNow() const;
+  // Every live source silence episode seen across the whole run.
+  std::vector<Incident> Incidents() const;
 
  private:
   struct Seen {  // of one element since the run began, in the run's time
     double first_in_ms = -1;
     double last_out_ms = -1;
+    double silent_since_ms = -1;
   };
   model::Plan plan_;
   double begin_ms_ = 0;  // where the first kept sample began
   double moved_ms_ = 0;  // when something last went through any element
+  double last_sample_ms_ = 0;
+  bool live_seen_ = false;
   std::deque<MetricsSample> kept_;
   std::map<std::string, Seen> seen_;
+  std::vector<Incident> incidents_;
 };
 
 }  // namespace gps::engine

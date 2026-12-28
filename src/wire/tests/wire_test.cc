@@ -137,6 +137,15 @@ int main() {
         "\"what\":\"slow\",\"help\":\"a queue\",\"edit\":{"
         "\"op\":\"add_after\",\"factory\":\"queue\",\"element\":\"a\","
         "\"srcPad\":\"src_%u#1\"}}}"));
+    s.findings = {*s.explanation};
+    s.incidents = {{"cam3", 4000, 6000, true, "cam3 came back."}};
+    const std::string detailed = gps::wire::ToJson(s);
+    GPS_CHECK(gps::testing::Contains(detailed, "\"findings\":[{\"kind\":") &&
+              gps::testing::Contains(
+                  detailed,
+                  "\"incidents\":[{\"element\":\"cam3\",\"fromMs\":4000,"
+                  "\"durationMs\":6000,\"recovered\":true,\"what\":\"cam3 came "
+                  "back.\"}]"));
     s.explanation->remedy = gps::engine::SetProperty{"a", "sync", "false"};
     GPS_CHECK(gps::wire::ToJson(s).ends_with(
         "\"edit\":{\"op\":\"set_property\",\"element\":\"a\","

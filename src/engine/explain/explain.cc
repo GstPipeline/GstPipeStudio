@@ -413,17 +413,39 @@ Explanation Fine(const model::Plan& plan, const std::vector<Load>& loads) {
   return said;
 }
 
+bool IsSource(const model::Plan& plan, const std::string& element) {
+  return std::ranges::none_of(
+      plan.links, [&](const auto& l) { return l.sink.element == element; });
+}
+
 }  // namespace
 
 Explainer::Explainer(model::Plan plan) : plan_(std::move(plan)) {}
 
 void Explainer::Add(const MetricsSample& sample) {
+  last_sample_ms_ = sample.elapsed_ms;
+  for (const ElementMetrics& m : sample.elements) {
+    if (m.age_ms >= 0) live_seen_ = true;
+  }
   for (const ElementMetrics& m : sample.elements) {
     Seen& seen = seen_[m.element];
     if (m.input_buffers && seen.first_in_ms < 0) {
       seen.first_in_ms = sample.elapsed_ms;
     }
-    if (m.output_buffers) seen.last_out_ms = sample.elapsed_ms;
+    if (m.output_buffers) {
+      if (seen.silent_since_ms >= 0) {
+        const double gap = sample.elapsed_ms - seen.silent_since_ms;
+        incidents_.push_back({m.element, seen.silent_since_ms, gap, true,
+                              m.element + " gave nothing for " + Seconds(gap) +
+                                  " and came back."});
+        seen.silent_since_ms = -1;
+      }
+      seen.last_out_ms = sample.elapsed_ms;
+    } else if (live_seen_ && IsSource(plan_, m.element) &&
+               seen.last_out_ms >= 0 && seen.silent_since_ms < 0 &&
+               sample.elapsed_ms - seen.last_out_ms >= kSilentMs) {
+      seen.silent_since_ms = seen.last_out_ms;
+    }
     if (m.input_buffers || m.output_buffers) moved_ms_ = sample.elapsed_ms;
   }
   kept_.push_back(sample);
@@ -434,8 +456,8 @@ void Explainer::Add(const MetricsSample& sample) {
   }
 }
 
-std::optional<Explanation> Explainer::Now() const {
-  if (kept_.empty()) return std::nullopt;
+std::vector<Explanation> Explainer::AllNow() const {
+  if (kept_.empty()) return {};
   const double now = kept_.back().elapsed_ms;
   const Look look(plan_, kept_, std::max(now - begin_ms_, 1.0));
   const auto trouble = [](const std::string& element, std::string what,
@@ -449,10 +471,11 @@ std::optional<Explanation> Explainer::Now() const {
 
   // Nothing came since the run began, as a check would say it.
   if (const Silence& silence = kept_.back().silence; !silence.message.empty()) {
-    return trouble(silence.element, silence.message, "");
+    return {trouble(silence.element, silence.message, "")};
   }
   // Nothing comes yet, or no longer.
   bool flows = false;
+  std::vector<Explanation> silent_sources;
   for (const std::string& name : look.Order()) {
     const auto it = seen_.find(name);
     if (it == seen_.end()) continue;
@@ -469,49 +492,90 @@ std::optional<Explanation> Explainer::Now() const {
     const bool source = !leads(false);
     if (seen.last_out_ms < 0) {
       const double since = source ? 0 : seen.first_in_ms;
-      if (since >= 0 && now - since < kSilentMs) return std::nullopt;
+      if (since >= 0 && now - since < kSilentMs) return {};
     } else if (source && look.live() && now - seen.last_out_ms >= kSilentMs) {
-      return trouble(name,
-                     "Nothing has come from " + name + " for " +
-                         Seconds(now - seen.last_out_ms) + ".",
-                     "");
+      silent_sources.push_back(
+          trouble(name,
+                  "Nothing has come from " + name + " for " +
+                      Seconds(now - seen.last_out_ms) + ".",
+                  ""));
     }
   }
+  if (!silent_sources.empty()) return silent_sources;
   if (flows && now - moved_ms_ >= kSilentMs) {
-    return trouble("",
-                   "Nothing has moved for " + Seconds(now - moved_ms_) + ".",
-                   "The log may say what it waits for.");
+    return {trouble("",
+                    "Nothing has moved for " + Seconds(now - moved_ms_) + ".",
+                    "The log may say what it waits for.")};
   }
   if (!flows || now - begin_ms_ < kSureMs || now - moved_ms_ >= kStillMs) {
-    return std::nullopt;
+    return {};
   }
 
+  std::vector<Explanation> findings;
+  std::set<std::string> explained_queues;
+  bool explained_late = false;
   const std::vector<Load> loads = look.Loads();
   for (const Load& load : loads) {
-    if (look.AtItsLimit(load)) return Limited(plan_, look, load);
+    if (!look.AtItsLimit(load)) continue;
+    const std::string queue = look.QueueBefore(load.elements.front());
+    const bool loses = !queue.empty() && Look::Loses(look.of(queue));
+    if (loses) explained_queues.insert(queue);
+    if (!loses && !look.LateAt().empty()) explained_late = true;
+    findings.push_back(Limited(plan_, look, load));
   }
   // Lost, though nothing measured is at its limit.
   for (const std::string& name : look.Order()) {
+    if (explained_queues.contains(name)) continue;
     const Sum& s = look.of(name);
     if (!Look::Loses(s)) continue;
-    return trouble(name,
-                   name + " throws away " + Figure(look.PerSecond(s.lost)) +
-                       " of " + Figure(look.PerSecond(s.in)) +
-                       " a second: what comes after it takes too few.",
-                   "When that happens only at times, a longer queue helps: "
-                   "raise its max-size-buffers.");
+    findings.push_back(
+        trouble(name,
+                name + " throws away " + Figure(look.PerSecond(s.lost)) +
+                    " of " + Figure(look.PerSecond(s.in)) +
+                    " a second: what comes after it takes too few.",
+                "When that happens only at times, a longer queue helps: "
+                "raise its max-size-buffers."));
   }
-  if (const std::string late = look.LateAt(); !late.empty()) {
-    Explanation said =
-        trouble(late,
-                late + " leaves out " + Percent(Look::LatePart(look.of(late))) +
-                    " of the pictures: they come too late to be shown.",
-                "When every picture matters more than the right moment, set "
-                "its sync to false.");
-    said.remedy = SetProperty{late, "sync", "false"};
-    return said;
+  if (!explained_late) {
+    std::vector<std::pair<double, std::string>> late_sinks;
+    for (const std::string& name : look.Order()) {
+      const double part = Look::LatePart(look.of(name));
+      if (part > kLost) late_sinks.emplace_back(part, name);
+    }
+    std::ranges::stable_sort(late_sinks, std::ranges::greater{},
+                             &std::pair<double, std::string>::first);
+    for (const auto& [part, late] : late_sinks) {
+      Explanation said =
+          trouble(late,
+                  late + " leaves out " + Percent(part) +
+                      " of the pictures: they come too late to be shown.",
+                  "When every picture matters more than the right moment, set "
+                  "its sync to false.");
+      said.remedy = SetProperty{late, "sync", "false"};
+      findings.push_back(std::move(said));
+    }
   }
-  return Fine(plan_, loads);
+  if (findings.empty()) findings.push_back(Fine(plan_, loads));
+  return findings;
+}
+
+std::optional<Explanation> Explainer::Now() const {
+  const std::vector<Explanation> all = AllNow();
+  return all.empty() ? std::nullopt : std::optional<Explanation>(all.front());
+}
+
+std::vector<Incident> Explainer::Incidents() const {
+  std::vector<Incident> out = incidents_;
+  for (const std::string& name : model::FlowOrder(plan_)) {
+    if (!IsSource(plan_, name)) continue;
+    const auto it = seen_.find(name);
+    if (it == seen_.end() || it->second.silent_since_ms < 0) continue;
+    const double gap = last_sample_ms_ - it->second.silent_since_ms;
+    out.push_back(
+        {name, it->second.silent_since_ms, gap, false,
+         "Nothing has come from " + name + " for " + Seconds(gap) + "."});
+  }
+  return out;
 }
 
 }  // namespace gps::engine

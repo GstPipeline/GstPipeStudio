@@ -64,6 +64,14 @@ class Samples : public engine::RunObserver {
     std::lock_guard<std::mutex> lock(mutex_);
     return explainer_.Now();
   }
+  std::vector<engine::Explanation> Findings() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return explainer_.AllNow();
+  }
+  std::vector<engine::Incident> Incidents() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return explainer_.Incidents();
+  }
   std::vector<engine::ElementMetrics> all() {
     std::lock_guard<std::mutex> lock(mutex_);
     for (size_t i = 0; i < before_.size() && i < sum_.size(); ++i) {
@@ -95,7 +103,8 @@ wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
   const auto result =
       run.WaitUntil([&] { return stop() || os::MsSince(began) >= ms; },
                     engine::policy::kStopPollMs);
-  return {result, samples->all(), samples->why()};
+  return {result, samples->all(), samples->why(), samples->Findings(),
+          samples->Incidents()};
 }
 
 // A file that is there and that playing the plan would write over; "" for none.
