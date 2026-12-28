@@ -181,6 +181,41 @@ int main(int argc, char** argv) {
                   engine::policy::kStopForceKillMs + 2500);
   }
 
+  std::puts(
+      "-- a worker that ignores SIGTERM while emitting logs is still killed");
+  {
+    engine::SupervisorEngine chatty(
+        {Script(tmp.path(), "chatty.sh",
+                "trap '' TERM\nread line\n"
+                "i=0\nwhile [ $i -lt 150 ]; do\n"
+                "  echo '{\"log\":\"still talking\"}'\n"
+                "  sleep 0.2\n"
+                "  i=$((i + 1))\n"
+                "done\n")});
+    engine::CancelToken cancel;
+    std::thread asker([&] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      cancel.Cancel();
+    });
+    int heard = 0;
+    auto begin = gps::os::Now();
+    auto r = chatty.Validate(Open(), {0, [&](const std::string&) { ++heard; }},
+                             cancel);
+    const double took = gps::os::MsSince(begin);
+    asker.join();
+    GPS_CHECK(r.status == Status::kError &&
+              Contains(r.message, "stopped answering") && heard > 0);
+    GPS_CHECK(took >= engine::policy::kStopForceKillMs - 100 &&
+              took < engine::policy::kStopForceKillMs + 2500);
+    Collect seen;
+    begin = gps::os::Now();
+    auto run = RunOn(chatty, Open(), seen, 100);
+    GPS_CHECK(
+        run.end == End::kInterrupted &&
+        Contains(run.message, "stopped answering") && !seen.lines.empty() &&
+        gps::os::MsSince(begin) < engine::policy::kStopForceKillMs + 2500);
+  }
+
   std::puts("-- two validations at once, of two tabs: each has its own answer");
   {
     engine::Report first;

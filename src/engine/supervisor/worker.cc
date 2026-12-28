@@ -133,7 +133,11 @@ Answer Worker::Ask(const wire::Request& request,
       const auto line = out_.Next();
       if (!line) break;
       auto frame = wire::Frame::Of(*line);
-      if (a.stopped && frame) term_at = os::Now();  // it does not hang
+      if (a.stopped && request.op == wire::Request::Op::kRun && frame &&
+          frame->kind() == wire::Frame::Kind::kLog &&
+          frame->text() == "still finishing what it writes") {
+        term_at = os::Now();  // a recording run is still draining to disk
+      }
       if (frame && frame->kind() == wire::Frame::Kind::kLog) {
         say(frame->text());
       } else if (frame && frame->kind() == wire::Frame::Kind::kSample) {

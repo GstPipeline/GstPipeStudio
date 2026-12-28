@@ -55,8 +55,8 @@ class Worker {
   // Sends the request and reads until its result or error line. Log lines and
   // stderr lines go to log, a run's samples to sample (both may be empty). At
   // kEnd, or when watchdog_ms (0 = none) passes, SIGTERM is sent and the answer
-  // still waited for: kKillAfterTermMs since it last said something. At kCutOff
-  // it is killed.
+  // still waited for: kKillAfterTermMs, extended only while a run is finishing
+  // what it writes. At kCutOff it is killed.
   Answer Ask(const wire::Request& request,
              const std::function<void(const std::string&)>& log,
              const std::function<Asked()>& asked, std::int64_t watchdog_ms,
