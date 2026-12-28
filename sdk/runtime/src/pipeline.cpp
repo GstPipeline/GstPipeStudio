@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -19,10 +20,21 @@ struct Pipeline::Impl {
     GpsPipelineHandle* instance = nullptr;
     Manifest manifest;
 
+    struct PortReader {
+        std::size_t capacity = 1;
+        OverflowPolicy overflow = OverflowPolicy::DropOldest;
+        std::deque<Frame> queue;
+        std::uint64_t produced = 0;
+        std::uint64_t dropped = 0;
+        std::uint64_t consumed = 0;
+        std::uint64_t cleared = 0;
+    };
+
     std::mutex cbMutex;
     std::map<std::string, FrameCallback> frameCallbacks;
+    std::map<std::string, DeliveryStats> callbackStats;
     LogCallback logCallback;
-    std::map<std::string, std::optional<Frame>> readers;
+    std::map<std::string, PortReader> readers;
     std::condition_variable available;
     std::uint64_t generation = 0;
 
@@ -69,15 +81,35 @@ struct Pipeline::Impl {
             if (it != self->frameCallbacks.end()) cb = it->second;
             const auto reader = self->readers.find(port);
             if (reader != self->readers.end()) {
-                Frame copy;
-                copy.requestId = requestId;
-                copy.objects = objects;
-                if (frame->size) copy.data.assign(frame->data, frame->data + frame->size);
-                copy.ptsNs = frame->pts_ns;
-                copy.durationNs = frame->duration_ns;
-                if (frame->caps) copy.caps = frame->caps;
-                reader->second = std::move(copy);
+                PortReader& q = reader->second;
+                ++q.produced;
+                if (q.queue.size() >= q.capacity) {
+                    ++q.dropped;
+                    if (q.overflow == OverflowPolicy::DropOldest) {
+                        if (!q.queue.empty()) q.queue.pop_front();
+                        Frame copy;
+                        copy.requestId = requestId;
+                        copy.objects = objects;
+                        if (frame->size) copy.data.assign(frame->data, frame->data + frame->size);
+                        copy.ptsNs = frame->pts_ns;
+                        copy.durationNs = frame->duration_ns;
+                        if (frame->caps) copy.caps = frame->caps;
+                        q.queue.push_back(std::move(copy));
+                    }
+                } else {
+                    Frame copy;
+                    copy.requestId = requestId;
+                    copy.objects = objects;
+                    if (frame->size) copy.data.assign(frame->data, frame->data + frame->size);
+                    copy.ptsNs = frame->pts_ns;
+                    copy.durationNs = frame->duration_ns;
+                    if (frame->caps) copy.caps = frame->caps;
+                    q.queue.push_back(std::move(copy));
+                }
                 self->available.notify_all();
+            } else if (cb) {
+                ++self->callbackStats[port].produced;
+                ++self->callbackStats[port].consumed;
             }
         }
         if (cb) {
@@ -194,7 +226,10 @@ void Pipeline::stop() {
     if (!isOpen() || !impl_->mod->stop) return;
     impl_->mod->stop(impl_->instance);
     std::lock_guard<std::mutex> lock(impl_->cbMutex);
-    for (auto& entry : impl_->readers) entry.second.reset();
+    for (auto& entry : impl_->readers) {
+        entry.second.cleared += entry.second.queue.size();
+        entry.second.queue.clear();
+    }
     ++impl_->generation;
     impl_->available.notify_all();
 }
@@ -266,18 +301,30 @@ std::optional<Frame> Pipeline::process(const std::string& input, const std::stri
     const auto id = impl_->nextRequest++;
     std::unique_lock<std::mutex> lock(impl_->cbMutex);
     const auto generation = impl_->generation;
-    auto& answer = impl_->readers.at(output);
+    auto& reader = impl_->readers.at(output);
     lock.unlock();
     char err[512] = {};
     if (!impl_->results->push(impl_->instance, input.c_str(), frame.data.data(), frame.data.size(),
                               frame.ptsNs, frame.caps.c_str(), id, err, sizeof(err))) return fail(err);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     lock.lock();
-    impl_->available.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
-        return (answer && answer->requestId == id) || generation != impl_->generation;
-    });
-    if (generation != impl_->generation) return fail("Pipeline stopped.");
-    if (!answer || answer->requestId != id) return fail("Timed out waiting for this request ID.");
-    return std::exchange(answer, std::nullopt);
+    for (;;) {
+        while (!reader.queue.empty()) {
+            Frame next = std::move(reader.queue.front());
+            reader.queue.pop_front();
+            if (next.requestId == id) {
+                ++reader.consumed;
+                return next;
+            }
+            ++reader.cleared;
+        }
+        if (generation != impl_->generation) return fail("Pipeline stopped.");
+        if (!impl_->available.wait_until(lock, deadline, [&] {
+                return !reader.queue.empty() || generation != impl_->generation;
+            })) {
+            return fail("Timed out waiting for this request ID.");
+        }
+    }
 }
 
 void Pipeline::setFrameCallback(const std::string& port, FrameCallback callback) {
@@ -289,13 +336,20 @@ void Pipeline::setFrameCallback(const std::string& port, FrameCallback callback)
     impl_->subscribe(port);
 }
 
-bool Pipeline::enableReader(const std::string& port, std::optional<bool> metadataOnly) {
+bool Pipeline::enableReader(const std::string& port, std::optional<bool> metadataOnly,
+                            std::optional<std::size_t> queueSize, OverflowPolicy overflow) {
     if (!isOpen() || !impl_->mod->set_frame_callback) return false;
+    if (queueSize && *queueSize == 0) return false;
     for (const auto& info : impl_->manifest.ports) {
         if (info.direction != GPS_PORT_SRC || info.name != port) continue;
         {
             std::lock_guard<std::mutex> lock(impl_->cbMutex);
-            if (!impl_->readers.try_emplace(port).second && !metadataOnly.has_value()) return true;
+            auto [it, inserted] = impl_->readers.try_emplace(port);
+            if (queueSize) {
+                it->second.capacity = *queueSize;
+                it->second.overflow = overflow;
+            }
+            if (!inserted && !metadataOnly.has_value()) return true;
         }
         impl_->subscribe(port, metadataOnly.value_or(false));
         return true;
@@ -307,8 +361,16 @@ bool Pipeline::enableFrameReader(const std::string& port) {
     return enableReader(port, false);
 }
 
+bool Pipeline::enableFrameReader(const std::string& port, std::size_t queueSize, OverflowPolicy overflow) {
+    return enableReader(port, false, queueSize, overflow);
+}
+
 bool Pipeline::enableMetadataReader(const std::string& port) {
     return supportsResults() && enableReader(port, true);
+}
+
+bool Pipeline::enableMetadataReader(const std::string& port, std::size_t queueSize, OverflowPolicy overflow) {
+    return supportsResults() && enableReader(port, true, queueSize, overflow);
 }
 
 std::optional<Frame> Pipeline::readFrame(const std::string& port, std::int64_t timeoutMs) {
@@ -318,10 +380,29 @@ std::optional<Frame> Pipeline::readFrame(const std::string& port, std::int64_t t
     if (reader == impl_->readers.end()) return std::nullopt;
     const auto generation = impl_->generation;
     impl_->available.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
-        return reader->second.has_value() || generation != impl_->generation;
+        return !reader->second.queue.empty() || generation != impl_->generation;
     });
-    if (generation != impl_->generation) return std::nullopt;
-    return std::exchange(reader->second, std::nullopt);
+    if (generation != impl_->generation || reader->second.queue.empty()) return std::nullopt;
+    Frame out = std::move(reader->second.queue.front());
+    reader->second.queue.pop_front();
+    ++reader->second.consumed;
+    return out;
+}
+
+std::optional<DeliveryStats> Pipeline::deliveryStats(const std::string& port) const {
+    if (!isOpen()) return std::nullopt;
+    std::lock_guard<std::mutex> lock(impl_->cbMutex);
+    const auto reader = impl_->readers.find(port);
+    if (reader != impl_->readers.end()) {
+        const auto& r = reader->second;
+        return DeliveryStats{r.produced, r.queue.size(), r.dropped, r.consumed, r.cleared};
+    }
+    for (const auto& info : impl_->manifest.ports) {
+        if (info.direction != GPS_PORT_SRC || info.name != port) continue;
+        const auto cb = impl_->callbackStats.find(port);
+        return cb != impl_->callbackStats.end() ? cb->second : DeliveryStats{};
+    }
+    return std::nullopt;
 }
 
 void Pipeline::setLogCallback(LogCallback callback) {

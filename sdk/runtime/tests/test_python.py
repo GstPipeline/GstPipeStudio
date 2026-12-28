@@ -87,6 +87,36 @@ class Runtime(unittest.TestCase):
             pipe.send_eos()
             self.assertEqual(list(pipe.frames("src_out", 1)), [])
 
+    def test_delivery_stats_and_overflow(self):
+        for size, expected in ((1, [99]), (8, list(range(92, 100))), (100, list(range(100)))):
+            with Pipeline(LIB, queue_size=size) as pipe:
+                pipe.start()
+                for i in range(100):
+                    pipe.push_frame("sink_in", bytes([i]))
+                before = pipe.delivery_stats("src_out")
+                self.assertEqual((before.produced, before.queued, before.dropped, before.consumed, before.cleared),
+                                 (100, size, 100 - size, 0, 0))
+                got = [pipe.read_frame("src_out", 0).data[0] for _ in range(size)]
+                self.assertEqual(got, expected)
+                after = pipe.delivery_stats("src_out")
+                self.assertEqual(after.produced, after.queued + after.dropped + after.consumed + after.cleared)
+                self.assertEqual(after.consumed, size)
+
+        with Pipeline(LIB, queue_size=2, overflow="drop_newest") as pipe:
+            pipe.start()
+            for i in range(10):
+                pipe.push_frame("sink_in", bytes([i]))
+            got = [pipe.read_frame("src_out", 0).data[0] for _ in range(2)]
+            self.assertEqual(got, [0, 1])
+            pipe.push_frame("sink_in", b"x")
+            pipe.stop()
+            stats = pipe.delivery_stats()["src_out"]
+            self.assertEqual((stats.produced, stats.queued, stats.dropped, stats.consumed, stats.cleared),
+                             (11, 0, 8, 2, 1))
+
+        with self.assertRaises(ValueError):
+            Pipeline(LIB, overflow="invalid")
+
     def test_errors(self):
         with self.assertRaises(OSError):
             Pipeline(LIB.with_name('missing.so'))

@@ -1,4 +1,5 @@
 """Run trusted GstPipeStudio exports. Use a context manager on one control thread."""
+from collections import deque
 import ctypes as c
 from dataclasses import dataclass
 from queue import Empty, Full, Queue
@@ -74,6 +75,87 @@ class Frame:
         return _video.unpack(self)
 
 
+@dataclass(frozen=True)
+class DeliveryStats:
+    produced: int
+    queued: int
+    dropped: int
+    consumed: int
+    cleared: int
+
+
+class _PortQueue:
+    """Bounded, non-blocking producer queue with host delivery accounting."""
+
+    def __init__(self, capacity, overflow):
+        self._capacity = capacity
+        self._overflow = overflow
+        self._items = deque()
+        self._cond = threading.Condition(threading.Lock())
+        self._produced = 0
+        self._dropped = 0
+        self._consumed = 0
+        self._cleared = 0
+
+    def put(self, value):
+        with self._cond:
+            self._produced += 1
+            if len(self._items) >= self._capacity:
+                self._dropped += 1
+                if self._overflow == 'drop_oldest':
+                    self._items.popleft()
+                    self._items.append(value)
+            else:
+                self._items.append(value)
+            self._cond.notify_all()
+
+    def get(self, timeout):
+        deadline = time.monotonic() + timeout
+        with self._cond:
+            while not self._items:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise Empty
+                self._cond.wait(remaining)
+            self._consumed += 1
+            return self._items.popleft()
+
+    def get_matching(self, request_id, deadline):
+        with self._cond:
+            while True:
+                while self._items:
+                    frame = self._items.popleft()
+                    if frame.request_id == request_id:
+                        self._consumed += 1
+                        return frame
+                    self._cleared += 1
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise Empty
+                self._cond.wait(remaining)
+
+    def drain_nowait(self):
+        with self._cond:
+            items = list(self._items)
+            self._items.clear()
+            self._consumed += len(items)
+            return items
+
+    def clear(self):
+        with self._cond:
+            self._cleared += len(self._items)
+            self._items.clear()
+
+    def empty(self):
+        with self._cond:
+            return not self._items
+
+    def stats(self):
+        with self._cond:
+            return DeliveryStats(self._produced, len(self._items),
+                                 self._dropped, self._consumed, self._cleared)
+
+
 def _latest(queue, value):
     # A slow reader must never block a native streaming thread.
     while True:
@@ -99,9 +181,9 @@ def _receiver(queue, extended):
             objects = tuple(Detection(_text(d.label), d.confidence, d.track_id, d.source_id,
                                       d.left, d.top, d.width, d.height, d.class_id)
                             for d in result.objects[:result.count])
-        _latest(queue, Frame(c.string_at(frame.data, frame.size) if frame.size else b"", frame.pts_ns,
-                             frame.duration_ns, _text(frame.caps),
-                             result.request_id if extended else 0, objects))
+        queue.put(Frame(c.string_at(frame.data, frame.size) if frame.size else b"", frame.pts_ns,
+                        frame.duration_ns, _text(frame.caps),
+                        result.request_id if extended else 0, objects))
     return receive
 
 
@@ -122,9 +204,11 @@ def _encoded(value):
 
 
 class Pipeline:
-    def __init__(self, path, *, queue_size=1, metadata_only=False):
+    def __init__(self, path, *, queue_size=1, metadata_only=False, overflow='drop_oldest'):
         if type(queue_size) is not int or queue_size < 1:
             raise ValueError("queue_size must be a positive integer")
+        if overflow not in ('drop_oldest', 'drop_newest'):
+            raise ValueError("overflow must be 'drop_oldest' or 'drop_newest'")
         self._owner = threading.current_thread()
         self._lib, api = _abi.load(path)
         self._api = api
@@ -149,7 +233,7 @@ class Pipeline:
         try:
             for port in self.manifest.ports:
                 if port.direction == 'src':
-                    queue = self._frames[port.name] = Queue(queue_size)
+                    queue = self._frames[port.name] = _PortQueue(queue_size, overflow)
                     callbacks.append(_receiver(queue, self.supports_results))
                     args = (self._handle, port.name.encode(), callbacks[-1], None)
                     if self.supports_results:
@@ -235,8 +319,7 @@ class Pipeline:
         if not self._function('stop')(self._active()):
             raise RuntimeError('Cannot stop pipeline')
         for queue in self._frames.values():
-            while not queue.empty():
-                queue.get_nowait()
+            queue.clear()
 
     @property
     def supports_results(self):
@@ -277,16 +360,19 @@ class Pipeline:
         if not self._results.push(handle, *args, request, err, len(err)):
             raise RuntimeError(_text(err.value) or 'Cannot push frame')
         deadline = time.monotonic() + timeout_ms / 1000
-        while True:
-            try:
-                frame = self._frames[output_port].get(timeout=max(0, deadline - time.monotonic()))
-            except Empty:
-                break
-            if frame.request_id == request:
-                return frame
-            if time.monotonic() >= deadline:
-                break
-        raise TimeoutError(f'No matching result on {output_port} for request {request}')
+        try:
+            return self._frames[output_port].get_matching(request, deadline)
+        except Empty:
+            raise TimeoutError(f'No matching result on {output_port} for request {request}') from None
+
+    def delivery_stats(self, port=None):
+        """Return per-port DeliveryStats (produced, queued, dropped, consumed, cleared)."""
+        self._active()
+        if port is None:
+            return {name: queue.stats() for name, queue in self._frames.items()}
+        if port not in self._frames:
+            raise KeyError(port)
+        return self._frames[port].stats()
 
     def read_frame(self, port, timeout_ms=5000):
         """Return an owned frame. A full queue drops the oldest frame."""
@@ -330,23 +416,24 @@ class Pipeline:
     def dispatch(self):
         """Run pending handlers on the owner thread, once per queued event."""
         self._active()
-        for name, handler in [(None, self._log_handler), *self._handlers.items()]:
+        if self._log_handler is not None:
+            for _ in range(self._logs.qsize()):
+                if not self._cleanup.alive:
+                    return
+                try:
+                    value = self._logs.get_nowait()
+                except Empty:
+                    break
+                self._log_handler(*value)
+        for name, handler in list(self._handlers.items()):
             if not self._cleanup.alive:
                 return
             if handler is None:
                 continue
-            queue = self._logs if name is None else self._frames[name]
-            for _ in range(queue.qsize()):
+            for value in self._frames[name].drain_nowait():
                 if not self._cleanup.alive:
                     return
-                try:
-                    value = queue.get_nowait()
-                except Empty:
-                    break
-                if name is None:
-                    handler(*value)
-                else:
-                    handler(value)
+                handler(value)
 
     def metrics(self):
         result = _abi._Snapshot()

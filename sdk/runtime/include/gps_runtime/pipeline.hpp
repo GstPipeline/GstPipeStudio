@@ -75,6 +75,19 @@ struct Frame {
     std::vector<Detection> objects{};
 };
 
+enum class OverflowPolicy {
+    DropOldest = 0,
+    DropNewest = 1,
+};
+
+struct DeliveryStats {
+    std::uint64_t produced = 0;
+    std::uint64_t queued = 0;
+    std::uint64_t dropped = 0;
+    std::uint64_t consumed = 0;
+    std::uint64_t cleared = 0;
+};
+
 class Pipeline final {
 public:
     using FrameCallback = std::function<void(const std::string& port, const FrameView& frame)>;
@@ -118,15 +131,22 @@ public:
     std::optional<Frame> process(const std::string& input, const std::string& output, const Frame& frame,
                                  std::int64_t timeoutMs = 5000, std::string* error = nullptr);
     void setFrameCallback(const std::string& port, FrameCallback callback);
-    // Opt in before start. Keep only the newest unread frame on this output.
+    // Opt in before start. Default keeps only the newest unread frame on this output.
     bool enableFrameReader(const std::string& port);
+    bool enableFrameReader(const std::string& port, std::size_t queueSize,
+                           OverflowPolicy overflow = OverflowPolicy::DropOldest);
     bool enableMetadataReader(const std::string& port);
+    bool enableMetadataReader(const std::string& port, std::size_t queueSize,
+                              OverflowPolicy overflow = OverflowPolicy::DropOldest);
     std::optional<Frame> readFrame(const std::string& port, std::int64_t timeoutMs = 5000);
+    std::optional<DeliveryStats> deliveryStats(const std::string& port) const;
     void setLogCallback(LogCallback callback);
     MetricsSnapshot metrics() const;
 
 private:
-    bool enableReader(const std::string& port, std::optional<bool> metadataOnly);
+    bool enableReader(const std::string& port, std::optional<bool> metadataOnly,
+                      std::optional<std::size_t> queueSize = std::nullopt,
+                      OverflowPolicy overflow = OverflowPolicy::DropOldest);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
