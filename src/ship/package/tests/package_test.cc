@@ -221,7 +221,9 @@ int main() {
   }
   GPS_CHECK(catalog.asked.empty());
 
-  for (const char* file : {"python/pyproject.toml", "cpp/CMakeLists.txt"}) {
+  for (const char* file :
+       {"python/pyproject.toml", "cpp/CMakeLists.txt", "src/pipeline.cpp",
+        "include/gps_runtime/pipeline.hpp"}) {
     const std::string path = out + "/" + file;
     GPS_CHECK(!os::WriteFileAtomic(path, "my project"));
     GPS_CHECK(Contains(pack().message, "Export to a fresh folder"));
@@ -229,6 +231,16 @@ int main() {
     GPS_CHECK(!os::Exists(out + "/gps/manifest.json"));
     os::Remove(out);
   }
+  // A non-package folder holding INTEGRATION.md and a directory named after the
+  // library is refused before anything is written.
+  GPS_CHECK(!os::WriteFileAtomic(out + "/INTEGRATION.md", "my notes") &&
+            !os::MakeFolder(out + "/libdemo.so"));
+  GPS_CHECK(Contains(pack().message, "Export to a fresh folder"));
+  GPS_CHECK_EQ(os::ReadFile(out + "/INTEGRATION.md").value_or(""), "my notes");
+  GPS_CHECK(os::IsFolder(out + "/libdemo.so"));
+  GPS_CHECK(os::TreeOf(out)->files ==
+            std::vector<std::string>{"INTEGRATION.md"});
+  os::Remove(out);
 
   // the name
   GPS_CHECK_EQ(named("mux"),
@@ -459,14 +471,34 @@ int main() {
                 "Compiled GstPipeStudio pipeline: demo");
   GPS_CHECK(os::Exists(out + "/mine.txt") &&
             os::Exists(out + "/plugins/other.so"));
+  const std::string before_manifest =
+      os::ReadFile(out + "/gps/manifest.json").value_or("");
+  const std::string before_guide =
+      os::ReadFile(out + "/INTEGRATION.md").value_or("");
   os::Remove(out + "/src");
   GPS_CHECK(
       !os::WriteFileAtomic(out + "/src", "a file where a folder must be") &&
       !os::WriteFileAtomic(out + "/libdemo.so", "the old one"));
+  order.version = "3";
   o = pack();
   GPS_CHECK(!o.package && Contains(o.message, "cannot copy "));
   GPS_CHECK_EQ(os::ReadFile(out + "/libdemo.so").value_or(""),
                std::string("the old one"));
+  GPS_CHECK_EQ(os::ReadFile(out + "/gps/manifest.json").value_or(""),
+               before_manifest);
+  GPS_CHECK_EQ(os::ReadFile(out + "/INTEGRATION.md").value_or(""),
+               before_guide);
+  os::Remove(out + "/src");
+  os::Remove(out + "/libdemo.so");
+  GPS_CHECK(!os::MakeFolder(out + "/libdemo.so"));
+  o = pack();
+  GPS_CHECK(!o.package && Contains(o.message, "cannot copy "));
+  GPS_CHECK(os::IsFolder(out + "/libdemo.so"));
+  GPS_CHECK_EQ(os::ReadFile(out + "/gps/manifest.json").value_or(""),
+               before_manifest);
+  GPS_CHECK_EQ(os::ReadFile(out + "/INTEGRATION.md").value_or(""),
+               before_guide);
+  order.version = "2";
 
   order.port_names = {{"f.src", "result"}, {"f.sink", "image"}};
   auto preview = GuideOf(catalog, order);

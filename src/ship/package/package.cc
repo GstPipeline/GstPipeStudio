@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -91,6 +95,9 @@ std::optional<std::string> Problem(const Order& order) {
 
 std::optional<std::string> Problem(const Places& places) {
   if (places.folder.empty()) return "Output directory cannot be empty.";
+  if (os::Exists(places.folder) && !os::IsFolder(places.folder)) {
+    return places.folder + " is not a folder. Export to a fresh folder.";
+  }
   std::vector<std::string> kit{"package.cmake"};
   for (const char* file : kRuntime) {
     kit.push_back(std::string("runtime/") + file);
@@ -101,15 +108,106 @@ std::optional<std::string> Problem(const Places& places) {
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
     }
   }
-  // A project folder may already contain a Python project or a CMake host.
-  // Never replace its sources with our examples.
+  // A project folder may already contain host sources or build files.
+  // Never replace any differing runtime file.
   for (const std::string_view file : kRuntime) {
-    if (!file.starts_with("python/") && !file.starts_with("cpp/")) continue;
     const std::string path = places.folder + "/" + std::string(file);
-    if (os::Exists(path) &&
-        os::ReadFile(path) !=
-            os::ReadFile(places.kit + "/runtime/" + std::string(file))) {
+    if (os::IsFolder(path)) {
       return path + " already differs. Export to a fresh folder.";
+    }
+    const auto current = os::ReadFile(path);
+    if (current && *current != os::ReadFile(places.kit + "/runtime/" +
+                                            std::string(file))) {
+      return path + " already differs. Export to a fresh folder.";
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ConflictsInFreshFolder(
+    const std::string& folder, const std::vector<std::string>& relative) {
+  if (!os::Exists(folder) || os::Exists(folder + "/gps/manifest.json")) {
+    return std::nullopt;
+  }
+  for (const std::string& rel : relative) {
+    const std::string path = folder + "/" + rel;
+    if (os::Exists(path)) {
+      return path + " already exists. Export to a fresh folder.";
+    }
+  }
+  return std::nullopt;
+}
+
+// Publishes staged package files into folder without leaving partial output on
+// failure. Existing unrelated files in folder stay untouched.
+std::optional<std::string> Publish(const std::string& staged,
+                                   const std::vector<std::string>& relative,
+                                   const std::string& folder) {
+  if (!os::Exists(folder)) {
+    const std::string target = os::AbsolutePath(folder);
+    const std::string parent = os::FolderOf(target);
+    if (auto why = os::MakeFolder(parent)) return why;
+    os::TempFolder beside(".gps-ship", parent);
+    if (beside.path().empty()) return "cannot make " + folder;
+    for (const std::string& rel : relative) {
+      if (auto why =
+              os::CopyFile(staged + "/" + rel, beside.path() + "/" + rel)) {
+        return why;
+      }
+    }
+    return beside.KeepAs(target);
+  }
+
+  struct Saved {
+    std::string path;
+    std::optional<std::string> bytes;
+    mode_t mode = 0644;
+  };
+  std::vector<Saved> saved;
+  std::vector<std::string> made_dirs;
+  std::set<std::string> seen_dirs;
+  const auto record_dirs = [&](const std::string& rel) {
+    std::string cur = folder;
+    for (std::size_t at = 0;;) {
+      const std::size_t slash = rel.find('/', at);
+      if (slash == std::string::npos) break;
+      cur += "/" + rel.substr(at, slash - at);
+      if (!os::Exists(cur) && seen_dirs.insert(cur).second) {
+        made_dirs.push_back(cur);
+      }
+      at = slash + 1;
+    }
+  };
+  const auto rollback = [&] {
+    for (auto it = saved.rbegin(); it != saved.rend(); ++it) {
+      if (it->bytes) {
+        os::WriteFileAtomic(it->path, *it->bytes);
+        ::chmod(it->path.c_str(), it->mode);
+      } else {
+        os::Remove(it->path);
+      }
+    }
+    for (auto it = made_dirs.rbegin(); it != made_dirs.rend(); ++it) {
+      ::rmdir(it->c_str());
+    }
+  };
+
+  for (const std::string& rel : relative) {
+    const std::string target = folder + "/" + rel;
+    record_dirs(rel);
+    if (!os::IsFolder(target)) {
+      if (auto bytes = os::ReadFile(target)) {
+        struct stat st{};
+        const mode_t mode =
+            ::stat(target.c_str(), &st) == 0 ? (st.st_mode & 07777) : 0644;
+        saved.push_back({target, std::move(*bytes), mode});
+      } else if (!os::Exists(target)) {
+        saved.push_back({target, std::nullopt, 0});
+      }
+    }
+    if (auto why = os::CopyFile(staged + "/" + rel, target)) {
+      rollback();
+      return why;
     }
   }
   return std::nullopt;
@@ -182,7 +280,20 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   if (work.path().empty()) return failed("cannot make a temporary folder");
   const std::string source = work.path() + "/source",
                     made = work.path() + "/build",
+                    staged = work.path() + "/package",
                     library = "lib" + manifest.name + ".so";
+  std::vector<std::string> non_runtime = {"gps/manifest.json",
+                                          "gps/dependencies.json",
+                                          "INTEGRATION.md", "example_host.cpp"};
+  for (const auto& element : order.plan.elements) {
+    const auto module = order.modules.find(element.factory);
+    if (module == order.modules.end()) continue;
+    non_runtime.push_back("plugins/" + FileName(module->second));
+  }
+  non_runtime.push_back(library);
+  if (auto why = ConflictsInFreshFolder(places.folder, non_runtime)) {
+    return failed(*why);
+  }
   if (auto why = WriteSources(source, manifest, order.plan)) {
     return failed(*why);
   }
@@ -230,30 +341,37 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   for (const auto& element : order.plan.elements) {
     factories.insert(element.factory);
   }
+  std::vector<std::string> relative = {"gps/manifest.json",
+                                       "gps/dependencies.json",
+                                       "INTEGRATION.md", "example_host.cpp"};
   if (auto why =
-          os::WriteFileAtomic(places.folder + "/gps/manifest.json",
+          os::WriteFileAtomic(staged + "/gps/manifest.json",
                               ToJson(VisibleManifest(manifest, shown)))) {
     return failed(*why);
   }
-  if (auto why = os::WriteFileAtomic(places.folder + "/gps/dependencies.json",
+  if (auto why = os::WriteFileAtomic(staged + "/gps/dependencies.json",
                                      Dependencies(factories))) {
     return failed(*why);
   }
   Package result{
       places.folder + "/" + library, places.folder + "/INTEGRATION.md",
       places.folder + "/example_host.cpp", manifest, shown.taken_out};
-  if (auto why =
-          os::WriteFileAtomic(result.guide, GuideText(manifest, shown))) {
+  if (auto why = os::WriteFileAtomic(staged + "/INTEGRATION.md",
+                                     GuideText(manifest, shown))) {
     return failed(*why);
   }
-  if (auto why =
-          os::WriteFileAtomic(result.example, ExampleText(manifest.name))) {
+  if (auto why = os::WriteFileAtomic(staged + "/example_host.cpp",
+                                     ExampleText(manifest.name))) {
     return failed(*why);
   }
   for (const auto& [from, place] : files) {
-    if (auto why = os::CopyFile(from, places.folder + "/" + place)) {
+    if (auto why = os::CopyFile(from, staged + "/" + place)) {
       return failed(*why);
     }
+    relative.push_back(place);
+  }
+  if (auto why = Publish(staged, relative, places.folder)) {
+    return failed(*why);
   }
   out.package = std::move(result);
   return out;
