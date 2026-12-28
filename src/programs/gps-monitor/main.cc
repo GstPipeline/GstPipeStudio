@@ -45,7 +45,8 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>] [--played | --only <elements>] [--json]
+    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>]
+                   [--played | --only <elements>] [--json]
 
 Plays a pipeline and measures every element while it plays: how long it takes,
 what waits, what is dropped. After a few seconds it says what sets the pace and

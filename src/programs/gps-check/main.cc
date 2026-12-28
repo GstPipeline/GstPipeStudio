@@ -40,7 +40,8 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>] [--played | --only <elements>] [--json]
+    R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>]
+                 [--played | --only <elements>] [--json]
 
 Checks a pipeline without showing anything: that every part is there and fits
 the next, and what flows between them.
