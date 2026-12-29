@@ -121,4 +121,5 @@ GstPipeStudio is free under the [MIT licence](LICENSE): use it at work, change i
 star helps others find it.
 
 An independent project, not affiliated with GStreamer, NVIDIA or
-[GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio).
+[GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio). NVIDIA, DeepStream, GStreamer and Qt are names of their
+owners, used here only to say what the studio works with.
