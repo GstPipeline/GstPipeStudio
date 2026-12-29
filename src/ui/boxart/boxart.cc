@@ -19,8 +19,8 @@
 #include <Qt>
 
 #include "doc/pace/pace.h"
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {

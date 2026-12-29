@@ -16,7 +16,7 @@
 
 #include "doc/templates/templates.h"
 #include "os/files/files.h"
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
 
 namespace gps::ui {
 

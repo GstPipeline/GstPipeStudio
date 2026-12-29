@@ -1,14 +1,14 @@
 // silent.h – a Prompt for tests: a question it is asked fails the test.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_TESTS_SILENT_H_
-#define GPS_QTUI_TESTS_SILENT_H_
+#ifndef GPS_QTUI_PROMPT_TESTS_SILENT_H_
+#define GPS_QTUI_PROMPT_TESTS_SILENT_H_
 
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
 #include "testing/check.h"
 
 namespace gps::testing {
@@ -75,4 +75,4 @@ struct Silent : qtui::Prompt {
 
 }  // namespace gps::testing
 
-#endif  // GPS_QTUI_TESTS_SILENT_H_
+#endif  // GPS_QTUI_PROMPT_TESTS_SILENT_H_

@@ -1,6 +1,6 @@
 // filewatch.cc – see filewatch.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/filewatch.h"
+#include "qtui/filewatch/filewatch.h"
 
 #include <QFileInfo>
 #include <QFileSystemWatcher>

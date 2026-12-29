@@ -16,7 +16,7 @@
 #include <QWidget>
 
 #include "commands/commands.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 using gps::commands::Command;

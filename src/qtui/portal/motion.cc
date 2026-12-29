@@ -1,10 +1,10 @@
 // motion.cc – see motion.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/motion.h"
+#include "qtui/portal/motion.h"
 
 #include <QVariant>
 
-#include "qtui/portal.h"
+#include "qtui/portal/portal.h"
 
 namespace gps::qtui {
 

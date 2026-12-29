@@ -1,7 +1,7 @@
 // shoot.h – a test's picture of what it drew, for a person to look at.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_TESTS_SHOOT_H_
-#define GPS_QTUI_TESTS_SHOOT_H_
+#ifndef GPS_QTUI_THEME_TESTS_SHOOT_H_
+#define GPS_QTUI_THEME_TESTS_SHOOT_H_
 
 #include <QApplication>
 #include <QDir>
@@ -22,4 +22,4 @@ inline void Shoot(QWidget& widget, const QString& name) {
 
 }  // namespace gps::testing
 
-#endif  // GPS_QTUI_TESTS_SHOOT_H_
+#endif  // GPS_QTUI_THEME_TESTS_SHOOT_H_

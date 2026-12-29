@@ -18,7 +18,7 @@
 #include <Qt>
 
 #include "commands/commands.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::ui {
 namespace {

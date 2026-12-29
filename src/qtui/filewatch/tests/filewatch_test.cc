@@ -1,6 +1,6 @@
 // filewatch_test.cc – qtui.filewatch: written into, replaced, removed, back.
 // SPDX-License-Identifier: MIT
-#include "qtui/filewatch.h"
+#include "qtui/filewatch/filewatch.h"
 
 #include <cstdio>
 

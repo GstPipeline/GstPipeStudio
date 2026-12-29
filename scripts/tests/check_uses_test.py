@@ -89,16 +89,16 @@ class CheckUsesTest(unittest.TestCase):
                       problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS PkgConfig::GST)\n"}))
 
     def test_qt_only_in_the_studio_window(self):
-        ok = {"qtui/CMakeLists.txt": "gps_module(qtui SOURCES theme.cc LIBS Qt6::Widgets)\n"
-                                     "gps_test(qtui theme_test tests/theme_test.cc LIBS Qt6::Test)\n",
+        ok = {"qtui/theme/CMakeLists.txt": "gps_module(qtui.theme SOURCES theme.cc LIBS Qt6::Widgets)\n"
+                                     "gps_test(qtui.theme theme_test tests/theme_test.cc LIBS Qt6::Test)\n",
               "ui/canvas/CMakeLists.txt": "gps_module(ui.canvas SOURCES canvas.cc LIBS Qt6::Widgets)\n",
               "programs/gstpipestudio/CMakeLists.txt": "gps_program(programs.gstpipestudio gstpipestudio SOURCES main.cc "
                                                     "LIBS Qt6::Widgets)\n"}
         self.assertEqual(problems(ok), [])
         found = problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS Qt6::Core)\n"
                                                "gps_test(b.y y_test tests/y_test.cc LIBS Qt6::Test)\n"})
-        self.assertEqual(found, ["b.y: LIBS Qt6::Core; Qt belongs to qtui, ui.* and programs.gstpipestudio",
-                                 "b.y: LIBS Qt6::Test; Qt belongs to qtui, ui.* and programs.gstpipestudio"])
+        self.assertEqual(found, ["b.y: LIBS Qt6::Core; Qt belongs to qtui.*, ui.* and programs.gstpipestudio",
+                                 "b.y: LIBS Qt6::Test; Qt belongs to qtui.*, ui.* and programs.gstpipestudio"])
 
     def test_gstreamer_only_in_face_headers(self):
         found = problems({"gst/base/other.h": "#include <gst/gst.h>\n", "gst/base/tests/fake.h": "#include <gst/gst.h>\n"})

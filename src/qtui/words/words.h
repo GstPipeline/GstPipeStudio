@@ -2,8 +2,8 @@
 // Secret: how a heading and a paragraph look and wrap, and that a person's own
 // text is never read as HTML.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_WORDS_H_
-#define GPS_QTUI_WORDS_H_
+#ifndef GPS_QTUI_WORDS_WORDS_H_
+#define GPS_QTUI_WORDS_WORDS_H_
 
 #include <string>
 
@@ -23,4 +23,4 @@ QLabel* Words(const QString& text);  // it wraps, and can be copied
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_WORDS_H_
+#endif  // GPS_QTUI_WORDS_WORDS_H_

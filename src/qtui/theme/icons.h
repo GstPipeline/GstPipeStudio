@@ -3,8 +3,8 @@
 // icon: sharp at every scale, in the colour of its button's state, other when
 // the scheme is another. No picture files, no letters of a font.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_ICONS_H_
-#define GPS_QTUI_ICONS_H_
+#ifndef GPS_QTUI_THEME_ICONS_H_
+#define GPS_QTUI_THEME_ICONS_H_
 
 #include <QColor>
 #include <QIcon>
@@ -87,4 +87,4 @@ QIcon Mark();  // GstPipeStudio's own, on its tile: the same in both schemes
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_ICONS_H_
+#endif  // GPS_QTUI_THEME_ICONS_H_

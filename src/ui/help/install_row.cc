@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QWidget>
 
-#include "qtui/words.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {

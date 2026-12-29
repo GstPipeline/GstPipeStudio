@@ -1,7 +1,7 @@
 // splitter_test.cc – a border drags its panes; held where another border meets
 // it, it moves both.
 // SPDX-License-Identifier: MIT
-#include "qtui/splitter.h"
+#include "qtui/splitter/splitter.h"
 
 #include <cstdio>
 
@@ -16,7 +16,7 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 namespace {

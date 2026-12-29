@@ -18,8 +18,8 @@
 #include <Qt>
 
 #include "doc/view/view.h"
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/findbar/findbar.h"

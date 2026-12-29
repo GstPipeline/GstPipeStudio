@@ -34,8 +34,8 @@
 #include "model/catalog/catalog.h"
 #include "model/everyday/everyday.h"
 #include "model/kind/kind.h"
-#include "qtui/icons.h"
-#include "qtui/searchfield.h"
+#include "qtui/searchfield/searchfield.h"
+#include "qtui/theme/icons.h"
 #include "ui/inspector/field.h"
 #include "ui/look/look.h"
 

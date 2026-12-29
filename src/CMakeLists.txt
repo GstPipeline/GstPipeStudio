@@ -33,7 +33,8 @@ endforeach()
 
 if(Qt6_FOUND)
     foreach(module
-            qtui ui/look ui/dock
+            qtui/portal qtui/theme qtui/scale qtui/frame qtui/background qtui/filewatch qtui/prompt qtui/dragged qtui/rows qtui/searchfield qtui/splitter qtui/words
+            ui/look ui/dock
             ui/codeview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
             ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/shareflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window

@@ -25,7 +25,7 @@
 #include <Qt>
 
 #include "model/catalog/catalog.h"
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 namespace gps::ui {
 namespace {

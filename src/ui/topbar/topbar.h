@@ -13,7 +13,7 @@
 #include <QWidget>
 
 #include "doc/standing/standing.h"
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 class QAction;
 class QEvent;

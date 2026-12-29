@@ -34,7 +34,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
-#include "qtui/dragged.h"
+#include "qtui/dragged/dragged.h"
 #include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/disknotice/disknotice.h"

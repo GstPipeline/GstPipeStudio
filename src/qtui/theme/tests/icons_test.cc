@@ -1,7 +1,7 @@
 // icons_test.cc – every icon draws within its square, in the colour of its
 // button's state and of the scheme at hand. Saves them all to $GPS_SHOTS.
 // SPDX-License-Identifier: MIT
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +17,7 @@
 #include <QString>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 using gps::qtui::Icon;

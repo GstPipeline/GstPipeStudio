@@ -31,7 +31,7 @@
 #include "doc/environment/environment.h"
 #include "doc/support/support.h"
 #include "os/packages/packages.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 namespace doc = gps::doc;

@@ -2,8 +2,8 @@
 // Secret: that it is asked over the desktop's portal (D-Bus), how its answers
 // are wrapped, and that nobody waits for a desktop that has none.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_PORTAL_H_
-#define GPS_QTUI_PORTAL_H_
+#ifndef GPS_QTUI_PORTAL_PORTAL_H_
+#define GPS_QTUI_PORTAL_PORTAL_H_
 
 #include <functional>
 #include <utility>
@@ -36,4 +36,4 @@ class DesktopWatch : public QObject {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_PORTAL_H_
+#endif  // GPS_QTUI_PORTAL_PORTAL_H_

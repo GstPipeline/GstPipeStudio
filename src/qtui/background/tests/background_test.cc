@@ -1,7 +1,7 @@
 // background_test.cc – work runs off the GUI thread, done back on it; an object
 // that goes while work runs waits for it and calls no done.
 // SPDX-License-Identifier: MIT
-#include "qtui/background.h"
+#include "qtui/background/background.h"
 
 #include <atomic>
 #include <chrono>

@@ -24,7 +24,7 @@
 #include "doc/arrangement/arrangement.h"
 #include "doc/diagram/diagram.h"
 #include "model/graph/graph.h"
-#include "qtui/dragged.h"
+#include "qtui/dragged/dragged.h"
 #include "sight/sight.h"
 #include "ui/drawing/drawing.h"
 

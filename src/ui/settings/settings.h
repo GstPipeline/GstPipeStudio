@@ -21,7 +21,7 @@
 
 #include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::ui {
 

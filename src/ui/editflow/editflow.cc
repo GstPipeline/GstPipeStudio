@@ -26,9 +26,9 @@
 #include "layoutengine/layoutengine.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
-#include "qtui/background.h"
-#include "qtui/dragged.h"
-#include "qtui/prompt.h"
+#include "qtui/background/background.h"
+#include "qtui/dragged/dragged.h"
+#include "qtui/prompt/prompt.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawing/drawing.h"
 

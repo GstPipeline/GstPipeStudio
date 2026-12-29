@@ -1,6 +1,6 @@
 // background.cc – see background.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/background.h"
+#include "qtui/background/background.h"
 
 #include <functional>
 #include <memory>

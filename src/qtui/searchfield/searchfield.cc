@@ -1,6 +1,6 @@
 // searchfield.cc – see searchfield.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/searchfield.h"
+#include "qtui/searchfield/searchfield.h"
 
 #include <QEvent>
 #include <QFrame>
@@ -18,8 +18,8 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {
@@ -39,7 +39,7 @@ SearchField::SearchField(const QString& placeholder, QWidget* parent)
   setFixedHeight(kHeight);
   layout_->setContentsMargins(kBeforeText, 1, 5, 1);
   layout_->setSpacing(2);
-  line_->setProperty("bare", true);  // no look of its own: qtui's sheet
+  line_->setProperty("bare", true);  // no look of its own: qtui.theme's
   line_->setPlaceholderText(placeholder);
   line_->installEventFilter(this);
   setFocusProxy(line_);

@@ -31,10 +31,10 @@
 #include "model/factoryfilter/factoryfilter.h"
 #include "model/kind/kind.h"
 #include "model/stock/stock.h"
-#include "qtui/dragged.h"
-#include "qtui/icons.h"
-#include "qtui/rows.h"
-#include "qtui/searchfield.h"
+#include "qtui/dragged/dragged.h"
+#include "qtui/rows/rows.h"
+#include "qtui/searchfield/searchfield.h"
+#include "qtui/theme/icons.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {

@@ -18,9 +18,9 @@
 
 #include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
-#include "qtui/scale.h"
-#include "qtui/theme.h"
-#include "qtui/words.h"
+#include "qtui/scale/scale.h"
+#include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {

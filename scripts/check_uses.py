@@ -13,11 +13,11 @@ cannot say:
 2. DEPS name declared modules, each included by a file of the module (misc-include-cleaner makes every use a direct
    include), with no cycle; level = 1 + the highest level used (0 when it uses nothing).
 3. GStreamer is a library of gst.* modules only (LIBS PkgConfig::GST), and of their headers only GST_FACES include it.
-   Qt (Qt6::*) is a library of the studio's window only: qtui, ui.* and programs.gstpipestudio, and of their tests.
+   Qt (Qt6::*) is a library of the studio's window only: qtui.*, ui.* and programs.gstpipestudio, and of their tests.
 4. Every C++ file starts with its job line (// <file name> – <job>), its top comment ends with the license line,
    and a header is guarded as Google's: #ifndef/#define GPS_<PATH>_ right after that comment, #endif  // GPS_<PATH>_
    last (doc/session/session.h -> GPS_DOC_SESSION_SESSION_H_).
-5. Every module the window uses, but for the window's own (qtui, ui.*), is used by another program too: what the
+5. Every module the window uses, but for the window's own (qtui.*, ui.*), is used by another program too: what the
    window can do, a command line can. INTERACTIVE names the few whose rules need a
    program a person works in, which only the window is; each says why. Their rules are in modules, with tests.
 """
@@ -27,7 +27,7 @@ import sys
 
 GST_LIB = "PkgConfig::GST"
 GST_FACES = {"gst/base/gst.h", "gst/value/value.h"}
-QT_MODULE = re.compile(r"qtui|ui\.[\w.-]+|programs\.gstpipestudio")
+QT_MODULE = re.compile(r"qtui\.[\w.-]+|ui\.[\w.-]+|programs\.gstpipestudio")
 DECL = re.compile(r"gps_(?:module|program|plugin)\(\s*([\w.-]+)(.*?)\)", re.S)
 TEST_DECL = re.compile(r"gps_test\(\s*([\w.-]+)(.*?)\)", re.S)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
@@ -131,7 +131,7 @@ def check(root):
         if not QT_MODULE.fullmatch(name):
             for lib in m["libs"] + m["test_libs"]:
                 if lib.startswith("Qt6::"):
-                    problems.append(f"{name}: LIBS {lib}; Qt belongs to qtui, ui.* and programs.gstpipestudio")
+                    problems.append(f"{name}: LIBS {lib}; Qt belongs to qtui.*, ui.* and programs.gstpipestudio")
 
     for name, m in mods.items():
         included = set()

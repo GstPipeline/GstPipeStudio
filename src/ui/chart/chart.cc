@@ -27,7 +27,7 @@
 #include <Qt>
 
 #include "doc/trend/trend.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::ui {
 namespace {

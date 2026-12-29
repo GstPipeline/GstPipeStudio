@@ -24,8 +24,8 @@
 #include "forge/spec/spec.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
-#include "qtui/background.h"
-#include "qtui/prompt.h"
+#include "qtui/background/background.h"
+#include "qtui/prompt/prompt.h"
 #include "wire/wire.h"
 
 class QLabel;

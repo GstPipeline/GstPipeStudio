@@ -4,8 +4,8 @@
 // move or resize (QWindow's startSystemMove and startSystemResize, so it snaps
 // and tiles as a framed window does).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_FRAME_H_
-#define GPS_QTUI_FRAME_H_
+#ifndef GPS_QTUI_FRAME_FRAME_H_
+#define GPS_QTUI_FRAME_FRAME_H_
 
 class QWidget;
 
@@ -20,4 +20,4 @@ void ToggleMaximized(QWidget* bar);
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_FRAME_H_
+#endif  // GPS_QTUI_FRAME_FRAME_H_

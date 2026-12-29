@@ -13,8 +13,8 @@
 #include <QToolButton>
 
 #include "forge/spec/spec.h"
-#include "qtui/tests/shoot.h"
-#include "qtui/theme.h"
+#include "qtui/theme/tests/shoot.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 namespace forge = gps::forge;

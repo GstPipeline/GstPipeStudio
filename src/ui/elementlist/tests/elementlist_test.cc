@@ -21,9 +21,9 @@
 #include "model/catalog/catalog.h"
 #include "model/factoryfilter/factoryfilter.h"
 #include "model/stock/stock.h"
-#include "qtui/rows.h"
-#include "qtui/tests/shoot.h"
-#include "qtui/theme.h"
+#include "qtui/rows/rows.h"
+#include "qtui/theme/tests/shoot.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 namespace model = gps::model;

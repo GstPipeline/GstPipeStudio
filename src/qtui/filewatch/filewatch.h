@@ -4,8 +4,8 @@
 // watched too; what comes in a burst is told once, when it is over. It may tell
 // of what was no change: who listens looks at the file.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_FILEWATCH_H_
-#define GPS_QTUI_FILEWATCH_H_
+#ifndef GPS_QTUI_FILEWATCH_FILEWATCH_H_
+#define GPS_QTUI_FILEWATCH_FILEWATCH_H_
 
 #include <QFileSystemWatcher>
 #include <QObject>
@@ -35,4 +35,4 @@ class FileWatch : public QObject {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_FILEWATCH_H_
+#endif  // GPS_QTUI_FILEWATCH_FILEWATCH_H_

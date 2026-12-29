@@ -14,7 +14,7 @@
 #include <QObject>
 
 #include "doc/session/session.h"
-#include "qtui/filewatch.h"
+#include "qtui/filewatch/filewatch.h"
 
 class QLabel;
 class QPushButton;

@@ -2,8 +2,8 @@
 // Secret: where the desktop keeps the user's wish that they do not (Settings >
 // Accessibility), and how it is asked without waiting for it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_MOTION_H_
-#define GPS_QTUI_MOTION_H_
+#ifndef GPS_QTUI_PORTAL_MOTION_H_
+#define GPS_QTUI_PORTAL_MOTION_H_
 
 namespace gps::qtui {
 
@@ -12,4 +12,4 @@ bool MayMove();
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_MOTION_H_
+#endif  // GPS_QTUI_PORTAL_MOTION_H_

@@ -12,8 +12,8 @@
 #include <QToolButton>
 
 #include "forge/trial/trial.h"
-#include "qtui/tests/shoot.h"
-#include "qtui/theme.h"
+#include "qtui/theme/tests/shoot.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 using gps::testing::Contains;

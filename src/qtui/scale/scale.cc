@@ -1,6 +1,6 @@
 // scale.cc – see scale.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/scale.h"
+#include "qtui/scale/scale.h"
 
 #include <algorithm>
 #include <cstddef>

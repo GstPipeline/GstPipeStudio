@@ -14,8 +14,8 @@
 
 #include "doc/session/session.h"
 #include "engine/api/api.h"
-#include "qtui/background.h"
-#include "qtui/prompt.h"
+#include "qtui/background/background.h"
+#include "qtui/prompt/prompt.h"
 #include "ship/package/package.h"
 
 namespace gps::ui {

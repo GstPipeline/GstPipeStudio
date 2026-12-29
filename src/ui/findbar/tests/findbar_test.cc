@@ -11,7 +11,7 @@
 #include <Qt>
 
 #include "model/graph/graph.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawing/drawing.h"

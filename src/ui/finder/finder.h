@@ -18,7 +18,7 @@
 #include "forge/store/store.h"
 #include "model/catalog/catalog.h"
 #include "model/stock/stock.h"
-#include "qtui/background.h"
+#include "qtui/background/background.h"
 #include "ui/palette/palette.h"
 
 class QWidget;

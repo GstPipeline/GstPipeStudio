@@ -13,7 +13,7 @@
 #include <QTextCursor>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 using gps::ui::CodeView;

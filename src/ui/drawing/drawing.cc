@@ -34,7 +34,7 @@
 #include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
 #include "nvidia/badge/badge.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "routing/routing.h"
 #include "ui/boxart/boxart.h"
 #include "ui/linkart/linkart.h"

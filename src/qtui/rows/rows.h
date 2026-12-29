@@ -3,8 +3,8 @@
 // NVIDIA's mark, lit under the mouse), and the head of a group of them, which
 // opens and closes.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_ROWS_H_
-#define GPS_QTUI_ROWS_H_
+#ifndef GPS_QTUI_ROWS_ROWS_H_
+#define GPS_QTUI_ROWS_ROWS_H_
 
 #include <optional>
 
@@ -17,7 +17,7 @@
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
 
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 class QModelIndex;
 
@@ -49,4 +49,4 @@ class Row : public QStyledItemDelegate {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_ROWS_H_
+#endif  // GPS_QTUI_ROWS_ROWS_H_

@@ -1,6 +1,6 @@
 // splitter.cc – see splitter.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/splitter.h"
+#include "qtui/splitter/splitter.h"
 
 #include <array>
 
@@ -19,7 +19,7 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {

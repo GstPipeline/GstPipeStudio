@@ -17,8 +17,8 @@
 #include <QTimer>
 #include <QWidget>
 
-#include "qtui/icons.h"
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
+#include "qtui/theme/icons.h"
 
 class QEvent;
 class QLabel;

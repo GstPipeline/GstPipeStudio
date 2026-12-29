@@ -13,7 +13,7 @@
 #include <QString>
 
 #include "doc/session/session.h"
-#include "qtui/filewatch.h"
+#include "qtui/filewatch/filewatch.h"
 
 namespace gps::ui {
 

@@ -10,7 +10,7 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::ui {
 namespace {

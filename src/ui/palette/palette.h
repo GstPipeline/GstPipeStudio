@@ -15,7 +15,7 @@
 #include <QWidget>
 
 #include "model/stock/stock.h"
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 class QEvent;
 class QLineEdit;

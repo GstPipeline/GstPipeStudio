@@ -1,6 +1,6 @@
 // frame.cc – see frame.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/frame.h"
+#include "qtui/frame/frame.h"
 
 #include <QCursor>
 #include <QEvent>

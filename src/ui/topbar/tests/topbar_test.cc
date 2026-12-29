@@ -14,7 +14,7 @@
 #include <QToolButton>
 
 #include "doc/standing/standing.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 int main(int argc, char** argv) {

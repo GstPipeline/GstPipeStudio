@@ -31,8 +31,8 @@
 #include "os/files/files.h"
 #include "os/machine/machine.h"
 #include "os/places/places.h"
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/window/window.h"
 
 namespace {

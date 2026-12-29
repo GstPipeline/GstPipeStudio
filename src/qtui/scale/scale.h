@@ -4,8 +4,8 @@
 // has no public call for that. A window keeps its size on the screen; what is
 // in it gets more room, or less.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_SCALE_H_
-#define GPS_QTUI_SCALE_H_
+#ifndef GPS_QTUI_SCALE_SCALE_H_
+#define GPS_QTUI_SCALE_SCALE_H_
 
 #include <array>
 
@@ -22,4 +22,4 @@ int ScaleFrom(int percent, int steps);
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_SCALE_H_
+#endif  // GPS_QTUI_SCALE_SCALE_H_

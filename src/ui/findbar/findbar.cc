@@ -24,8 +24,8 @@
 
 #include "doc/lookup/lookup.h"
 #include "model/graph/graph.h"
-#include "qtui/icons.h"
-#include "qtui/searchfield.h"
+#include "qtui/searchfield/searchfield.h"
+#include "qtui/theme/icons.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawing/drawing.h"
 

@@ -28,9 +28,9 @@
 
 #include "doc/projectfile/projectfile.h"
 #include "os/files/files.h"
-#include "qtui/icons.h"
-#include "qtui/prompt.h"
-#include "qtui/rows.h"
+#include "qtui/prompt/prompt.h"
+#include "qtui/rows/rows.h"
+#include "qtui/theme/icons.h"
 
 namespace gps::ui {
 namespace {

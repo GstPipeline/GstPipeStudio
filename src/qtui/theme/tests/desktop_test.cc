@@ -18,9 +18,9 @@
 #include <QVariant>
 #include <QtGlobal>
 
-#include "qtui/motion.h"
-#include "qtui/portal.h"
-#include "qtui/theme.h"
+#include "qtui/portal/motion.h"
+#include "qtui/portal/portal.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 namespace {

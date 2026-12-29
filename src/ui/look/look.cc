@@ -6,7 +6,7 @@
 
 #include "doc/standing/standing.h"
 #include "model/kind/kind.h"
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 namespace gps::ui {
 

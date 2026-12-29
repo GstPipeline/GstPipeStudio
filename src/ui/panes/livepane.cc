@@ -40,9 +40,9 @@
 #include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
 #include "engine/explain/explain.h"
-#include "qtui/icons.h"
-#include "qtui/splitter.h"
-#include "qtui/theme.h"
+#include "qtui/splitter/splitter.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/chart/chart.h"
 #include "ui/look/look.h"
 

@@ -18,7 +18,7 @@
 
 #include "doc/panechoice/panechoice.h"
 #include "doc/standing/standing.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 using gps::doc::Pane;

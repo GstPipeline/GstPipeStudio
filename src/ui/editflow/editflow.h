@@ -24,9 +24,9 @@
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "model/graph/graph.h"
-#include "qtui/background.h"
-#include "qtui/dragged.h"
-#include "qtui/prompt.h"
+#include "qtui/background/background.h"
+#include "qtui/dragged/dragged.h"
+#include "qtui/prompt/prompt.h"
 #include "ui/canvas/canvas.h"
 
 namespace gps::ui {

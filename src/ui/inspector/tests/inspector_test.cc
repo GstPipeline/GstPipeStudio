@@ -26,8 +26,8 @@
 
 #include "doc/view/view.h"
 #include "model/catalog/catalog.h"
-#include "qtui/tests/shoot.h"
-#include "qtui/theme.h"
+#include "qtui/theme/tests/shoot.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 #include "ui/inspector/field.h"
 

@@ -27,7 +27,7 @@
 #include "doc/validationschedule/validationschedule.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
-#include "qtui/background.h"
+#include "qtui/background/background.h"
 
 namespace gps::ui {
 

@@ -16,7 +16,7 @@
 
 #include "model/kind/kind.h"
 #include "model/stock/stock.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "testing/check.h"
 
 int main(int argc, char** argv) {

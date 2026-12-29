@@ -1,6 +1,6 @@
 // theme.cc – see theme.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 #include <array>
 #include <cstddef>
@@ -22,8 +22,8 @@
 #include <Qt>
 
 #include "colors/colors.h"
-#include "qtui/portal.h"
-#include "qtui/style.h"
+#include "qtui/portal/portal.h"
+#include "qtui/theme/style.h"
 
 namespace gps::qtui {
 namespace {

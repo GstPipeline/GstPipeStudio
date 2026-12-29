@@ -1,6 +1,6 @@
 // dragged.cc – see dragged.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/dragged.h"
+#include "qtui/dragged/dragged.h"
 
 #include <optional>
 

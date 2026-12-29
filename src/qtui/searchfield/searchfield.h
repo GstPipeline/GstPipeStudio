@@ -1,8 +1,8 @@
 // searchfield.h – a line to search in, with room for a button at its end.
 // Secret: how it looks and is cleared (its ×, or Esc).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_SEARCHFIELD_H_
-#define GPS_QTUI_SEARCHFIELD_H_
+#ifndef GPS_QTUI_SEARCHFIELD_SEARCHFIELD_H_
+#define GPS_QTUI_SEARCHFIELD_SEARCHFIELD_H_
 
 #include <QFrame>
 #include <QObject>
@@ -36,4 +36,4 @@ class SearchField : public QFrame {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_SEARCHFIELD_H_
+#endif  // GPS_QTUI_SEARCHFIELD_SEARCHFIELD_H_

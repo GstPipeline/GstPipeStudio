@@ -33,7 +33,7 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
-#include "qtui/background.h"
+#include "qtui/background/background.h"
 #include "ui/boxart/boxart.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawing/drawing.h"

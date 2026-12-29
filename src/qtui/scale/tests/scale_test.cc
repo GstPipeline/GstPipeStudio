@@ -1,7 +1,7 @@
 // scale_test.cc – qtui.scale: a window that is open keeps its size on the
 // screen, and what is in it is drawn larger or smaller, there and back.
 // SPDX-License-Identifier: MIT
-#include "qtui/scale.h"
+#include "qtui/scale/scale.h"
 
 #include <cstdio>
 

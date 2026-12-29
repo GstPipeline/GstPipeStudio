@@ -1,6 +1,6 @@
 // style.cc – see style.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/style.h"
+#include "qtui/theme/style.h"
 
 #include <QBrush>
 #include <QColor>
@@ -14,8 +14,8 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {

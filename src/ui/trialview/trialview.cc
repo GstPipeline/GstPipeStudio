@@ -22,7 +22,7 @@
 #include <Qt>
 
 #include "forge/trial/trial.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::ui {
 

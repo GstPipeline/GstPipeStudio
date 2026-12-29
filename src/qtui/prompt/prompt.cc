@@ -1,6 +1,6 @@
 // prompt.cc – see prompt.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
 
 #include <optional>
 #include <string>
@@ -33,7 +33,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {

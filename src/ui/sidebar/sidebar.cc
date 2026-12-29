@@ -12,7 +12,7 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 namespace gps::ui {
 namespace {

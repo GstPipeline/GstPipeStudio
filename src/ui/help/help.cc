@@ -42,7 +42,7 @@
 #include "doc/examples/examples.h"
 #include "doc/support/support.h"
 #include "os/files/files.h"
-#include "qtui/words.h"
+#include "qtui/words/words.h"
 #include "ui/help/install_row.h"
 
 namespace gps::ui {

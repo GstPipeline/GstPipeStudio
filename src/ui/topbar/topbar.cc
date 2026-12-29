@@ -27,9 +27,9 @@
 #include <Qt>
 
 #include "doc/standing/standing.h"
-#include "qtui/frame.h"
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/frame/frame.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {

@@ -5,7 +5,7 @@
 #include <QTableWidget>
 #include <QTimer>
 
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
 #include "testing/check.h"
 
 int main(int argc, char** argv) {

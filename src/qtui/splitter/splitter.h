@@ -3,8 +3,8 @@
 // Secret: how a border looks, hears the mouse and finds the other border at a
 // meeting point (Qt's QSplitterHandle, asked where the mouse is).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_SPLITTER_H_
-#define GPS_QTUI_SPLITTER_H_
+#ifndef GPS_QTUI_SPLITTER_SPLITTER_H_
+#define GPS_QTUI_SPLITTER_SPLITTER_H_
 
 #include <QSplitter>
 #include <Qt>
@@ -32,4 +32,4 @@ class Splitter : public QSplitter {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_SPLITTER_H_
+#endif  // GPS_QTUI_SPLITTER_SPLITTER_H_

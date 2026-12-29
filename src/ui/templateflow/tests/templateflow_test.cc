@@ -18,7 +18,7 @@
 #include "doc/templates/templates.h"
 #include "model/graph/graph.h"
 #include "os/files/files.h"
-#include "qtui/tests/silent.h"
+#include "qtui/prompt/tests/silent.h"
 #include "testing/check.h"
 
 namespace {

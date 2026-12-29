@@ -13,7 +13,7 @@
 #include <QString>
 
 #include "commands/commands.h"
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 class QAction;
 class QMenu;

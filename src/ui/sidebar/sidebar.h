@@ -12,7 +12,7 @@
 #include <QString>
 #include <QWidget>
 
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 class QLabel;
 class QStackedWidget;

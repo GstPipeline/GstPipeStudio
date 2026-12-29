@@ -1,6 +1,6 @@
 // rows.cc – see rows.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/rows.h"
+#include "qtui/rows/rows.h"
 
 #include <QAbstractItemView>
 #include <QColor>
@@ -20,8 +20,8 @@
 #include <QVariant>
 #include <Qt>
 
-#include "qtui/icons.h"
-#include "qtui/theme.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {

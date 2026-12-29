@@ -1,6 +1,6 @@
 // words.cc – see words.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/words.h"
+#include "qtui/words/words.h"
 
 #include <QDate>
 #include <QDateTime>

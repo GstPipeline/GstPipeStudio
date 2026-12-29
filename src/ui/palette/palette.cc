@@ -24,8 +24,8 @@
 #include <Qt>
 
 #include "model/stock/stock.h"
-#include "qtui/rows.h"
-#include "qtui/searchfield.h"
+#include "qtui/rows/rows.h"
+#include "qtui/searchfield/searchfield.h"
 #include "search/search.h"
 #include "ui/look/look.h"
 

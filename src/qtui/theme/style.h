@@ -3,8 +3,8 @@
 // box of a choice) and how big they are. The rest of the look is qtui.theme's
 // style sheet; that cannot draw an arrow without a file.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_STYLE_H_
-#define GPS_QTUI_STYLE_H_
+#ifndef GPS_QTUI_THEME_STYLE_H_
+#define GPS_QTUI_THEME_STYLE_H_
 
 #include <QPainter>
 #include <QProxyStyle>
@@ -40,4 +40,4 @@ class Style : public QProxyStyle {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_STYLE_H_
+#endif  // GPS_QTUI_THEME_STYLE_H_

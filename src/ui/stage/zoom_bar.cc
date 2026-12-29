@@ -11,7 +11,7 @@
 #include <QWidget>
 #include <Qt>
 
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 #include "ui/canvas/canvas.h"
 
 namespace gps::ui {

@@ -20,7 +20,7 @@
 #include <QTransform>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 #include "routing/routing.h"
 
 namespace gps::ui {

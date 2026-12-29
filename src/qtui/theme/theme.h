@@ -2,8 +2,8 @@
 // Secret: which of the two schemes the system wants, and how Qt is told (the
 // Fusion style, one palette and one style sheet). The colours are colors'.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_QTUI_THEME_H_
-#define GPS_QTUI_THEME_H_
+#ifndef GPS_QTUI_THEME_THEME_H_
+#define GPS_QTUI_THEME_THEME_H_
 
 #include <optional>
 #include <string>
@@ -51,4 +51,4 @@ bool IsSchemeChange(const QEvent& event);
 
 }  // namespace gps::qtui
 
-#endif  // GPS_QTUI_THEME_H_
+#endif  // GPS_QTUI_THEME_THEME_H_

@@ -17,8 +17,8 @@
 
 #include "doc/timeline/timeline.h"
 #include "doc/versions/versions.h"
-#include "qtui/rows.h"
-#include "qtui/words.h"
+#include "qtui/rows/rows.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {

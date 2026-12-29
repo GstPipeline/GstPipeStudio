@@ -32,7 +32,7 @@
 #include "doc/problems/problems.h"
 #include "doc/remedy/remedy.h"
 #include "doc/standing/standing.h"
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {

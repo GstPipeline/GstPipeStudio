@@ -1,6 +1,6 @@
 // portal.cc – see portal.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/portal.h"
+#include "qtui/portal/portal.h"
 
 #include <utility>
 

@@ -23,7 +23,7 @@ deletion.**
 1. **One module = one folder of `src/`, one CMake target, one job, one secret.** Only leaves hold code.
 2. **The module structure is a tree** (folders), **the uses structure is a graph without a cycle** (`DEPS`). They are not the
    same thing, and neither follows from the other.
-3. **Boundaries:** GStreamer only in `gst.*`. Qt only in `qtui`, `ui.*` and `programs/gstpipestudio`. The environment and the
+3. **Boundaries:** GStreamer only in `gst.*`. Qt only in `qtui.*`, `ui.*` and `programs/gstpipestudio`. The environment and the
    user's folders are read only by programs, which pass them down.
 4. **The window holds no rule.** What it can do, a command line program can do too, over the same module.
 5. **`sdk/` stands alone:** no header of `src/`, no Qt ([its rules](sdk/AGENTS.md)).

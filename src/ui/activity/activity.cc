@@ -18,9 +18,9 @@
 #include <Qt>
 
 #include "ai/audit/audit.h"
-#include "qtui/icons.h"
-#include "qtui/rows.h"
-#include "qtui/words.h"
+#include "qtui/rows/rows.h"
+#include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {

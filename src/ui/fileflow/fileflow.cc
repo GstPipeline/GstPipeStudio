@@ -22,8 +22,8 @@
 #include "engine/policy/policy.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
-#include "qtui/background.h"
-#include "qtui/prompt.h"
+#include "qtui/background/background.h"
+#include "qtui/prompt/prompt.h"
 
 namespace gps::ui {
 

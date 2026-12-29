@@ -13,7 +13,7 @@
 
 #include "commands/commands.h"
 #include "doc/session/session.h"
-#include "qtui/prompt.h"
+#include "qtui/prompt/prompt.h"
 
 namespace gps::ui {
 

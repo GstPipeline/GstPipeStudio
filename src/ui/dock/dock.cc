@@ -30,9 +30,9 @@
 
 #include "doc/panechoice/panechoice.h"
 #include "doc/standing/standing.h"
-#include "qtui/icons.h"
-#include "qtui/splitter.h"
-#include "qtui/theme.h"
+#include "qtui/splitter/splitter.h"
+#include "qtui/theme/icons.h"
+#include "qtui/theme/theme.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {

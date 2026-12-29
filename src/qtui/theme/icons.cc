@@ -1,6 +1,6 @@
 // icons.cc – see icons.h.
 // SPDX-License-Identifier: MIT
-#include "qtui/icons.h"
+#include "qtui/theme/icons.h"
 
 #include <algorithm>
 #include <cctype>
@@ -26,7 +26,7 @@
 #include <QString>
 #include <Qt>
 
-#include "qtui/theme.h"
+#include "qtui/theme/theme.h"
 
 namespace gps::qtui {
 namespace {

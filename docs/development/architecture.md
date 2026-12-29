@@ -26,7 +26,7 @@ A module's level is one more than the highest level it uses; `scripts/check_uses
 Four boundaries hold everywhere:
 
 - Only `gst.*` includes GStreamer. Everything above it sees plain values (`model.*`).
-- Only `qtui`, `ui.*` and `programs/gstpipestudio` use Qt.
+- Only `qtui.*`, `ui.*` and `programs/gstpipestudio` use Qt.
 - Only a program reads the environment and the user's folders, and passes down what the modules need.
 - What only the window can do has no place in `ui.*`: the rule goes to a module below, and a program gets a use for it.
 

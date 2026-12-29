@@ -14,7 +14,7 @@
 
 #include "doc/versions/versions.h"
 #include "os/files/files.h"
-#include "qtui/words.h"
+#include "qtui/words/words.h"
 #include "testing/check.h"
 #include "ui/history/history.h"
 
