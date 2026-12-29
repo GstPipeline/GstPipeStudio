@@ -19,7 +19,8 @@ sudo apt install ./GstPipeStudio-x86_64.deb
 gstpipestudio
 ```
 
-You would rather click? Open the file with Ubuntu's app store and press **Install**. GstPipeStudio is then among your apps.
+You would rather click? On Ubuntu 24.04 and newer, open the file with **App Center** and press **Install**. GstPipeStudio is then among
+your apps.
 
 This guide is about version 1.1. An older package lacks most of the commands in it; the release's page says which version it has.
 
