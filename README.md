@@ -1,8 +1,13 @@
 <p align="center"><img src="assets/logo/gstpipestudio.svg" alt="" width="84"></p>
 <h1 align="center">GstPipeStudio</h1>
 <p align="center"><b>GStreamer pipelines you can see.</b><br>
-A desktop editor for GStreamer and NVIDIA DeepStream. It shows which link is refused and which element is slow,
-says why in plain words and offers the fix.</p>
+The desktop studio for GStreamer and NVIDIA DeepStream. Drag a pipeline together, see exactly which link fails
+and which element is slow, fix it on the spot, and ship it to Python or C++.</p>
+<p align="center">
+<a href="https://github.com/GstPipeline/GstPipeStudio/releases/latest"><img src="https://img.shields.io/github/v/release/GstPipeline/GstPipeStudio?color=76b900&label=release" alt="Newest release"></a>
+<a href="https://github.com/GstPipeline/GstPipeStudio/actions/workflows/check.yml"><img src="https://github.com/GstPipeline/GstPipeStudio/actions/workflows/check.yml/badge.svg?branch=main" alt="Checks"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-76b900" alt="MIT licence"></a>
+</p>
 <p align="center">
 <a href="https://gstpipeline.github.io/GstPipeStudio/">Website</a> ·
 <a href="https://gstpipeline.github.io/GstPipeStudio/view/">Try it in your browser</a> ·
@@ -19,7 +24,8 @@ says why in plain words and offers the fix.</p>
 
 **"Internal data stream error." Where, though?** GStreamer names the element that noticed, often far from the place. GstPipeStudio checks
 the pipeline after every change and names the link: *"videoscale_4 gives I420, but the link behind it asks for RGB. Put videoconvert
-behind videoscale_4."* The same for data that is in the graphics card's memory and should not be. A check writes no file and sends nothing.
+behind videoscale_4."* Often one button puts it there. Try anything you like: a check writes no file and sends nothing, and a plugin that
+crashes does not take the window with it.
 
 **It plays, but it stutters. Which element is it?** While it plays, every box shows how long it works on a picture and how many pass each
 second. One sentence says which one holds the rest up.
@@ -27,12 +33,14 @@ second. One sentence says which one holds the rest up.
 **It works on your screen. Now it has to work in your product.** Run the file with `gps-run`, use it as a GStreamer element in any
 language, or export a [library for Python and C++](#in-python-and-c) that needs no GstPipeStudio where it runs.
 
+**Ask an AI, and watch it build.** [Claude Code, Codex and Antigravity](docs/guide/ai.md) connect with one click and work on the pipeline in
+front of you. They see the elements your computer really has and get GStreamer's own answer to every check. `Ctrl+Z` takes each step back.
+
 And when you need more:
 
 - **Takes what you have.** Paste a `gst-launch-1.0` line and it is a drawing; copy a drawing and it is a line again.
 - **Knows your elements.** Every one you have installed, [NVIDIA DeepStream](docs/guide/deepstream.md)'s and your own too.
 - **Makes new ones.** [A few lines of script](docs/guide/own-element.md) become a native C++ plugin, which can read what a detector found.
-- **Works with an AI.** [Claude Code, Codex and others](docs/guide/ai.md) change the pipeline in your open window; `Ctrl+Z` takes each step back.
 - **Works without the window.** What it can do, a [command](docs/guide/commands.md) can do too, and answers in JSON.
 
 ## Install
@@ -46,8 +54,7 @@ gstpipestudio
 
 [Which file is mine, and how to build it yourself](docs/guide/install.md).
 
-There is no version for Windows or macOS. The packages for ARM are tested on ARM computers, but not on a Jetson yet. No account is needed,
-and the program reports nothing to anybody.
+Each package is installed and used on a clean system before it is released. No account, no tracking, and it works offline.
 
 ## The first minute
 
@@ -108,6 +115,8 @@ Something does not work, or a sentence was not clear? [Tell us](https://github.c
 `gps-doctor report` writes most of the report. To change the code, begin with [CONTRIBUTING.md](CONTRIBUTING.md) and
 [Working on GstPipeStudio](docs/development/README.md).
 
-GstPipeStudio is free under the [MIT licence](LICENSE). It is a project of its own, not part of GStreamer or NVIDIA, and not
-[GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio), another editor for GStreamer, which also runs on Windows
-and macOS.
+GstPipeStudio is free under the [MIT licence](LICENSE): use it at work, change it, ship what you make with it. If it saved you an evening, a
+star helps others find it.
+
+An independent project, not affiliated with GStreamer, NVIDIA or
+[GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio).

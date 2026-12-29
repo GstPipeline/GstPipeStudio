@@ -1,6 +1,7 @@
 # Install it
 
-GstPipeStudio runs on Ubuntu 22.04 and 24.04, on ordinary PCs (x86_64) and on ARM (aarch64, for example an NVIDIA Jetson).
+GstPipeStudio runs on Ubuntu 22.04 and 24.04, on ordinary PCs (x86_64) and on ARM (aarch64). An NVIDIA Jetson is an ARM
+computer too; nobody has told us yet how it goes there, so [yours may be the first report](https://github.com/GstPipeline/GstPipeStudio/issues/new/choose).
 
 ## The package
 
@@ -11,7 +12,7 @@ sudo apt install ./GstPipeStudio-22.04-x86_64.deb
 gstpipestudio
 ```
 
-This guide is about version 1.0. An older package lacks most of the commands in it; the release's page says which version it has.
+This guide is about version 1.1. An older package lacks most of the commands in it; the release's page says which version it has.
 
 `apt` brings GStreamer and its usual elements with it. The program itself carries the Qt it needs, so nothing else changes on your computer.
 
