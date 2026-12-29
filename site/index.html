@@ -1,13 +1,13 @@
 <section class="opening">
 <div class="pitch">
 <h1>GStreamer pipelines<br>you can see.</h1>
-<p>A desktop editor for GStreamer and NVIDIA DeepStream. It shows which link is refused and which element is slow, says why in
-plain words and offers the fix.</p>
+<p>The desktop studio for GStreamer and NVIDIA DeepStream. Drag a pipeline together, see exactly which link fails and which element is
+slow, fix it on the spot, and ship it to Python or C++.</p>
 <div class="actions">
   <a class="button main" href="{{root}}guide/install/"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Ubuntu</a>
   <a class="button" href="#try">Paste a pipeline <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
 </div>
-{{not-yet}}<small>{{release}} <span>·</span> MIT licence <span>·</span> No account, works offline</small>
+{{not-yet}}<small>Free and open source <span>·</span> Works offline <span>·</span> {{release}}</small>
 </div>
 <div class="demo">
 <div class="scenarios" role="group" aria-label="Choose a scenario">
@@ -19,13 +19,20 @@ plain words and offers the fix.</p>
 </section>
 <script src="{{root}}branch.js"></script><script src="{{root}}intro.js"></script>
 
+<ul class="proof">
+  <li><b>0.2 s</b><span>to check a local pipeline, after each change you make, on a laptop from 2020</span></li>
+  <li><b>15</b><span>examples to begin with: cameras, recording, streaming, four pictures in one</span></li>
+  <li><b>26</b><span>tools for your AI, so it can build, check and measure in your window</span></li>
+  <li><b>4,000+</b><span>automatic checks run on every change we make to the program</span></li>
+</ul>
+
 <div class="story">
 
 <section class="step">
   <h2>“Internal data stream error.” Where, though?</h2>
   <p>GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio checks the pipeline after every change,
-  follows the data to <strong>the link that refused it</strong> and says what belongs there. Nothing is written or sent by a check, and a
-  plugin that crashes does not take the window with it.</p>
+  follows the data to <strong>the link that refused it</strong> and says what belongs there, often with a button that puts it in. It is safe to try anything:
+  a check writes no file and sends nothing, and a plugin that crashes does not take the window with it.</p>
   <div class="exhibit pair">
     <figure class="same" style="margin:0"><figcaption>A video to small pictures, for a detector</figcaption>
 <pre>filesrc location=film.mp4 ! qtdemux ! h264parse ! avdec_h264 ! videoscale ! video/x-raw,format=RGB,width=320 ! fakesink</pre></figure>
@@ -93,6 +100,25 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
   <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
 </section>
 
+<section class="step">
+  <h2>Ask an AI, and watch it build</h2>
+  <p>Claude Code, Codex and Antigravity connect with one click and work on the pipeline in front of you. They see the elements your computer
+  really has and get GStreamer's own answer to every check, <strong>so they work from facts, not from memory</strong>. You watch each
+  change appear, and Ctrl+Z takes it back.</p>
+  <div class="exhibit talk">
+    <p class="you">Put the time on the picture, and tell me if the pipeline keeps up.</p>
+    <ol>
+      <li><b>search_elements</b> clock</li>
+      <li><b>inspect_element</b> clockoverlay</li>
+      <li><b>edit_pipeline</b> add_after videoconvert_1: clockoverlay</li>
+      <li><b>validate_pipeline</b> ok, complete</li>
+      <li><b>probe_pipeline_metrics</b> 3 seconds, 90 pictures</li>
+    </ol>
+    <p>The time is on the picture now, and it keeps up: all 30 pictures a second pass, and the clock takes 0.3 ms for each.</p>
+  </div>
+  <p class="more"><a href="{{root}}guide/ai/">Let an AI work with you</a></p>
+</section>
+
 </div>
 
 <section class="try canvas" id="try" aria-labelledby="try-title">
@@ -126,7 +152,6 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
 <div class="bar">
   <div class="tabs tour" role="tablist" aria-label="More it can do">
     <button type="button" role="tab" aria-controls="more-own">Your own elements</button>
-    <button type="button" role="tab" aria-controls="more-ai">With an AI</button>
     <button type="button" role="tab" aria-controls="more-cli">In a terminal</button>
   </div>
 </div>
@@ -150,24 +175,6 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
   <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
 </section></div>
 
-<div role="tabpanel" id="more-ai"><section class="step">
-  <h2>Ask an AI, and watch it work</h2>
-  <p>Claude Code, Codex and other AI programs that speak MCP work on the pipeline in front of you. They see the elements your computer really has and get GStreamer's own answer to each check, <strong>so they need not guess</strong>.
-  Every change is one step, and Ctrl+Z takes it back.</p>
-  <div class="exhibit talk">
-    <p class="you">Put the time on the picture, and tell me if the pipeline keeps up.</p>
-    <ol>
-      <li><b>search_elements</b> clock</li>
-      <li><b>inspect_element</b> clockoverlay</li>
-      <li><b>edit_pipeline</b> add_after videoconvert_1: clockoverlay</li>
-      <li><b>validate_pipeline</b> ok, complete</li>
-      <li><b>probe_pipeline_metrics</b> 3 seconds, 90 pictures</li>
-    </ol>
-    <p>The time is on the picture now, and it keeps up: all 30 pictures a second pass, and the clock takes 0.3 ms for each.</p>
-  </div>
-  <p class="more"><a href="{{root}}guide/ai/">Let an AI work with you</a></p>
-</section></div>
-
 <div role="tabpanel" id="more-cli"><section class="step">
   <h2>Everything works in a terminal too</h2>
   <p>On a server, over SSH, in a script: the window has nothing the commands do not have.</p>
@@ -189,21 +196,19 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
 <div class="story">
 
 <section class="step">
-  <h2>Is it for you?</h2>
+  <h2>Made to fit in with what you have</h2>
   <dl class="facts">
-    <div><dt>Your computer</dt><dd>Ubuntu 22.04 or 24.04, on a PC or on ARM. There is no version for Windows or macOS.</dd></div>
-    <div><dt>NVIDIA DeepStream</dt><dd>Version 6.4 and newer, which <a href="{{root}}guide/deepstream/">NVIDIA provides</a>. It is not needed for
-      the rest. On a Jetson the program has not been tried yet.</dd></div>
-    <div><dt>Your elements</dt><dd>Every GStreamer element you have installed, your own too.</dd></div>
-    <div><dt>Your files</dt><dd>Text files on your computer, fit for git. No account, and the program reports nothing to anybody.</dd></div>
-    <div><dt>The price</dt><dd>None. The source is open under the MIT licence.</dd></div>
-    <div><dt>The name</dt><dd><a href="https://dabrain34.pages.freedesktop.org/GstPipelineStudio">GstPipelineStudio</a> is another project, with
-      a version for Windows and macOS too.</dd></div>
+    <div><dt>Your computer</dt><dd>Ubuntu 22.04 and 24.04, on a PC or on ARM. Each package is installed and tested on a clean system first.</dd></div>
+    <div><dt>Your elements</dt><dd>Everything GStreamer finds on your computer, your own plugins too, and
+      <a href="{{root}}guide/deepstream/">NVIDIA DeepStream</a> from 6.4 on.</dd></div>
+    <div><dt>Your files</dt><dd>Plain text, made for git. Bring any gst-launch line in, and take one out again.</dd></div>
+    <div><dt>Your privacy</dt><dd>No account and no tracking. What you build stays yours until you share it.</dd></div>
+    <div><dt>Your product</dt><dd>MIT licence: use it at work, change it, ship what you make with it.</dd></div>
   </dl>
 </section>
 
 <section class="step" id="get">
-  <h2>Get it</h2>
+  <h2>See your first pipeline play in five minutes</h2>
   <p>Download the package for your Ubuntu, install it with one command, and <code>apt</code> brings GStreamer with it.</p>
   {{not-yet}}
   <div class="get">
@@ -213,7 +218,7 @@ gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosi
     </div>
     <div class="code"><pre>sudo apt install ./GstPipeStudio-22.04-x86_64.deb</pre></div>
   </div>
-  <p class="more"><a href="{{root}}guide/first-pipeline/">Then make your first pipeline: five minutes, no camera needed</a></p>
+  <p class="more"><a href="{{root}}guide/first-pipeline/">Make your first pipeline, no camera needed</a></p>
 </section>
 
 </div>

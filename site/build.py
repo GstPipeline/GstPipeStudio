@@ -339,9 +339,9 @@ class Site:
 
   def build(self):
     self.write('', f'{TITLE}: GStreamer pipelines you can see',
-               'A desktop editor for GStreamer and NVIDIA DeepStream: see which '
-               'link is refused and which element is slow, and use the result '
-               'from Python or C++. Free, for Ubuntu.',
+               'The desktop studio for GStreamer and NVIDIA DeepStream. See '
+               'which link fails and which element is slow, fix it, and ship '
+               'it to Python or C++. Free.',
                (HERE / 'index.html').read_text(), 'first')
     self.guide()
     self.gallery_pages()
