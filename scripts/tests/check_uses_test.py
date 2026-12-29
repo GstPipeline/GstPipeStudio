@@ -126,5 +126,19 @@ class CheckUsesTest(unittest.TestCase):
         self.assertEqual(problems(files), ["b.y: DEPS a.x, which none of its files includes"])
 
 
+class ViewerTest(unittest.TestCase):
+    def found(self, listed, left_out="gst/base"):
+        root = tree({**CLEAN, "a/x/x.cc": "int x;\n"})
+        script = f"# Used by them, but not by what the viewer calls: {left_out}\nmodules=({listed})\n"
+        return check_uses.viewer_problems(script, root, check_uses.modules(root))
+
+    def test_modules_of_the_viewer(self):
+        self.assertEqual(self.found("a/x\n  b/y"), [])
+        self.assertEqual(self.found("b/y"),
+                         ["site/viewer/build.sh: b/y uses a/x, which it neither compiles nor names as left out"])
+        self.assertEqual(self.found("b/y", "a/x"), [])
+        self.assertEqual(self.found("a/x a/gone"), ["site/viewer/build.sh: names unknown module a/gone"])
+
+
 if __name__ == "__main__":
     unittest.main()

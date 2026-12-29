@@ -20,6 +20,7 @@ cannot say:
 5. Every module the window uses, but for the window's own (qtui.*, ui.*), is used by another program too: what the
    window can do, a command line can. INTERACTIVE names the few whose rules need a
    program a person works in, which only the window is; each says why. Their rules are in modules, with tests.
+6. The website's viewer is compiled without CMake: site/viewer/build.sh lists its modules, and names those it leaves out.
 """
 import os
 import re
@@ -192,10 +193,27 @@ def check(root):
     return mods, problems, levels
 
 
+def viewer_problems(script, root, mods):
+    """Rule 6 for the text of site/viewer/build.sh."""
+    listed = re.search(r"^modules=\(([^)]*)\)", script, re.M).group(1).split()
+    left_out = re.search(r"^# Used by them, but not by what the viewer calls: (.*)$", script, re.M).group(1).split()
+    by_folder = {m["folder"]: m for m in mods.values()}
+    found = [f"site/viewer/build.sh: names unknown module {f}" for f in listed + left_out if f not in by_folder]
+    needed = {mods[d]["folder"]: f for f in listed if f in by_folder for d in by_folder[f]["deps"] if d in mods}
+    for folder, user in sorted(needed.items()):
+        compiled = any(f.endswith(".cc") for f in os.listdir(os.path.join(root, folder)))
+        if compiled and folder not in listed + left_out:
+            found.append(f"site/viewer/build.sh: {user} uses {folder}, which it neither compiles nor names as left out")
+    return found
+
+
 def main():
     named = [a for a in sys.argv[1:] if not a.startswith("--")]
     src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
-    mods, problems, levels = check(named[0] if named else os.path.normpath(src))
+    root = named[0] if named else os.path.normpath(src)
+    mods, problems, levels = check(root)
+    if not named:
+        problems += viewer_problems(read(os.path.join(root, "../site/viewer/build.sh")), root, mods)
     if "--levels" in sys.argv:
         for n in sorted(mods, key=lambda x: (levels[x], x)):
             print(f"L{levels[n]}  {n:22} uses {', '.join(mods[n]['deps']) or '-'}")

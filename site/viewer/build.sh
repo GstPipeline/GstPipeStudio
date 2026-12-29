@@ -10,10 +10,11 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # The modules the viewer stands on; what of them it does not call is left out
-# by the linker.
+# by the linker. scripts/check_uses.py looks that none is forgotten.
+# Used by them, but not by what the viewer calls: doc/versions gst/value os/files
 modules=(colors doc/conffile doc/diagram doc/importing doc/launchsyntax
-  doc/launchtext doc/picture doc/planning doc/privacy doc/sharelink
-  doc/templates geometry json
+  doc/launchtext doc/padrows doc/picture doc/planning doc/privacy
+  doc/sharelink doc/templates geometry json labels
   layoutengine model/capswords model/graph model/padkey model/plan
   nvidia/badge routing utf8)
 sources=("$here/viewer.cc")
