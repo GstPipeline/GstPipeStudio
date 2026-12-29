@@ -192,6 +192,39 @@ int main() {
                 Sink("out", 4)});
   GPS_CHECK(Says(said, Kind::kTrouble, "infer", "infer cannot keep up"));
 
+  std::puts(
+      "-- threads of its own, and a sink that shows a file's pictures at");
+  std::puts("   their moment: it waits for the clock");
+  const auto own = [](const std::string& name, double ms, std::uint64_t n,
+                      int thread) {
+    ElementMetrics m = Works(name, ms, n, thread);
+    m.out_thread = thread + 1;
+    return m;
+  };
+  const Plan shown = Chain(
+      {"src=filesrc", "dec=nvv4l2decoder", "infer=nvinfer", "out=ximagesink"});
+  const std::vector<ElementMetrics> file = {
+      Source("src", 8), own("dec", 33.4, 8, 1), own("infer", 20, 8, 2),
+      Sink("out", 8)};
+  said = After(shown, 5, file);
+  GPS_CHECK(Says(said, Kind::kFine, "", "It keeps up."));
+  GPS_CHECK(said->what.find("dec") == std::string::npos);  // who knows
+  Plan at_once = shown;
+  at_once.elements[3].props["sync"] = "false";
+  GPS_CHECK(Says(After(at_once, 5, file), Kind::kPace, "dec", "sets the pace"));
+
+  std::puts("-- threads of its own, before one that works all the time");
+  const Plan before =
+      Chain({"src=filesrc", "dec=nvv4l2decoder", "infer=nvinfer", "q=queue",
+             "slow=videoconvert", "out=ximagesink"});
+  ElementMetrics behind = Sink("out", 3);
+  behind.qos_dropped = 2;
+  behind.qos_processed = 1;
+  said = After(before, 5,
+               {Source("src", 3), own("dec", 83, 3, 1), own("infer", 82, 3, 2),
+                Queue("q", 3, 0, 1), Works("slow", 75, 3, 4), behind});
+  GPS_CHECK(Says(said, Kind::kTrouble, "slow", "slow cannot keep up"));
+
   std::puts("-- lost, but nothing measured is slow; the sink leaves out");
   said = After(leaky, 5,
                {Source("src", 8, true), Queue("q", 8, 4, 0.5),

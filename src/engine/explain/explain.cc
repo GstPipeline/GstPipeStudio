@@ -10,6 +10,7 @@
 #include <deque>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -57,6 +58,16 @@ bool Waits(const model::Plan::Element& e) {
   const auto sync = e.props.find("sync");
   return e.factory == "identity" && sync != e.props.end() &&
          sync->second != "false";
+}
+
+// A sink that shows each picture at its moment, so what leads to it waits.
+// Those named here do so only when they are told to (measured, 1.20).
+bool KeepsToTheClock(const model::Plan::Element& e) {
+  const auto sync = e.props.find("sync");
+  if (sync != e.props.end()) return sync->second != "false";
+  return !Has("|" + e.factory + "|",
+              {"|fakesink|", "|filesink|", "|multifilesink|", "|fdsink|",
+               "|giosink|", "|giostreamsink|", "|checksumsink|"});
 }
 
 // What goes through it, in one word.
@@ -210,15 +221,23 @@ class Look {
     return "";
   }
 
-  bool AtItsLimit(const Load& load) const {
-    if (load.elements.empty()) return false;
-    const std::string queue = QueueBefore(load.elements.front());
-    const bool pressed =
-        !queue.empty() && (of(queue).full >= kFull || Loses(of(queue)));
-    if (load.share >= kPressed && (pressed || Late())) return true;
-    // One with threads of its own may only wait for the clock or for a GPU; so
-    // that is no proof while pictures come at a camera's pace.
-    return load.share >= kAtLimit && (!load.own || (queue.empty() && !live()));
+  // Those that can do no more, of the loads. One with threads of its own seems
+  // busy too while it waits for what comes after it; so it is none of them when
+  // one of those is.
+  std::vector<Load> AtTheirLimit(const std::vector<Load>& loads) const {
+    std::vector<Load> full;
+    std::ranges::copy_if(loads, std::back_inserter(full),
+                         [&](const Load& load) { return AtItsLimit(load); });
+    std::vector<Load> limits;
+    std::ranges::copy_if(
+        full, std::back_inserter(limits), [&](const Load& load) {
+          if (!load.own) return true;
+          const std::set<std::string> after = After(load.elements.front());
+          return std::ranges::none_of(full, [&](const Load& other) {
+            return after.contains(other.elements.front());
+          });
+        });
+    return limits;
   }
 
   static bool Loses(const Sum& s) {
@@ -258,6 +277,29 @@ class Look {
   }
 
  private:
+  bool AtItsLimit(const Load& load) const {
+    if (load.elements.empty()) return false;
+    const std::string queue = QueueBefore(load.elements.front());
+    const bool pressed =
+        !queue.empty() && (of(queue).full >= kFull || Loses(of(queue)));
+    if (load.share >= kPressed && (pressed || Late())) return true;
+    // One with threads of its own may only wait for the clock or for a GPU; so
+    // that is no proof while pictures come or are shown at a clock's pace.
+    return load.share >= kAtLimit &&
+           (!load.own || (queue.empty() && !live() &&
+                          !LeadsToTheClock(load.elements.front())));
+  }
+  bool LeadsToTheClock(const std::string& element) const {
+    const std::set<std::string> after = After(element);
+    return std::ranges::any_of(plan_.elements, [&](const auto& e) {
+      return after.contains(e.name) && IsSink(e.name) && KeepsToTheClock(e);
+    });
+  }
+  bool IsSink(const std::string& element) const {
+    return std::ranges::none_of(
+        plan_.links, [&](const auto& l) { return l.src.element == element; });
+  }
+
   const model::Plan& plan_;
   double ms_;
   std::vector<std::string> order_;
@@ -394,8 +436,10 @@ Explanation Limited(const model::Plan& plan, const Look& look,
 Explanation Fine(const model::Plan& plan, const std::vector<Load>& loads) {
   Explanation said;
   said.what = "It keeps up.";
-  if (loads.empty()) return said;
-  const Load& load = loads.front();
+  // One with threads of its own may only have waited.
+  const auto busiest = std::ranges::find(loads, false, &Load::own);
+  if (busiest == loads.end()) return said;
+  const Load& load = *busiest;
   const auto most = std::ranges::max_element(load.work_ms);
   const std::string& name =
       load.elements[static_cast<std::size_t>(most - load.work_ms.begin())];
@@ -507,8 +551,7 @@ std::vector<Explanation> Explainer::AllNow() const {
   std::set<std::string> explained_queues;
   bool explained_late = false;
   const std::vector<Load> loads = look.Loads();
-  for (const Load& load : loads) {
-    if (!look.AtItsLimit(load)) continue;
+  for (const Load& load : look.AtTheirLimit(loads)) {
     const std::string queue = look.QueueBefore(load.elements.front());
     const bool loses = !queue.empty() && Look::Loses(look.of(queue));
     if (loses) explained_queues.insert(queue);

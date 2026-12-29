@@ -96,6 +96,8 @@ struct Print : engine::RunObserver {
   const std::string title;
   doc::Trend trend;
   engine::Explainer explainer;
+  // The last there were: while it ends, nothing moves and nothing is said.
+  std::vector<engine::Explanation> findings;
   double drawn_ms = -kDrawEveryMs;
   std::string table, words;
 
@@ -106,6 +108,7 @@ struct Print : engine::RunObserver {
   void Sample(const engine::MetricsSample& s) override {
     os::StillEnding();
     explainer.Add(s);
+    if (auto now = explainer.AllNow(); !now.empty()) findings = std::move(now);
     if (!out.ForPerson()) {
       out.Line(wire::ToJson(s));
       return;
@@ -118,11 +121,16 @@ struct Print : engine::RunObserver {
     out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it.", table,
              words);
   }
+  std::string Answer(const engine::RunResult& result) const {
+    return Summary(out, result,
+                   findings.empty()
+                       ? std::nullopt
+                       : std::optional<engine::Explanation>(findings.front()),
+                   findings, explainer.Incidents());
+  }
   void Ending(const engine::RunResult& result) override {
-    os::AnswerFound(out,
-                    Summary(out, result, explainer.Now(), explainer.AllNow(),
-                            explainer.Incidents()),
-                    ExitCode(result), engine::policy::kStopForceKillMs);
+    os::AnswerFound(out, Answer(result), ExitCode(result),
+                    engine::policy::kStopForceKillMs);
   }
   // The table stays: the last whole second, without the end's own pause.
   void Finished(const engine::RunResult&) override {
@@ -170,9 +178,6 @@ int main(int argc, char** argv) {
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  return os::LastLine(
-      out,
-      Summary(out, result, print->explainer.Now(), print->explainer.AllNow(),
-              print->explainer.Incidents()),
-      ExitCode(result), engine::policy::kStopForceKillMs);
+  return os::LastLine(out, print->Answer(result), ExitCode(result),
+                      engine::policy::kStopForceKillMs);
 }
