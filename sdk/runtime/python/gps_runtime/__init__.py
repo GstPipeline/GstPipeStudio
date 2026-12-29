@@ -84,6 +84,60 @@ class DeliveryStats:
     cleared: int
 
 
+@dataclass
+class SourceDetectionStats:
+    source_id: int
+    frames: int = 0
+    detections: int = 0
+    last_pts_ns: int = 0
+    by_label: dict[str, int] = None
+
+    def __post_init__(self):
+        if self.by_label is None:
+            self.by_label = {}
+
+
+class DetectionSummary:
+    """Per-source (camera) and per-class detection accounting for host apps."""
+
+    def __init__(self):
+        self.frames = 0
+        self.detections = 0
+        self.by_source: dict[int, SourceDetectionStats] = {}
+        self.by_label: dict[str, int] = {}
+
+    def observe(self, frame: Frame):
+        self.frames += 1
+        seen_sources = set()
+        for det in frame.objects:
+            self.detections += 1
+            key = det.label if det.label else f'class_{det.class_id}'
+            self.by_label[key] = self.by_label.get(key, 0) + 1
+            src = self.by_source.get(det.source_id)
+            if src is None:
+                src = SourceDetectionStats(source_id=det.source_id)
+                self.by_source[det.source_id] = src
+            if det.source_id not in seen_sources:
+                seen_sources.add(det.source_id)
+                src.frames += 1
+            src.detections += 1
+            src.last_pts_ns = frame.pts_ns
+            src.by_label[key] = src.by_label.get(key, 0) + 1
+
+    def reset(self):
+        self.frames = 0
+        self.detections = 0
+        self.by_source.clear()
+        self.by_label.clear()
+
+
+def summarize_detections(frames) -> DetectionSummary:
+    summary = DetectionSummary()
+    for frame in frames:
+        summary.observe(frame)
+    return summary
+
+
 class _PortQueue:
     """Bounded, non-blocking producer queue with host delivery accounting."""
 

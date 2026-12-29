@@ -90,5 +90,31 @@ int main() {
         s = p2->deliveryStats("src_out");
         CHECK(s && s->produced == s->queued + s->dropped + s->consumed + s->cleared && s->consumed == 4);
     }
+
+    // Per-source (camera) and per-class detection summary
+    gps::runtime::Frame f1;
+    f1.ptsNs = 1000;
+    f1.objects = {
+        {"car", 0.9, 1, 0, 10, 20, 30, 40, 2},
+        {"person", 0.8, 2, 0, 50, 20, 15, 45, 0},
+        {"car", 0.95, 3, 2, 5, 5, 25, 25, 2},
+    };
+    gps::runtime::Frame f2;
+    f2.ptsNs = 2000;
+    f2.objects = {
+        {"", 0.7, 4, 2, 1, 2, 3, 4, 7},
+    };
+    gps::runtime::Frame f3;
+    f3.ptsNs = 3000;
+    auto summary = gps::runtime::summarizeDetections({f1, f2, f3});
+    CHECK(summary.frames == 3 && summary.detections == 4);
+    CHECK(summary.byLabel["car"] == 2 && summary.byLabel["person"] == 1 && summary.byLabel["class_7"] == 1);
+    CHECK(summary.bySource.size() == 2);
+    CHECK(summary.bySource[0].frames == 1 && summary.bySource[0].detections == 2 &&
+          summary.bySource[0].lastPtsNs == 1000 && summary.bySource[0].byLabel["car"] == 1);
+    CHECK(summary.bySource[2].frames == 2 && summary.bySource[2].detections == 2 &&
+          summary.bySource[2].lastPtsNs == 2000 && summary.bySource[2].byLabel["class_7"] == 1);
+    summary.reset();
+    CHECK(summary.frames == 0 && summary.detections == 0 && summary.bySource.empty() && summary.byLabel.empty());
     return 0;
 }

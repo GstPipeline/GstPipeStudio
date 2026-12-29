@@ -5,7 +5,7 @@ import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'python'))
-from gps_runtime import Pipeline
+from gps_runtime import Detection, DetectionSummary, Frame, Pipeline, summarize_detections
 
 LIB = Path(sys.argv.pop(1))
 
@@ -137,6 +137,34 @@ class Runtime(unittest.TestCase):
             thread.start()
             thread.join()
             self.assertIn('owning thread', errors[0])
+
+    def test_detection_summary(self):
+        f1 = Frame(b'', 1000, 0, 'video/x-raw', 0, (
+            Detection('car', 0.9, 1, 0, 10, 20, 30, 40, 2),
+            Detection('person', 0.85, 2, 0, 50, 20, 15, 45, 0),
+            Detection('car', 0.95, 3, 2, 5, 5, 25, 25, 2),
+        ))
+        f2 = Frame(b'', 2000, 0, 'video/x-raw', 0, (
+            Detection('', 0.7, 4, 2, 1, 2, 3, 4, 7),
+        ))
+        f3 = Frame(b'', 3000, 0, 'video/x-raw', 0, ())
+        summary = summarize_detections([f1, f2, f3])
+        self.assertIsInstance(summary, DetectionSummary)
+        self.assertEqual(summary.frames, 3)
+        self.assertEqual(summary.detections, 4)
+        self.assertEqual(summary.by_label, {'car': 2, 'person': 1, 'class_7': 1})
+        self.assertEqual(set(summary.by_source.keys()), {0, 2})
+        self.assertEqual(summary.by_source[0].frames, 1)
+        self.assertEqual(summary.by_source[0].detections, 2)
+        self.assertEqual(summary.by_source[0].last_pts_ns, 1000)
+        self.assertEqual(summary.by_source[2].frames, 2)
+        self.assertEqual(summary.by_source[2].detections, 2)
+        self.assertEqual(summary.by_source[2].last_pts_ns, 2000)
+        self.assertEqual(summary.by_source[2].by_label, {'car': 1, 'class_7': 1})
+        summary.reset()
+        self.assertEqual((summary.frames, summary.detections), (0, 0))
+        self.assertEqual(summary.by_source, {})
+        self.assertEqual(summary.by_label, {})
 
 
 if __name__ == '__main__':

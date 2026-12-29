@@ -7,6 +7,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 #include <utility>
 
 namespace gps::runtime {
@@ -426,6 +427,37 @@ MetricsSnapshot Pipeline::metrics() const {
                                  e.drop_rate_percent, e.input_buffers, e.output_buffers});
     }
     return snap;
+}
+
+void DetectionSummary::observe(const std::vector<Detection>& objects, std::uint64_t ptsNs) {
+    ++frames;
+    std::set<std::int64_t> seenSources;
+    for (const Detection& d : objects) {
+        ++detections;
+        const std::string key = !d.label.empty() ? d.label : "class_" + std::to_string(d.classId);
+        ++byLabel[key];
+        SourceDetectionStats& src = bySource[d.sourceId];
+        src.sourceId = d.sourceId;
+        if (seenSources.insert(d.sourceId).second) {
+            ++src.frames;
+        }
+        ++src.detections;
+        src.lastPtsNs = ptsNs;
+        ++src.byLabel[key];
+    }
+}
+
+void DetectionSummary::reset() {
+    frames = 0;
+    detections = 0;
+    bySource.clear();
+    byLabel.clear();
+}
+
+DetectionSummary summarizeDetections(const std::vector<Frame>& frames) {
+    DetectionSummary summary;
+    for (const Frame& frame : frames) summary.observe(frame);
+    return summary;
 }
 
 }  // namespace gps::runtime

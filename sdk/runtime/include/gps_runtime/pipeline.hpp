@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -87,6 +88,28 @@ struct DeliveryStats {
     std::uint64_t consumed = 0;
     std::uint64_t cleared = 0;
 };
+
+struct SourceDetectionStats {
+    std::int64_t sourceId = 0;
+    std::uint64_t frames = 0;
+    std::uint64_t detections = 0;
+    std::uint64_t lastPtsNs = 0;
+    std::map<std::string, std::uint64_t> byLabel;
+};
+
+struct DetectionSummary {
+    std::uint64_t frames = 0;
+    std::uint64_t detections = 0;
+    std::map<std::int64_t, SourceDetectionStats> bySource;
+    std::map<std::string, std::uint64_t> byLabel;
+
+    void observe(const std::vector<Detection>& objects, std::uint64_t ptsNs = 0);
+    void observe(const Frame& frame) { observe(frame.objects, frame.ptsNs); }
+    void observe(const FrameView& frame) { observe(frame.objects, frame.ptsNs); }
+    void reset();
+};
+
+DetectionSummary summarizeDetections(const std::vector<Frame>& frames);
 
 class Pipeline final {
 public:
