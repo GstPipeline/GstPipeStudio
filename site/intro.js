@@ -38,11 +38,29 @@
     filter:'M-9 -4h18l-4 -4 M9 4h-18l4 4',
     ai:'M-6 -6h12v12h-12z M-3 -9v3 M3 -9v3 M-3 6v3 M3 6v3 M-9 -3h3 M-9 3h3 M6 -3h3 M6 3h3'
   };
+  const mono={'font-family':'GPS Mono,monospace'};
+  const tone={source:'#9cbac7',sink:'#a4c582',ai:'#b7acc9',tee:'#a2b98a',mux:'#a2b98a'};
+  const tall=64;
+  function box(g,label,type,w){
+    const color=tone[type]||'#b6c7d0';
+    const rect={x:-w/2,y:-tall/2,width:w,height:tall,rx:9};
+    return {
+      shadow:svg(g,'rect',{...rect,y:5-tall/2,fill:'#050709',opacity:.55}),
+      card:svg(g,'rect',{...rect,stroke:'#495158','stroke-width':1.5,fill:'#191d21'}),
+      line:svg(g,'path',{d:'M'+(-w/2+1)+' 3h'+(w-2),stroke:'#30383e'}),
+      icon:svg(g,'path',{d:glyph[type],transform:'translate('+(19-w/2)+' -14) scale(.83)',stroke:color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round',fill:'none'}),
+      name:Object.assign(svg(g,'text',{...mono,x:34-w/2,y:-9,fill:'#f2f4f5','font-size':15}),{textContent:label}),
+      kind:Object.assign(svg(g,'text',{...mono,x:15-w/2,y:22,fill:color,'font-size':12,'letter-spacing':1}),{textContent:type.toUpperCase()}),
+      idle:svg(g,'circle',{cx:w/2-17,cy:17,r:4,fill:'#475358'}),
+      active:svg(g,'circle',{cx:w/2-17,cy:17,r:4,fill:'#8bb54b'})
+    };
+  }
   const width=compact?760:1440;
   const scale=W/width;
   const target=compact?380:320;
   const rows=1+2*Math.max(1,Math.floor(H/(2*scale*target)));
   const pitch=H/rows;
+  let example;
   function graph(row){
     const middle=(rows-1)/2;
     const bottom=row%2===1;
@@ -56,23 +74,14 @@
     function node(label,type,x,y,...inputs){
       const localY=y;
       y=(y/span-.5)*pitch/scale;
-      const w=Math.max(100,51+label.length*9.5), h=64;
+      const w=Math.max(100,51+label.length*9.5);
       // The lower branch starts a beat after the upper branch.
       const delay=inputs.some(a=>a.type==='tee' && a.y<y)?100:0;
       const time=inputs.length?Math.max(...inputs.map(a=>a.time))+145+delay:260+stagger+localY*.37;
-      const color=({source:'#9cbac7',sink:'#a4c582',ai:'#b7acc9',tee:'#a2b98a',mux:'#a2b98a'})[type]||'#b6c7d0';
       const mount=svg(nodes,'g',{transform:'translate('+x+' '+y+')'});
       const g=svg(mount,'g',{});
-      const rect={x:-w/2,y:-h/2,width:w,height:h,rx:9};
-      svg(g,'rect',{...rect,y:-h/2+5,fill:'#050709',opacity:.55});
-      svg(g,'rect',{...rect,stroke:'#495158','stroke-width':1.5,fill:'#191d21'});
-      svg(g,'path',{d:'M'+(-w/2+1)+' 3h'+(w-2),stroke:'#30383e'});
-      svg(g,'path',{d:glyph[type],transform:'translate('+(19-w/2)+' -14) scale(.83)',stroke:color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round',fill:'none'});
-      const font={'font-family':'GPS Mono,monospace'};
-      svg(g,'text',{...font,x:34-w/2,y:-9,fill:'#f2f4f5','font-size':15}).textContent=label;
-      svg(g,'text',{...font,x:15-w/2,y:22,fill:color,'font-size':12,'letter-spacing':1}).textContent=type.toUpperCase();
-      svg(g,'circle',{cx:w/2-17,cy:17,r:4,fill:'#475358'});
-      const active=svg(g,'circle',{cx:w/2-17,cy:17,r:4,fill:'#8bb54b'});
+      const {active}=box(g,label,type,w);
+      const wired=[];
       parts.push({g,time,active,shift:inputs.length?Math.sign(y-inputs[0].y)*22:0});
       function pad(parent,cx,cy){
         svg(parent,'circle',{cx,cy,r:5.5,fill:'#92b65b',stroke:'#192111','stroke-width':2});
@@ -86,14 +95,36 @@
         const attrs={d,fill:'none',pathLength:1,'stroke-linecap':'round'};
         const path=svg(wires,'path',{...attrs,stroke:'#76964b','stroke-width':2.1,'stroke-dasharray':1});
         const packet=svg(wires,'circle',{r:3.6,fill:'#b6d68a'});
-        parts.push({path,packet,start,end,mid,from:a.y+sy,to:y+dy,time:a.time+15,arrival:time});
+        const wire={path,packet,start,end,mid,from:a.y+sy,to:y+dy,time:a.time+15,arrival:time};
+        parts.push(wire);wired.push(wire);
       });
-      return {x,y,w,g,type,time};
+      return {x,y,w,g,label,type,time,wired};
     }
     function input(label,x,y){
       return node(label,'source',x,y);
     }
-    if(compact){
+    function stay(source,...others){
+      const boxes=[source];
+      for(const other of others)boxes.push(node(...other,boxes.at(-1)));
+      example={boxes,at:(x,y)=>[offset*scale+x*scale,centerY+y*scale]};
+    }
+    // The last row has the page's own example in it, drawn as all the others.
+    if(row===rows-1){
+      if(compact){
+        const decode=node('decodebin','filter',120,70,input('filesrc',-120,190));
+        const convert=node('videoconvert','filter',525,60,node('queue','queue',325,150,decode));
+        node('appsink','sink',875,140,convert);
+        stay(input('videotestsrc',165,372),['videoscale','filter',410,305],['fakesink','sink',650,398]);
+      }else{
+        const demux=node('qtdemux','tee',81,140,input('filesrc',-120,180));
+        node('appsink','sink',482,272,node('queue','queue',290,226,demux));
+        const parse=node('h264parse','filter',500,40,node('queue','queue',300,92,demux));
+        const convert=node('videoconvert','filter',940,44,node('avdec_h264','filter',722,112,parse));
+        node('glimagesink','sink',1345,62,node('queue','queue',1135,118,convert));
+        stay(input('videotestsrc',690,252),['videoscale','filter',930,188],['fakesink','sink',1170,262]);
+        node('autoaudiosink','sink',1650,150,input('audiotestsrc',1405,206));
+      }
+    }else if(compact){
       if(row===middle){
         const decode=node('decodebin','filter',73,120,input('filesrc',-120,310));
         const queue=node('queue','queue',270,262,decode);
@@ -154,12 +185,11 @@
       node('appsink','sink',1550,218,node('nvdsosd','filter',1340,96,tracker));
     }
   }
-  for(let row=0;row<rows;row++)if(row!==rows-1)graph(row);
+  for(let row=0;row<rows;row++)graph(row);
   const branch=document.querySelector('#branch');
-  branch.classList.add('arriving');
-  branch.style.cssText='z-index:51;opacity:0;pointer-events:none';
+  branch.style.opacity=0;
   const reveal=document.createElement('style');
-  reveal.textContent='.pitch,.art:before,.scenarios,.result,.showcase,.story,.try,footer,.top nav,.top button{opacity:var(--arrive,0)}.pitch{transform:translateY(var(--lift,12px))}';
+  reveal.textContent='.pitch,.scenarios,.showcase,.story,.try,footer,.top nav,.top button{opacity:var(--arrive,0)}.art:before{opacity:calc(.34*var(--arrive,0))}.result,.proof{opacity:var(--told,0)}.pitch{transform:translateY(var(--lift,12px))}';
   document.head.append(reveal);
   const word=document.createElement('span');
   word.style.cssText='display:inline-block;white-space:nowrap;transform-origin:0 0';
@@ -178,29 +208,98 @@
     return {b,bars};
   });
   const events=new AbortController();
-  let raf,done=false;
+  let raf,pose,stage,done=false;
   function finish(){
     if(done)return;
     done=true;cancelAnimationFrame(raf);events.abort();
     reveal.remove();
     branch.removeAttribute('style');
-    branch.classList.remove('arriving');
-    branch.querySelectorAll('.wire:not(.packet)').forEach(p=>p.removeAttribute('style'));
-    document.documentElement.style.removeProperty('--arrive');
-    document.documentElement.style.removeProperty('--lift');
+    for(const name of ['--arrive','--lift','--told'])document.documentElement.style.removeProperty(name);
+    if(stage)stage.remove();
     shade.remove();name.replaceChildren(text);name.removeAttribute('style');name.removeAttribute('aria-label');
   }
   for(const event of ['pointerdown','wheel','keydown','touchstart','resize','pagehide','focusin'])
     window.addEventListener(event,finish,{once:true,passive:true,signal:events.signal});
   reduce.addEventListener('change',finish,{signal:events.signal});
-  const safety=setTimeout(finish,3600);
+  const safety=setTimeout(finish,5200);
   const ease=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u)};
   const lerp=(a,b,t)=>a+(b-a)*t;
+  const mix=(a,b,t)=>'color-mix(in srgb,'+a+' '+(100-100*t)+'%,'+b+')';
+  const set=(item,attrs)=>{for(const key in attrs)item.setAttribute(key,attrs[key])};
+  // Takes the example out of the background, where it stands, and returns what
+  // draws it at a time: box by box it goes to its place in the page and takes on
+  // the page's look; that its last link fails is seen when it is there.
+  function lift(){
+    const view=branch.getScreenCTM(), size=view.a;
+    // A browser puts the picture on whole pixels.
+    const place=(x,y)=>[size*x+Math.round(view.e),size*y+Math.round(view.f)];
+    stage=svg(document.body,'svg',{width:W,height:H,'aria-hidden':'true',style:'position:fixed;inset:0;z-index:51;pointer-events:none'});
+    const links=[...branch.querySelectorAll('.wire:not(.packet)')], steps=32;
+    const wires=example.boxes.slice(1).map(({wired:[wire]},i)=>{
+      const {path,packet,start,end,mid,from,to}=wire, link=links[i], points=[];
+      for(let j=0;j<=steps;j++){
+        const u=j/steps, v=1-u, p=link.getPointAtLength(u*link.getTotalLength());
+        points.push([example.at(start*v*v*v+3*mid*u*v+end*u*u*u,lerp(from,to,ease(u))),place(p.x,p.y)]);
+      }
+      path.style.visibility=packet.style.visibility='hidden';
+      const on=(+packet.getAttribute('cx')-start)/(end-start);
+      // On a phone the last link leaves its boxes at other sides than it did.
+      const turns=points[0][1][0]>points[steps][1][0];
+      return {points,on,turns,shown:+packet.style.opacity,
+        line:svg(stage,'path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'}),
+        dot:svg(stage,'circle',{fill:'#b6d68a'})};
+    });
+    const cards=[...branch.querySelectorAll('g')].map((card,i)=>{
+      const {g,x,y,w,label,type}=example.boxes[i];
+      g.style.visibility='hidden';
+      const [,X,Y]=/\(([\d.]+) ([\d.]+)\)/.exec(card.getAttribute('transform'));
+      const [title,value]=card.querySelectorAll('text');
+      const mount=svg(stage,'g',{}), look=box(mount,label,type,w);
+      const letters=look.name.getComputedTextLength();
+      set(look.name,{x:0,'text-anchor':'middle'});
+      const says=svg(mount,'text',{...mono,y:22,'text-anchor':'middle','font-size':parseFloat(getComputedStyle(value).fontSize)});
+      says.textContent=value.textContent;
+      return {mount,...look,says,w,from:example.at(x,y),to:place(+X,+Y),left:34-w/2+letters/2,
+        wide:+card.querySelector('rect').getAttribute('width'),font:parseFloat(getComputedStyle(title).fontSize)};
+    });
+    const pins=wires.map(()=>[0,1].map(()=>svg(stage,'circle',{})));
+    const sign=branch.querySelector('circle:not(.pin)');
+    const cross=svg(stage,'g',{});
+    svg(cross,'circle',{r:11,fill:'var(--ground)',stroke:'var(--error)'});
+    svg(cross,'path',{d:'M-4 -4l8 8m0 -8l-8 8',stroke:'var(--error)','stroke-width':2});
+    const [cx,cy]=place(+sign.getAttribute('cx'),+sign.getAttribute('cy'));
+    return (t,f)=>{
+      const go=i=>{const u=Math.min(1,Math.max(0,(t-2220-i*120)/1400));return u*u*u*(u*(6*u-15)+10)};
+      const day=f(2380,2880), ink=f(2570,2710), plain=f(2240,2760), fault=f(3680,3980);
+      stage.style.opacity=lerp(.42,1,f(2080,2680));
+      cards.forEach((c,i)=>{
+        const k=go(i), s=lerp(scale,size,k), bad=i===cards.length-1?fault:0;
+        const w=lerp(c.w*scale,c.wide*size,k)/s, h=lerp(tall*scale,66*size,k)/s;
+        set(c.mount,{transform:'translate('+lerp(c.from[0],c.to[0],k)+' '+lerp(c.from[1],c.to[1],k)+') scale('+s+')'});
+        const rect={x:-w/2,y:-h/2,width:w,height:h};
+        set(c.shadow,{...rect,y:5-h/2,opacity:.55*(1-plain)});
+        set(c.card,{...rect,style:'fill:'+mix('#191d21','var(--panel)',day)+';stroke:'+mix(mix('#495158','var(--edge)',day),'var(--error)',bad)});
+        set(c.line,{d:'M'+(1-w/2)+' '+lerp(3,1,k)+'h'+(w-2),style:'stroke:'+mix('#30383e','var(--line)',day)});
+        set(c.name,{x:lerp(c.left,0,k),y:lerp(-9,-8,k),style:'font-size:'+lerp(15,c.font,k)+'px;fill:'+mix('#f2f4f5','var(--text)',ink)});
+        for(const item of [c.icon,c.kind,c.idle,c.active])item.style.opacity=1-plain;
+        set(c.says,{style:'opacity:'+f(2760,3160)+';fill:'+mix(mix('#a2a8b0','var(--muted)',ink),'var(--error)',bad)});
+      });
+      wires.forEach(({points,line,dot,on,shown,turns},i)=>{
+        const bad=i===wires.length-1?fault:0, last=points.length-1;
+        const at=points.map(([a,b],j)=>{const k=lerp(go(i),go(i+1),j/last);return [lerp(a[0],b[0],k),lerp(a[1],b[1],k)]});
+        const k=go(i+.5), s=lerp(scale,size,k);
+        set(line,{d:'M'+at.map(p=>p.join(' ')).join('L'),'stroke-width':lerp(2.1*scale,2.4*size,k),style:'stroke:'+mix(mix('#76964b','var(--wire)',day),'var(--error)',bad)});
+        const [px,py]=at[Math.round(on*last)]||at[0];
+        set(dot,{cx:px,cy:py,r:3.6*s,opacity:shown*(1-f(2080,2300))});
+        [at[0],at[last]].forEach(([x,y],j)=>set(pins[i][j],{cx:x,cy:y,r:lerp(5.5,4.5,k)*s,'stroke-width':2*s,opacity:turns?Math.max(0,1-6*k,6*k-5):1,
+          style:'stroke:'+mix('#192111','var(--panel)',day)+';fill:'+mix(mix('#92b65b','var(--run)',day),'var(--error)',bad)}));
+      });
+      const u=Math.min(1,Math.max(0,(t-3720)/360))-1;
+      set(cross,{transform:'translate('+cx+' '+cy+') scale('+size*Math.max(0,1+2.7*u*u*u+1.7*u*u)+')'});
+    };
+  }
   function start(){
     if(done)return;
-    const target=branch.getBoundingClientRect();
-    const links=branch.querySelectorAll('.wire:not(.packet)');
-    const origin=Math.min(W*.96/target.width,pitch*.99/target.height);
     const box=word.getBoundingClientRect();
     const em=parseFloat(getComputedStyle(name).fontSize);
     const widths=letters.map(l=>l.getBoundingClientRect().width);
@@ -217,7 +316,7 @@
       const f=(a,b)=>ease((t-a)/(b-a));
       const split=f(735,1120), settle=f(2080,2280), dock=f(2250,3000);
       const pause=f(230,465)*(1-f(810,1120)), stop=f(1700,1940);
-      const ink=t<2525?0:1;
+      const ink=f(2570,2710);
       const spans=widths.map((w,i)=>{
         if(i===0)return lerp(em*1.12,w,settle);
         if(i===end)return split*lerp(em*1.06,w,settle);
@@ -232,19 +331,12 @@
       const oy=lerp(middle,box.top+box.height/2,dock)-box.height*size/2;
       word.style.transform='translate('+(ox-box.left)+'px,'+(oy-box.top)+'px) scale('+size+')';
       word.style.color='color-mix(in srgb,#ededed '+(100-ink*100)+'%,var(--text))';
-      // Keep the completed Stop symbol still before moving to the header.
-      const land=f(2220,2990);
-      const sx=lerp(origin,1,land);
-      const bx=lerp(W*.5,target.left+target.width/2,land);
-      const by=lerp(H-pitch*.5,target.top+target.height/2,land);
-      branch.style.transform='translate('+(bx-target.left-target.width*sx/2)+'px,'+(by-target.top-target.height*sx/2)+'px) scale('+sx+')';
-      branch.style.opacity=f(280,820)*(.42+.58*f(2220,2930));
-      links.forEach((link,i)=>{
-        link.style.strokeDasharray=1;
-        link.style.strokeDashoffset=1-f(450+i*140,700+i*140);
-      });
-      if(t>=2510)branch.classList.remove('arriving');
-      const pull=f(2080,2380);
+      // The completed Stop symbol is still until here; then all but the example goes.
+      const pull=f(2080,2560);
+      if(t>=2080){
+        pose=pose||lift();
+        pose(t,f);
+      }
       const drift=f(320,1940);
       const zoom=1.025-.025*drift-.09*pull;
       network.setAttribute('transform','translate('+center+' '+middle+') scale('+zoom+') translate('+(-center)+' '+(-middle)+')');
@@ -271,7 +363,7 @@
           bar.setAttribute('d','M'+tri.map(([x,y],k)=>lerp(x,k===0||k===3?a:z,p)+' '+lerp(y,k<2?-19:23,p)).join(' L')+' Z');
         });
       });
-      for(const part of parts){
+      if(pull<1)for(const part of parts){
         const {path,g,time}=part;
         if(path){
           const {packet,start,end,mid,from,to,arrival}=part;
@@ -292,11 +384,12 @@
         }
       }
       scene.style.opacity=.42*(1-pull);
-      shade.style.opacity=1-f(2300,2770);
-      document.documentElement.style.setProperty('--arrive',f(2600,3000));
-      document.documentElement.style.setProperty('--lift',12*(1-f(2600,3000))+'px');
+      shade.style.opacity=1-f(2350,2900);
+      document.documentElement.style.setProperty('--arrive',f(2700,3150));
+      document.documentElement.style.setProperty('--lift',12*(1-f(2700,3150))+'px');
+      document.documentElement.style.setProperty('--told',f(3540,3960));
       name.style.visibility='visible';
-      if(t<3000)raf=requestAnimationFrame(draw);else {clearTimeout(safety);finish()}
+      if(t<4120)raf=requestAnimationFrame(draw);else {clearTimeout(safety);finish()}
     }
     draw(clock);
   }

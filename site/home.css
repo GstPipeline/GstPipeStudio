@@ -45,7 +45,7 @@
 #codebox { margin-top: 20px; }
 #codebox pre { overflow: auto; font-size: 13px; background: var(--panel); padding: 12px; border-radius: 8px; margin: 8px 0; }
 
-/* the small pipeline (branch.js); intro.js carries it here, dark until then */
+/* the small pipeline (branch.js); intro.js has it among those of the opening, and brings it here */
 #branch { display: block; position: relative; width: 100%; height: auto; overflow: visible; transform-origin: 0 0; font-family: var(--mono); }
 #branch .card { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
 #branch text { text-anchor: middle; font-size: 15px; fill: var(--text); }
@@ -59,8 +59,6 @@
 #branch .slow .value { fill: var(--warning); }
 #branch .packet { stroke: var(--run); stroke-width: 5; stroke-linecap: round; stroke-dasharray: .025 1; animation: flow 1.4s 2 linear both; }
 @keyframes flow { from { stroke-dashoffset: .04; } to { stroke-dashoffset: -1; } }
-#branch.arriving { --text: #e7e9ec; --panel: #17191c; --muted: #a2a8b0; --line: #30383e; --edge: #495158; }
-#branch.arriving .packet { visibility: hidden; }
 
 /* a few numbers, right under the opening */
 .proof { max-width: var(--wide); margin: 0 auto; padding: 0 var(--space); list-style: none; display: grid; gap: 22px 36px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
