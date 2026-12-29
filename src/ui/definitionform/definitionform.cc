@@ -123,8 +123,8 @@ DefinitionForm::DefinitionForm(QWidget* parent)
   column->addSpacing(10);
   column->addWidget(Title("PROPERTIES"));
   auto* what = new QLabel(
-      "What a user of the element can set. Your blocks and script read each "
-      "by its name.");
+      "What a user of the element can set. Your script reads each by its "
+      "name.");
   what->setObjectName("Hint");
   what->setWordWrap(true);
   column->addWidget(what);

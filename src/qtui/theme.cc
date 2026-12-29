@@ -350,34 +350,6 @@ std::optional<Scheme> SchemeNamed(std::string_view name) {
   return std::nullopt;
 }
 
-QColor FamilyColor(std::string_view family) {
-  struct Family {
-    std::string_view name;
-    const char* color;
-  };
-  static constexpr std::array<Family, 15> kFamilies{{
-      {"Events", "#8a6100"},
-      {"Frame", "#4653d9"},
-      {"Audio", "#4653d9"},
-      {"Buffer", "#4653d9"},
-      {"Objects", "#1c6fa8"},
-      {"Places", "#2c62b8"},
-      {"Properties", "#963ca4"},
-      {"Variables", "#b4461a"},
-      {"Lists", "#a3472f"},
-      {"Functions", "#8f3b52"},
-      {"Control", "#0f7672"},
-      {"Math", "#2f7a3a"},
-      {"Output", "#b03a68"},
-      {"C++", "#566070"},
-      {"Notes", "#7a6a2c"},
-  }};
-  for (const Family& f : kFamilies) {
-    if (f.name == family) return {f.color};
-  }
-  return {"#566070"};
-}
-
 QColor SeriesColor(int index) {
   // Read on both: GStreamer's blue, NVIDIA's green, then four more.
   static constexpr std::array<const char*, 6> kSeries{

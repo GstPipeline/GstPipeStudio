@@ -310,8 +310,8 @@ std::optional<ElementAnswer> DialogPrompt::AskElement(
   buttons->button(QDialogButtonBox::Ok)->setText("Create");
   auto* form = new QFormLayout(&dialog);
   form->addRow(new QLabel(
-      "An element of your own. It opens in a tab, where you make it of "
-      "blocks, in a script or in C++, and try it on a test picture."));
+      "An element of your own. It opens in a tab, where you write it "
+      "as a script or in C++, and try it on a test picture."));
   id->setToolTip(
       "How pipelines call it. Written in lowercase, with _ for spaces");
   form->addRow("Short name", id);

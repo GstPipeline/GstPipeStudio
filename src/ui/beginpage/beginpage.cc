@@ -48,9 +48,10 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
                          "A moving picture and a window that shows it, to go "
                          "on from");
   auto* open = button("Second", "Open a pipeline…", "A .conf or .gpsproj file");
-  auto* own = button("LinkButton", "Make an effect of your own…",
-                     "An element made of blocks: no code needed, and tried on "
-                     "a test picture");
+  auto* own =
+      button("LinkButton", "Make an effect of your own…",
+             "A small script says what it does to each picture; you try "
+             "it on a test picture");
   connect(picture, &QToolButton::clicked, this,
           [this] { emit TestPictureWanted(); });
   connect(open, &QToolButton::clicked, this, [this] { emit OpenWanted(); });

@@ -32,9 +32,6 @@ bool IsDark();                           // the colours of Current() are
 std::string_view NameOf(Scheme scheme);  // "system", "dark", "light"
 std::optional<Scheme> SchemeNamed(std::string_view name);
 
-// A block's colour by its family (forge.script's: "Frame", "Math" …); white
-// reads on each, in both schemes.
-QColor FamilyColor(std::string_view family);
 QColor SeriesColor(int index);  // a chart's lines (six, then again)
 // Sizes of text in points: 13, 12.5, 11.5 and 11 pixels on a usual screen.
 inline constexpr double kTextSize = 9.75;

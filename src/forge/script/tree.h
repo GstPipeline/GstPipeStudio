@@ -1,5 +1,4 @@
-// tree.h – a script's words and its syntax tree: inside forge.script, and the
-// face the views of a script read and write it by (forge.blocks).
+// tree.h – a script's words and its syntax tree: inside forge.script.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_FORGE_SCRIPT_TREE_H_
 #define GPS_FORGE_SCRIPT_TREE_H_
