@@ -20,6 +20,7 @@
 
 #include "engine/api/api.h"
 #include "engine/copies/copies.h"
+#include "engine/deepstream/deepstream.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
 #include "engine/silence/silence.h"
@@ -579,6 +580,19 @@ Report LocalEngine::Validate(const model::Plan& plan,
         for (Diagnostic& d : RedundantCopies(plan, r.pads)) {
           r.diagnostics.push_back(std::move(d));
         }
+      }
+      for (Diagnostic& d : CheckDeepStream(plan, r.absent)) {
+        const bool dup = std::ranges::any_of(
+            r.diagnostics, [&d](const Diagnostic& existing) {
+              return existing.element == d.element &&
+                     existing.message == d.message;
+            });
+        if (dup) continue;
+        if (d.is_error &&
+            (r.status == Status::kOk || r.status == Status::kTimeout)) {
+          SetProblem(r, Status::kError, d.message, d.element);
+        }
+        r.diagnostics.push_back(std::move(d));
       }
       Conclude(plan, begin, r);
       lines.Drain(say);

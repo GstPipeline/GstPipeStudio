@@ -1,0 +1,94 @@
+// deepstream_check_test.cc – pre-run checks for nvinfer, nvtracker,
+// nvstreammux and nvmultistreamtiler without touching user files.
+// SPDX-License-Identifier: MIT
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
+#include "model/plan/plan.h"
+#include "os/files/files.h"
+#include "testing/check.h"
+
+using gps::engine::CheckDeepStream;
+using gps::engine::Diagnostic;
+using gps::model::Plan;
+using gps::testing::Contains;
+
+int main() {
+  const gps::os::TempFolder dir("gps-ds-check");
+  const std::string cfg = dir.path() + "/pgie.txt";
+  const std::string onnx = dir.path() + "/model.onnx";
+  const std::string labels = dir.path() + "/labels.txt";
+
+  std::puts("-- missing nvinfer config-file-path is an error");
+  Plan p;
+  p.elements = {{"infer", "nvinfer", {{"config-file-path", cfg}}, {}}};
+  auto found = CheckDeepStream(p);
+  GPS_CHECK_EQ(found.size(), 1U);
+  GPS_CHECK(found[0].is_error &&
+            Contains(found[0].message, "config-file-path"));
+
+  std::puts("-- missing engine with existing onnx-file is a non-blocking note");
+  GPS_CHECK(!gps::os::WriteFileAtomic(onnx, "onnx"));
+  GPS_CHECK(!gps::os::WriteFileAtomic(labels, "car\n"));
+  GPS_CHECK(!gps::os::WriteFileAtomic(cfg,
+                                      "[property]\n"
+                                      "onnx-file=model.onnx\n"
+                                      "model-engine-file=model_b1.engine\n"
+                                      "labelfile-path=labels.txt\n"));
+  found = CheckDeepStream(p);
+  GPS_CHECK_EQ(found.size(), 1U);
+  GPS_CHECK(!found[0].is_error &&
+            Contains(found[0].message, "TensorRT engine") &&
+            Contains(found[0].message, "model.onnx"));
+
+  std::puts("-- missing both engine and source model is an error");
+  GPS_CHECK(!gps::os::WriteFileAtomic(cfg,
+                                      "[property]\n"
+                                      "onnx-file=missing.onnx\n"
+                                      "model-engine-file=missing.engine\n"));
+  found = CheckDeepStream(p);
+  GPS_CHECK_EQ(found.size(), 1U);
+  GPS_CHECK(found[0].is_error && Contains(found[0].message, "source model"));
+
+  std::puts("-- nvtracker missing ll-lib-file and ll-config-file");
+  Plan trk;
+  trk.elements = {{"t",
+                   "nvtracker",
+                   {{"ll-lib-file", dir.path() + "/no.so"},
+                    {"ll-config-file", dir.path() + "/no.yml"}},
+                   {}}};
+  found = CheckDeepStream(trk);
+  GPS_CHECK_EQ(found.size(), 2U);
+  GPS_CHECK(found[0].is_error && found[1].is_error);
+
+  std::puts("-- nvstreammux batch-size, live-source, and tiler grid");
+  Plan multi;
+  multi.elements = {
+      {"cam1", "rtspsrc", {}, {}},
+      {"cam2", "rtspsrc", {}, {}},
+      {"cam3", "rtspsrc", {}, {}},
+      {"mux", "nvstreammux", {{"batch-size", "2"}}, {}},
+      {"tile", "nvmultistreamtiler", {{"rows", "1"}, {"columns", "2"}}, {}},
+  };
+  multi.links = {
+      {{"cam1", "src", -1}, {"mux", "sink_0"}, "", {}},
+      {{"cam2", "src", -1}, {"mux", "sink_1"}, "", {}},
+      {{"cam3", "src", -1}, {"mux", "sink_2"}, "", {}},
+      {{"mux", "src", -1}, {"tile", "sink"}, "", {}},
+  };
+  found = CheckDeepStream(multi);
+  GPS_CHECK_EQ(found.size(), 3U);
+  GPS_CHECK(!found[0].is_error && Contains(found[0].message, "batch-size=3"));
+  GPS_CHECK(!found[1].is_error &&
+            Contains(found[1].message, "live-source=true"));
+  GPS_CHECK(!found[2].is_error && Contains(found[2].message, "1x2 = 2"));
+
+  std::puts("-- absent factories are skipped");
+  GPS_CHECK(
+      CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());
+
+  return gps::testing::Finish("deepstream_check_test");
+}
