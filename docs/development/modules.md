@@ -50,6 +50,7 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`engine.api`](../../src/engine/api) | 2 | What every engine offers, wherever it runs (in this process or in a child process). | – |
+| [`engine.copies`](../../src/engine/copies) | 3 | Unnecessary GPU-to-CPU memory round-trips across a validated pipeline. | Which memory domains live on an accelerator (NVMM, CUDAMemory, GLMemory, DMABuf) versus host RAM (SystemMemory), and when a contiguous uncompressed video path downloads to host memory only to re-upload later. |
 | [`engine.explain`](../../src/engine/explain) | 4 | What sets a running pipeline's pace, in a plain sentence. | Which measured numbers mean which trouble, how sure they must be before anything is said, and what helps against it. |
 | [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
 | [`engine.metrics`](../../src/engine/metrics) | 3 | What a run's samples say, and how often they come. | The definition of every measured number. |

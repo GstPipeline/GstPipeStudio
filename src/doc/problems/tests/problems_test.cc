@@ -165,6 +165,14 @@ int main() {
   v.report.pads = {Pad("cam", true, true)};
   GPS_CHECK(ProblemsOf(v).empty());
 
+  std::puts("-- non-error advisory diagnostic stays visible alongside ok");
+  v.report.diagnostics = {
+      {"conv", "", "Frames copy from NVMM memory to SystemMemory.", false}};
+  p = ProblemsOf(v);
+  GPS_CHECK_EQ(p.size(), 1U);
+  GPS_CHECK_EQ(gps::doc::ErrorsIn(p), 0);
+  GPS_CHECK(!p[0].is_error && p[0].element == "conv");
+
   std::puts("-- a run's end is a problem when nobody asked for it");
   using End = gps::engine::RunResult::End;
   GPS_CHECK(!gps::doc::ProblemOf({End::kEos, "", "", 5}));

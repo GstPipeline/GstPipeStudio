@@ -83,6 +83,19 @@ std::vector<std::string> Problems(const engine::Report& r) {
   return all;
 }
 
+std::vector<std::string> Notes(const engine::Report& r) {
+  std::vector<std::string> all;
+  for (const engine::Diagnostic& d : r.diagnostics) {
+    if (d.is_error) continue;
+    const bool is_missing =
+        std::ranges::any_of(r.missing, [&d](const model::SrcPadKey& m) {
+          return m.element == d.element && model::PadText(m) == d.pad;
+        });
+    if (!is_missing) all.push_back(Problem(d.element, d.message));
+  }
+  return all;
+}
+
 std::string Format(const std::string& caps) {
   std::string out;
   for (const std::string& word : model::WordsOf(caps).brief) {
@@ -155,6 +168,9 @@ std::string Said(const engine::Report& report, const model::Plan& plan,
   } else {
     text = kBad + std::to_string(problems.size()) + " problems:";
     for (const std::string& p : problems) text += "\n  " + p;
+  }
+  for (const std::string& note : Notes(report)) {
+    text += "\n  Note: " + note;
   }
   if (!left.empty()) {
     std::string names;

@@ -135,8 +135,10 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
         {r.error_element, Sentence(r.message, r.error_element, r.absent), ""});
   }
 
-  if (found.empty()) {
-    if (!r.message.empty()) add({"", Sentence(r.message), "", false});
+  if (found.empty() && !r.message.empty()) {
+    add({"", Sentence(r.message), "", false});
+  }
+  if (ErrorsIn(found) == 0) {
     for (const engine::PadReport& p : r.pads) {
       if (p.linked || r.part) continue;  // a part's message names them
       add({p.element,

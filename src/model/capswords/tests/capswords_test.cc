@@ -60,5 +60,16 @@ int main() {
                std::string("What=a/b;list={ 1, 2 };text=x, \\\"y\\\";"
                            "flag=true;"));
   GPS_CHECK(All("broken, (=,\"x").starts_with("What=broken;"));  // no crash
+
+  std::puts("-- memory domain extraction");
+  GPS_CHECK_EQ(gps::model::MemoryOf(gpu), std::string("NVMM"));
+  GPS_CHECK_EQ(
+      gps::model::MemoryOf("video/x-raw(memory:CUDAMemory), format=RGBA"),
+      std::string("CUDAMemory"));
+  GPS_CHECK_EQ(gps::model::MemoryOf("video/x-raw, format=(string)I420"),
+               std::string("SystemMemory"));
+  GPS_CHECK_EQ(gps::model::MemoryOf("video/x-h264, stream-format=byte-stream"),
+               std::string());
+  GPS_CHECK_EQ(gps::model::MemoryOf(""), std::string());
   return gps::testing::Finish("capswords_test");
 }

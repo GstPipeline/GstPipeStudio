@@ -21,6 +21,7 @@
 #include "engine/explain/explain.h"
 #include "json/json.h"
 #include "model/caps/caps.h"
+#include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -626,6 +627,9 @@ void Fields(V& v, BriefPad& b) {
     v("allowed", Brief(p.allowed));
   }
   v("caps", Brief(Works(p) ? Telling(p.caps) : p.caps));
+  if (const std::string mem = model::MemoryOf(p.caps); !mem.empty()) {
+    v.Constant("memory", mem);
+  }
 }
 template <class V>
 void Fields(V& v, Validation& a) {

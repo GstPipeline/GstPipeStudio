@@ -181,4 +181,21 @@ CapsWords WordsOf(const std::string& caps) {
   return words;
 }
 
+std::string MemoryOf(const std::string& caps) {
+  const std::vector<std::string> parts = Parts(caps);
+  if (parts[0].empty()) return "";
+  std::string type = parts[0];
+  std::string memory;
+  if (const auto open = type.find('('); open != std::string::npos) {
+    const auto close = type.rfind(')');
+    if (close != std::string::npos && close > open) {
+      memory = Memory(type.substr(open + 1, close - open - 1));
+    }
+    type = Trimmed(type.substr(0, open));
+  }
+  if (!memory.empty()) return memory;
+  if (type == "video/x-raw" || type == "audio/x-raw") return "SystemMemory";
+  return "";
+}
+
 }  // namespace gps::model

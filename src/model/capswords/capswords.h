@@ -28,6 +28,11 @@ CapsWords WordsOf(const std::string& caps);
 // its own.
 std::string MediaWords(const std::string& type);
 
+// Which memory domain the caps' first structure lives in: "NVMM", "CUDAMemory",
+// "GLMemory", "SystemMemory" (for uncompressed raw video/audio without another
+// memory feature), or "" for compressed/container/empty caps.
+std::string MemoryOf(const std::string& caps);
+
 }  // namespace gps::model
 
 #endif  // GPS_MODEL_CAPSWORDS_CAPSWORDS_H_

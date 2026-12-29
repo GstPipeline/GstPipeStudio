@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/copies/copies.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
 #include "engine/silence/silence.h"
@@ -573,6 +574,11 @@ Report LocalEngine::Validate(const model::Plan& plan,
       }
       for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
+      }
+      if (r.status == Status::kOk) {
+        for (Diagnostic& d : RedundantCopies(plan, r.pads)) {
+          r.diagnostics.push_back(std::move(d));
+        }
       }
       Conclude(plan, begin, r);
       lines.Drain(say);

@@ -16,7 +16,7 @@ foreach(module
         model/padkey model/caps model/capswords model/mismatch model/catalog model/kind model/everyday model/factoryfilter model/stock model/plan model/planjson model/graph model/meter
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
-        engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/local engine/supervisor
+        engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/copies engine/local engine/supervisor
         doc/conffile doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops doc/remedy
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/answer doc/backups doc/known doc/versions doc/pace
         doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice

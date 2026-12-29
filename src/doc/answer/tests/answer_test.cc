@@ -53,6 +53,13 @@ int main() {
   r.message = "Nothing came from camera in 3 s.";
   GPS_CHECK_EQ(doc::Said(r, plan), "✓ Ready to run. " + r.message + links);
   r.message.clear();
+  r.diagnostics = {
+      {"conv", "", "Frames copy from NVMM memory to SystemMemory.", false}};
+  GPS_CHECK_EQ(doc::Said(r, plan),
+               "✓ Every link agrees on a format. Ready to run.\n  Note: conv: "
+               "Frames copy from NVMM memory to SystemMemory." +
+                   links);
+  r.diagnostics.clear();
 
   std::puts("-- not complete: what is free is said");
   r.complete = false;
