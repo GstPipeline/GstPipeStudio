@@ -13,7 +13,7 @@
     <ul>
       <li>Put elements together and see at once what does not fit, and why</li>
       <li>Play the pipeline and see which element is slow and where pictures are lost</li>
-      <li>Make elements of your own from blocks, a small script or C++</li>
+      <li>Make elements of your own from a small script or C++</li>
       <li>Work with NVIDIA DeepStream's elements when they are installed</li>
       <li>Export a pipeline as a library for your own programs</li>
     </ul>

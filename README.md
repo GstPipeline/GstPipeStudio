@@ -1,10 +1,11 @@
 <p align="center"><img src="assets/logo/gstpipestudio.svg" alt="" width="84"></p>
 <h1 align="center">GstPipeStudio</h1>
 <p align="center"><b>GStreamer pipelines you can see.</b><br>
-Build, debug and measure real-time GStreamer and NVIDIA DeepStream pipelines — then ship them as a Python or C++ library. Local, offline, no account.</p>
+A desktop editor for GStreamer and NVIDIA DeepStream. It shows which link is refused and which element is slow,
+says why in plain words and offers the fix.</p>
 <p align="center">
 <a href="https://gstpipeline.github.io/GstPipeStudio/">Website</a> ·
-<a href="https://gstpipeline.github.io/GstPipeStudio/view/">Try the viewer</a> ·
+<a href="https://gstpipeline.github.io/GstPipeStudio/view/">Try it in your browser</a> ·
 <a href="docs/guide/README.md">Guide</a> ·
 <a href="examples/README.md">Examples</a> ·
 <a href="https://github.com/GstPipeline/GstPipeStudio/releases/latest">Download</a>
@@ -16,23 +17,23 @@ Build, debug and measure real-time GStreamer and NVIDIA DeepStream pipelines —
 
 ## What it does for you
 
-- **Says where it does not fit.** After every change the pipeline is checked unseen in a separate worker process, so a crashing plugin
-  never takes the window down and file or network sinks are never written. GStreamer's "Internal data stream error" becomes
-  *"videoscale_4 gives I420, but the link behind it asks for RGB. Put videoconvert behind videoscale_4"*, and the same for GPU/CPU
-  memory mismatches (`memory:NVMM`).
-- **Finds the slow element.** While it plays, every box shows how long it works on a picture, live latency and queue drops, with one
-  sentence naming the bottleneck.
-- **Takes what you have.** Paste a `gst-launch-1.0` line and it is a drawing; copy a drawing and it is a line again.
-- **Ships it.** Run the file with `gps-run`, use it as a GStreamer element in any language, or export a [shared library for Python and C++](docs/guide/use-it.md#as-a-library)
-  with named ports (`--port`), request-matched `process()` calls, zero-copy AI detections (`metadata_only`), and live `metrics()`.
-- **Makes elements without C++.** Blocks or a few lines of script compile into a native C++ GStreamer plugin (`.so`) with no GObject
-  boilerplate — including reading detected objects and tracker IDs (`f.objects()` from DeepStream `NvDsBatchMeta` or standard GStreamer
-  ROI metadata).
-- **Works with an AI.** Claude Code, Codex and other MCP clients edit the pipeline in your open window (every step undoable with
-  `Ctrl+Z`), scaffold and compile custom elements, validate with real GStreamer, and read live metrics.
+**"Internal data stream error." Where, though?** GStreamer names the element that noticed, often far from the place. GstPipeStudio checks
+the pipeline after every change and names the link: *"videoscale_4 gives I420, but the link behind it asks for RGB. Put videoconvert
+behind videoscale_4."* The same for data that is in the graphics card's memory and should not be. A check writes no file and sends nothing.
 
-It knows every element you have installed, including [NVIDIA DeepStream](docs/guide/deepstream.md). Whatever the window can do, a
-[command](docs/guide/commands.md) can do as well.
+**It plays, but it stutters. Which element is it?** While it plays, every box shows how long it works on a picture and how many pass each
+second. One sentence says which one holds the rest up.
+
+**It works on your screen. Now it has to work in your product.** Run the file with `gps-run`, use it as a GStreamer element in any
+language, or export a [library for Python and C++](#in-python-and-c) that needs no GstPipeStudio where it runs.
+
+And when you need more:
+
+- **Takes what you have.** Paste a `gst-launch-1.0` line and it is a drawing; copy a drawing and it is a line again.
+- **Knows your elements.** Every one you have installed, [NVIDIA DeepStream](docs/guide/deepstream.md)'s and your own too.
+- **Makes new ones.** [A few lines of script](docs/guide/own-element.md) become a native C++ plugin, which can read what a detector found.
+- **Works with an AI.** [Claude Code, Codex and others](docs/guide/ai.md) change the pipeline in your open window; `Ctrl+Z` takes each step back.
+- **Works without the window.** What it can do, a [command](docs/guide/commands.md) can do too, and answers in JSON.
 
 ## Install
 
@@ -43,8 +44,10 @@ sudo apt install ./GstPipeStudio-22.04-x86_64.deb
 gstpipestudio
 ```
 
-[Which file is mine, and how to build it yourself](docs/guide/install.md). All you read here is about version 1.0; an older package lacks
-most of these commands. There is no version for Windows or macOS.
+[Which file is mine, and how to build it yourself](docs/guide/install.md).
+
+There is no version for Windows or macOS. The packages for ARM are tested on ARM computers, but not on a Jetson yet. No account is needed,
+and the program reports nothing to anybody.
 
 ## The first minute
 
@@ -57,8 +60,8 @@ gps-run test.conf        # play it
 gps-monitor test.conf    # measure every element
 ```
 
-Your pipeline can stand in your README too: `gps-edit picture webcam-record.conf webcam.svg` drew this one, a webcam that is shown
-and recorded at once.
+A pipeline is a small text file, fit for git, and can stand in your README as a picture. `gps-edit picture webcam-record.conf webcam.svg`
+drew this one, a webcam that is shown and recorded at once:
 
 <p align="center"><img src="docs/media/pipeline.svg" alt="A webcam that is shown and recorded at once, as a pipeline"></p>
 
@@ -94,10 +97,10 @@ auto pipe = gps::runtime::Pipeline::open("./exported/libdetector.so", &why);
 pipe->enableMetadataReader("detections");
 pipe->start(&why);
 auto result = pipe->process("image", "detections", input, 2000, &why);
-auto snap = pipe->metrics(); // per-element processingMs, ageMs, queueMs, dropRatePercent
+auto snap = pipe->metrics();  // what each element needs, and what is lost
 ```
 
-Neither host app needs GstPipeStudio installed where it runs, and both run on Ubuntu PCs or ARM (`aarch64` / Jetson).
+The library needs GStreamer and the elements it uses where it runs, but not GstPipeStudio.
 
 ## Help and helping
 
@@ -105,4 +108,6 @@ Something does not work, or a sentence was not clear? [Tell us](https://github.c
 `gps-doctor report` writes most of the report. To change the code, begin with [CONTRIBUTING.md](CONTRIBUTING.md) and
 [Working on GstPipeStudio](docs/development/README.md).
 
-GstPipeStudio is free under the [MIT licence](LICENSE). It is a project of its own, not part of GStreamer or NVIDIA.
+GstPipeStudio is free under the [MIT licence](LICENSE). It is a project of its own, not part of GStreamer or NVIDIA, and not
+[GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio), another editor for GStreamer, which also runs on Windows
+and macOS.
