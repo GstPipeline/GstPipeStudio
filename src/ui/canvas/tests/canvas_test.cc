@@ -223,7 +223,8 @@ int main(int argc, char** argv) {
   canvas.Show(Document(true), kPads, kKinds);
   for (const auto& [box, pad] :
        std::vector<std::pair<std::string, std::string>>{{"v", "src"},
-                                                        {"t", "src_%u"},
+                                                        {"t", "src_%u#0"},
+                                                        {"t", "src_%u#1"},
                                                         {"q", "sink"},
                                                         {"k", "sink"},
                                                         {"cam#1", "v.src"}}) {
@@ -262,6 +263,15 @@ int main(int argc, char** argv) {
   Drag(canvas, *canvas.PadPoint("q", "src"), QPoint(2, 2));  // to nothing
   Drag(canvas, *canvas.PadPoint("k", "sink"), *canvas.Where(Selection("q")));
   GPS_CHECK(wanted.size() == 2);  // nor from a sink pad
+
+  std::puts("-- from an output that is made when asked for: the next one");
+  Drag(canvas, *canvas.PadPoint("t", "src_%u#1"),
+       *canvas.PadPoint("k", "sink"));
+  GPS_CHECK(wanted.back() == Ends("t", "src_%u#1", "k", "sink"));
+  Drag(canvas, *canvas.PadPoint("t", "src_%u#0"),  // it has a link
+       *canvas.PadPoint("k", "sink"));
+  GPS_CHECK(wanted.size() == 4 &&
+            wanted.back() == Ends("t", "src_%u", "k", "sink"));
 
   std::puts("-- a src pad's click, or a drag to nothing, asks what comes next");
   GPS_CHECK(followed == std::vector<std::string>{"q.src"});  // the drag above
@@ -404,9 +414,11 @@ int main(int argc, char** argv) {
   places["t"] = {400, 20};
   places["q"] = {200, 0};  // left of what leads to it
   canvas.Redraw();
-  const QPoint back = *canvas.Where(model::SrcPadKey{"t", "src_%u", 0});
-  GPS_CHECK(back.y() > canvas.Where(Selection("t"))->y() + 20 &&
-            back.y() > canvas.Where(Selection("q"))->y() + 20);
+  const QPointF back =
+      *canvas.drawing().MiddleOf(model::SrcPadKey{"t", "src_%u", 0});
+  for (const char* box : {"t", "q"}) {
+    GPS_CHECK(!canvas.drawing().RectOf(Selection(box))->contains(back));
+  }
   Shoot(canvas, "canvas-back");
   canvas.SetPlacer([](const Graph& g, const auto& sizes, double width) {
     return gps::ui::Layout{gps::doc::Placement(g, sizes, {}, width), false};
@@ -476,6 +488,34 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(drawn(), without + 2);  // kept while the document changes
   canvas.ShowWords({});
   GPS_CHECK_EQ(drawn(), without);
+
+  std::puts("-- outputs that come: as they may be, then as a check saw them");
+  Graph play;
+  play.Add(Graph::Element{"d", "qtdemux", "", {}, {}, {}});
+  play.Add(Graph::Element{"k", "fakesink", "", {}, {}, {}});
+  play.Add(Graph::Link{{"d", "subtitle_%u", 0}, {"k", "sink"}, "", {}});
+  Pads comes = {{"d", {Pad("sink", false)}}, {"k", {Pad("sink", false)}}};
+  for (const char* name : {"video_%u", "audio_%u", "subtitle_%u"}) {
+    comes.at("d").push_back(Pad(name, true));
+    comes.at("d").back().presence = model::PadPresence::kSometimes;
+  }
+  canvas.Show(play, comes, {});
+  GPS_CHECK(gps::testing::Contains(
+      canvas.drawing().TipAt(*canvas.drawing().DotOf("d", "audio_%u#0")),
+      "may give out"));
+  Shoot(canvas, "canvas-not-checked");
+  gps::ui::Seen seen;
+  seen["d"].names = {{"video_%u#0", "video_0"}};
+  seen["d"].missing = {"subtitle_%u#0"};
+  seen["d"].all = true;
+  canvas.Show(play, comes, {}, seen);
+  GPS_CHECK(canvas.PadPoint("d", "video_%u#0") &&
+            !canvas.PadPoint("d", "audio_%u#0"));
+  GPS_CHECK(gps::testing::Contains(
+      canvas.drawing().TipAt(*canvas.drawing().DotOf("d", "subtitle_%u#0")),
+      "never came"));
+  Shoot(canvas, "canvas-seen");
+  canvas.Show(Document(true), kPads, kKinds);
 
   std::puts("-- what is looked for is lit, the rest fades");
   canvas.Light(gps::ui::Boxes{"q"});

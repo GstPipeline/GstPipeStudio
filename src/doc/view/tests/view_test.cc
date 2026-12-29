@@ -11,8 +11,8 @@
 #include <variant>
 #include <vector>
 
-#include "doc/diagram/diagram.h"
 #include "doc/library/library.h"
+#include "doc/padrows/padrows.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
@@ -146,6 +146,32 @@ int main() {
   GPS_CHECK(!doc::OfferOf(s, library, "src", "nosuch"));
   GPS_CHECK(!doc::OfferOf(s, library, "none", "src"));
 
+  std::puts("-- the outputs that came, by the box they are drawn at");
+  engine.on_validate = [&](const gps::model::Plan&,
+                           const gps::engine::CancelToken&) {
+    gps::engine::Report report;
+    report.status = gps::engine::Report::Status::kPadMissing;
+    gps::engine::PadReport pad;
+    pad.element = "src";
+    pad.pad = "video_0";
+    pad.identity = "video_%u#0";
+    pad.is_src = true;
+    pad.presence = gps::model::PadPresence::kSometimes;
+    report.pads = {pad};
+    report.missing = {{inside, "src", -1}};
+    return report;
+  };
+  GPS_CHECK(std::holds_alternative<doc::Validation>(s.Validate(never)));
+  const doc::Seen seen = doc::SeenOf(s);
+  GPS_CHECK(seen.at("src").all &&
+            seen.at("src").names.at("video_%u#0") == "video_0");
+  GPS_CHECK(seen.at("cam#1").missing.contains("v.src"));
+  GPS_CHECK(!s.Edit([](Graph& g) -> std::optional<std::string> {
+    g.Find("mix")->props["background"] = "black";
+    return std::nullopt;
+  }));
+  GPS_CHECK(!s.validation() && doc::SeenOf(s) == seen);  // until the next one
+
   std::puts("-- factories: the document's and its templates'; a file");
   GPS_CHECK(
       doc::FactoriesOf(s, s.graph()) ==
@@ -153,5 +179,7 @@ int main() {
   GPS_CHECK(doc::TemplatePathOf(s, "cam#1") ==
             tmp.path() + "/templates/cam.conf");
   GPS_CHECK(!doc::TemplatePathOf(s, "src"));
+  s.New();
+  GPS_CHECK(doc::SeenOf(s).empty());  // of the one before
   return gps::testing::Finish("view_test");
 }

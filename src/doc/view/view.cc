@@ -14,9 +14,9 @@
 #include <variant>
 #include <vector>
 
-#include "doc/diagram/diagram.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
+#include "doc/padrows/padrows.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
@@ -152,6 +152,41 @@ Pads PadsOf(const Session& session, Library& library) {
   return pads;
 }
 
+Seen SeenOf(const Session& session) {
+  const auto& last = session.LastSeen();
+  if (!last) return {};
+  using Status = engine::Report::Status;
+  // It waits for what comes first; when it is content, the rest has come too.
+  const bool to_the_end = !last->part && (last->status == Status::kOk ||
+                                          last->status == Status::kPadMissing);
+  Seen seen;
+  for (const engine::PadReport& p : last->pads) {
+    if (!p.is_src || p.presence == model::PadPresence::kAlways) continue;
+    SeenPads& box = seen[p.element];
+    box.names[p.identity] = p.pad;
+    if (p.presence == model::PadPresence::kSometimes) box.all = to_the_end;
+  }
+  for (const model::SrcPadKey& pad : last->missing) {
+    seen[pad.element].missing.insert(model::PadText(pad));
+  }
+  // A reference's own are those of the element its template placed.
+  for (const auto& [mine, there] : LinksPlayed(session)) {
+    if (mine == there) continue;
+    const auto it = seen.find(there.element);
+    const auto member = model::SplitMember(mine.template_name);
+    if (it == seen.end() || !member) continue;
+    const auto name = it->second.names.find(model::PadText(there));
+    if (name != it->second.names.end()) {
+      seen[mine.element].names[model::PadText(mine)] =
+          member->first + "." + name->second;
+    }
+    if (it->second.missing.contains(model::PadText(there))) {
+      seen[mine.element].missing.insert(model::PadText(mine));
+    }
+  }
+  return seen;
+}
+
 std::map<std::string, model::Kind> KindsOf(const Session& session,
                                            Library& library, const Own& own) {
   std::map<std::string, model::Kind> kinds;
@@ -194,10 +229,12 @@ Shown BoxShows(const Session& session, Library& library, const std::string& box,
 Shown LinkShows(const Session& session, Library& library,
                 const model::SrcPadKey& link) {
   const model::Graph& g = session.graph();
+  model::SinkNames names;
   for (const model::Graph::Link& l : g.links()) {
+    const std::string sink_name = names.Next(l.sink);
     if (l.src != link) continue;
     LinkView view{
-        model::DisplayName(l.src) + " → " + model::DisplayName(l.sink),
+        model::SpokenName(l.src) + " → " + l.sink.element + "." + sink_name,
         l.caps,
         {},
         l.sink_pad_props,

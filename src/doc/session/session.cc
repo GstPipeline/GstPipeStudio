@@ -100,6 +100,7 @@ void Session::Start(model::Graph graph) {
   history_.Reset(std::move(graph));
   file_at_ = history_.at();
   validation_.reset();
+  last_seen_.reset();
   Show();
 }
 
@@ -333,6 +334,7 @@ std::optional<Validation> Session::FinishValidation(const ValidationJob& job,
   }
   if (job.at != history_.at()) return std::nullopt;  // of another document
   if (!job.left.empty()) report.complete = false;    // they were not played
+  if (!report.pads.empty()) last_seen_ = report;
   validation_ = Validation{std::move(report), job.left};
   Show();
   return validation_;

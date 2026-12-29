@@ -37,11 +37,10 @@ constexpr double kFirst = 26;    // the first row of pads,
 constexpr double kRow = 20;      // each other
 constexpr double kPadSide = 13;  // a pad's name, from the edge
 constexpr double kPadGap = 18;   // between a sink's and a src's name
-constexpr double kMany = 9;      // the small "+" before a name
 constexpr double kPace = 31;
 constexpr double kBar = 3;
 constexpr double kDot = 4;        // a pad's radius, without its line
-constexpr double kPlusAway = 16;  // the "+" of a free pad, from its dot
+constexpr double kPlusAway = 16;  // the "+" of a pad, from its dot
 constexpr double kNvidia = 3;     // its mark's radius
 constexpr double kPill = 18;      // the word on the edge, how high
 
@@ -54,19 +53,26 @@ QFont NameFont() {
 }
 QFont SmallFont() { return qtui::UiFont(qtui::kSmallSize); }
 
+// What is not there yet leans, so that it is not only told by a colour.
+QFont PadFont(const PadFace& pad) {
+  QFont font = SmallFont();
+  font.setItalic(pad.tone == PadFace::Tone::kNotYet);
+  return font;
+}
+
 double Wide(const QFont& font, const std::string& text) {
   return QFontMetricsF(font).horizontalAdvance(Q(text));
 }
 
 // What a pad's row needs from left to right, from the edge on.
-double Wide(const QFont& font, const PadRow& pad) {
-  return kPadSide + Wide(font, pad.name) + (pad.many ? kMany + 2 : 0);
+double Wide(const PadFace& pad) {
+  return kPadSide + Wide(PadFont(pad), pad.name);
 }
 
 double HeadWords() { return kSide + qtui::kIconSize + kIconGap; }
 
 int RowsOf(const BoxFace& face) {
-  const auto srcs = std::ranges::count(face.pads, true, &PadRow::is_src);
+  const auto srcs = std::ranges::count(face.pads, true, &PadFace::is_src);
   return static_cast<int>(std::max<std::ptrdiff_t>(
       srcs, static_cast<std::ptrdiff_t>(face.pads.size()) - srcs));
 }
@@ -123,23 +129,23 @@ void DrawPlus(QPainter& p, QPointF at) {
 
 void DrawPads(QPainter& p, const BoxFace& face, const BoxShape& shape) {
   const qtui::Colors& c = qtui::Current();
-  const QFont font = SmallFont();
   for (std::size_t i = 0; i < face.pads.size(); ++i) {
-    const PadRow& pad = face.pads[i];
+    const PadFace& pad = face.pads[i];
+    const bool there = pad.tone == PadFace::Tone::kThere;
+    const bool never = pad.tone == PadFace::Tone::kNever;
     const QPointF dot = shape.dots[i];
-    const double wide = Wide(font, pad);
-    double x = pad.is_src ? shape.size.width() - wide : kPadSide;
-    if (pad.many) {
-      qtui::DrawIcon(p, qtui::Icon::kPlus,
-                     QRectF(x - 1, dot.y() - (kMany / 2), kMany, kMany),
-                     c.muted);
-      x += kMany + 2;
-    }
-    Write(p, font, c.muted, QPointF(x, dot.y()), Q(pad.name));
-    p.setPen(QPen(c.accent, 2));
+    const double x = pad.is_src ? shape.size.width() - Wide(pad) : kPadSide;
+    Write(p, PadFont(pad),
+          never   ? c.error
+          : there ? c.text
+                  : c.muted,
+          QPointF(x, dot.y()), Q(pad.name));
+    QPen edge(never ? c.error : there ? c.accent : c.muted, there ? 2 : 1.4);
+    if (!there && !never) edge.setStyle(Qt::DotLine);
+    p.setPen(edge);
     p.setBrush(c.panel);
     p.drawEllipse(dot, kDot, kDot);
-    if (pad.free) DrawPlus(p, PlusAt(dot));
+    if (pad.plus) DrawPlus(p, PlusAt(dot));
   }
 }
 
@@ -201,10 +207,10 @@ BoxShape ShapeOf(const BoxFace& face) {
   double sinks = 0;
   double srcs = 0;
   bool plus = false;
-  for (const PadRow& pad : face.pads) {
+  for (const PadFace& pad : face.pads) {
     double& side = pad.is_src ? srcs : sinks;
-    side = std::max(side, Wide(small, pad));
-    plus = plus || pad.free;
+    side = std::max(side, Wide(pad));
+    plus = plus || pad.plus;
   }
   const double head =
       HeadWords() +
@@ -221,7 +227,7 @@ BoxShape ShapeOf(const BoxFace& face) {
   double bottom = kHead;
   int sink = 0;
   int src = 0;
-  for (const PadRow& pad : face.pads) {
+  for (const PadFace& pad : face.pads) {
     const int row = pad.is_src ? src++ : sink++;
     shape.dots.emplace_back(pad.is_src ? wide : 0,
                             kHead + (kFirst / 2) + (kRow * row));

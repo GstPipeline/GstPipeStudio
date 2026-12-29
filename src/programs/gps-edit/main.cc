@@ -32,6 +32,7 @@
 #include "doc/launchsyntax/launchsyntax.h"
 #include "doc/library/library.h"
 #include "doc/mending/mending.h"
+#include "doc/padrows/padrows.h"
 #include "doc/picture/picture.h"
 #include "doc/privacy/privacy.h"
 #include "doc/problems/problems.h"
@@ -48,6 +49,7 @@
 #include "json/json.h"
 #include "layoutengine/layoutengine.h"
 #include "model/capswords/capswords.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -324,6 +326,48 @@ int Fix(os::JsonOut& out, doc::Session& session, gps::engine::Engine& engine) {
   return wrong == left.end() ? 0 : 1;
 }
 
+const char* WordOf(doc::PadRow::State state) {
+  using State = doc::PadRow::State;
+  switch (state) {
+    case State::kThere:
+      return "there";
+    case State::kMaybe:
+      return "maybe";
+    case State::kNever:
+      return "never";
+    case State::kNew:
+      return "new";
+  }
+  return "";
+}
+
+// A box: its pads as the catalog has them, and the rows it shows.
+void WriteBox(gps::json::Writer& w, const doc::DiagramBox& box,
+              const doc::Pads& pads) {
+  const auto known = pads.find(box.id);
+  auto all = known == pads.end() ? doc::Pads::mapped_type{} : known->second;
+  for (const doc::PadRow& row : box.pads) {
+    if (std::ranges::any_of(all, [&row](const auto& pad) {
+          return pad.name == row.template_name && pad.is_src == row.is_src;
+        })) {
+      continue;
+    }
+    gps::model::PadTemplateInfo named;  // by a link only
+    named.name = row.template_name;
+    named.is_src = row.is_src;
+    all.push_back(named);
+  }
+  w.BeginObject().Key("id").String(box.id).Key("pads").BeginArray();
+  for (const auto& pad : all) w.Raw(gps::wire::ToJson(pad));
+  w.End().Key("rows").BeginArray();
+  for (const doc::PadRow& row : box.pads) {
+    w.BeginObject().Key("pad").String(row.id).Key("name").String(row.name);
+    w.Key("isSrc").Boolean(row.is_src).Key("linked").Boolean(row.linked);
+    w.Key("state").String(WordOf(row.state)).End();
+  }
+  w.End().End();
+}
+
 // view, box, link, after and part: what the document shows, on an open session.
 int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
            const doc::Session& session, gps::engine::Engine& engine) {
@@ -331,12 +375,10 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
   gps::json::Writer w;
   w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
   if (args[0] == "view") {
+    const doc::Pads pads = doc::PadsOf(session, library);
     w.Key("boxes").BeginArray();
-    for (const doc::DiagramBox& b :
-         doc::BoxesOf(session.graph(), doc::PadsOf(session, library))) {
-      w.BeginObject().Key("id").String(b.id).Key("pads").BeginArray();
-      for (const auto& pad : b.pads) w.Raw(gps::wire::ToJson(pad));
-      w.End().End();
+    for (const doc::DiagramBox& b : doc::BoxesOf(session.graph(), pads)) {
+      WriteBox(w, b, pads);
     }
     w.End();
   } else if (args[0] == "box") {

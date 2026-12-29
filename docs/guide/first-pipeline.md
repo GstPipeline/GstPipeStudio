@@ -13,7 +13,8 @@ Open GstPipeStudio and press **Start with a test picture** in the empty canvas. 
 | `videoconvert` | turns it into a format the window can show |
 | `autovideosink` | shows it in a window |
 
-The dots at the edges of a box are its **pads**: data goes in at the left and comes out at the right. A link joins an output with an input.
+The dots at the edges of a box are its **pads**: data goes in at the left and comes out at the right. A link joins an output with an input. A grey pad is not there yet: it is
+made when you link it, or it may come when the file is opened. **Check** shows what really comes.
 
 Hold **Ctrl** and turn the wheel: over the pipeline it comes nearer or goes away; anywhere else all text and buttons grow or shrink. **Edit >
 Settings** has that size too.

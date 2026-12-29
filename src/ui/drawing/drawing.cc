@@ -20,6 +20,7 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
+#include <QSizeF>
 #include <QString>
 #include <QStyleOptionGraphicsItem>
 #include <QWidget>
@@ -28,8 +29,9 @@
 #include "doc/arrangement/arrangement.h"
 #include "doc/diagram/diagram.h"
 #include "doc/pace/pace.h"
+#include "doc/padrows/padrows.h"
+#include "labels/labels.h"
 #include "layoutengine/layoutengine.h"
-#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
@@ -66,6 +68,44 @@ std::string What(const model::Graph& graph, const std::string& id) {
   return "";
 }
 
+// What a pad is, and what can be done with it.
+std::string HelpOf(const std::string& box, const doc::PadRow& row) {
+  using State = doc::PadRow::State;
+  const std::string name = "<b>" + row.name + "</b>: ";
+  if (row.state == State::kNever) {
+    return name + "a link needs it, but it never came: what goes into " + box +
+           " does not hold it.";
+  }
+  if (!row.is_src) {
+    return name +
+           (row.state == State::kNew
+                ? "one more input of " + box + ", made when you link it."
+                : "what " + box + " takes in.") +
+           "<br>Drag another element's output here.";
+  }
+  const std::string next =
+      "<br>Click it to choose what comes next, or drag it to another element.";
+  switch (row.state) {
+    case State::kMaybe:
+      return name + "what " + box +
+             " may give out: that depends on what goes into it. A check shows "
+             "what really comes." +
+             next;
+    case State::kNew:
+      return name + "one more output of " + box + ", made when you link it." +
+             next;
+    default:
+      return name + "what " + box + " gives out." + next;
+  }
+}
+
+PadFace::Tone ToneOf(doc::PadRow::State state) {
+  using State = doc::PadRow::State;
+  if (state == State::kThere) return PadFace::Tone::kThere;
+  return state == State::kNever ? PadFace::Tone::kNever
+                                : PadFace::Tone::kNotYet;
+}
+
 BoxFace FaceOf(const model::Graph& graph, const doc::DiagramBox& box,
                const Kinds& kinds) {
   const model::Graph::Element* e = graph.Find(box.id);
@@ -75,16 +115,22 @@ BoxFace FaceOf(const model::Graph& graph, const doc::DiagramBox& box,
               : kind == kinds.end() ? LookOfUnknown()
                                     : LookOf(kind->second);
   face.nvidia = e && nvidia::Badge("", e->factory);
-  for (const model::PadTemplateInfo& pad : box.pads) {
-    const bool leads =
-        std::ranges::any_of(graph.links(), [&](const model::Graph::Link& l) {
-          return l.src.element == box.id && l.src.template_name == pad.name;
-        });
-    face.pads.push_back({pad.name, pad.is_src,
-                         pad.presence == model::PadPresence::kRequest,
-                         pad.is_src && !leads});
+  for (const doc::PadRow& row : box.pads) {
+    face.pads.push_back(
+        {row.name, row.is_src, ToneOf(row.state),
+         row.is_src && !row.linked && row.state != doc::PadRow::State::kNever});
   }
   return face;
+}
+
+// All of the lines; the first alone.
+std::vector<labels::Size> SizesOf(const std::vector<std::string>& lines) {
+  std::vector<labels::Size> sizes;
+  for (const auto& some : {lines, {lines.front()}}) {
+    const QSizeF size = SizeOfWords(some);
+    sizes.push_back({size.width(), size.height()});
+  }
+  return sizes;
 }
 
 }  // namespace
@@ -103,7 +149,8 @@ Selection Of(const Boxes& boxes) {
 
 class Drawing::Box : public QGraphicsItem {
  public:
-  explicit Box(BoxFace face) : face_(std::move(face)), shape_(ShapeOf(face_)) {
+  Box(BoxFace face, std::vector<doc::PadRow> rows)
+      : face_(std::move(face)), rows_(std::move(rows)), shape_(ShapeOf(face_)) {
     // The links flow beside it: it is not painted anew for that.
     setCacheMode(QGraphicsItem::DeviceCoordinateCache);
     setZValue(kOverWords);
@@ -120,15 +167,16 @@ class Drawing::Box : public QGraphicsItem {
   QRectF Rect() const { return {pos(), shape_.size}; }
   doc::BoxSize Size() const {
     doc::BoxSize size{shape_.size.width(), shape_.size.height(), {}};
-    for (std::size_t i = 0; i < face_.pads.size(); ++i) {
-      size.pads[face_.pads[i].name] = shape_.dots[i].y();
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+      size.pads[rows_[i].id] = shape_.dots[i].y();
     }
     return size;
   }
   Pad PadOf(std::size_t row) const {
-    const PadRow& pad = face_.pads[row];
-    return {face_.name, pad.name, pad.is_src, pos() + shape_.dots[row]};
+    const doc::PadRow& pad = rows_[row];
+    return {face_.name, pad.id, pad.link, pad.is_src, pos() + shape_.dots[row]};
   }
+  const std::vector<doc::PadRow>& PadRows() const { return rows_; }
 
   void Become(const BoxFace& face) {
     prepareGeometryChange();
@@ -145,6 +193,7 @@ class Drawing::Box : public QGraphicsItem {
 
  private:
   BoxFace face_;
+  std::vector<doc::PadRow> rows_;  // of its pads, as they are in the face
   BoxShape shape_;
 };
 
@@ -174,7 +223,8 @@ class Drawing::Link : public QGraphicsItem {
 
 class Drawing::Words : public QGraphicsItem {
  public:
-  Words(const QRectF& at, const LinkNote& note) : at_(at), lines_(note.lines) {
+  Words(const QRectF& at, std::vector<std::string> lines)
+      : at_(at), lines_(std::move(lines)) {
     setZValue(kOverLinks);
   }
   QRectF boundingRect() const override { return at_; }
@@ -215,7 +265,7 @@ Drawing::Drawing() {
 Drawing::~Drawing() = default;
 
 void Drawing::Show(const model::Graph& graph, const Pads& pads,
-                   const Kinds& kinds) {
+                   const Kinds& kinds, const Seen& seen) {
   clear();
   boxes_.clear();
   names_.clear();
@@ -225,12 +275,12 @@ void Drawing::Show(const model::Graph& graph, const Pads& pads,
   band_ = nullptr;
   drawn_ = nullptr;
   graph_ = graph;
-  for (const doc::DiagramBox& b : doc::BoxesOf(graph, pads)) {
+  for (const doc::DiagramBox& b : doc::BoxesOf(graph, pads, seen)) {
     BoxFace face = FaceOf(graph, b, kinds);
     if (!paces_.empty()) face.pace = paces_[b.id];
     const auto mark = marks_.find(b.id);
     if (mark != marks_.end()) face.mark = mark->second;
-    auto* box = new Box(std::move(face));  // the scene owns it
+    auto* box = new Box(std::move(face), b.pads);  // the scene owns it
     addItem(box);
     sizes_[b.id] = box->Size();
     names_.insert(b.id);
@@ -286,19 +336,28 @@ void Drawing::PlaceWords() {
     link->Face().refused = refused;
     link->update();
   }
-  std::vector<QRectF> taken;
-  for (const Box* box : boxes_) taken.push_back(box->Rect());
+  std::vector<routing::Rect> boxes;
+  for (const Box* box : boxes_) {
+    const QRectF at = box->Rect();
+    boxes.push_back({at.x(), at.y(), at.width(), at.height()});
+  }
+  std::vector<routing::Way> ways;
+  std::vector<labels::Words> wanted;
   for (const Link* link : links_) {
+    ways.push_back(link->GetWay());
     const auto note = notes_.find(link->Src());
     if (note == notes_.end() || note->second.lines.empty()) continue;
-    if (link->GetWay().empty()) continue;
-    const QRectF at = WordsAt(link->GetWay(), note->second.lines);
-    if (std::ranges::any_of(
-            taken, [&](const QRectF& other) { return other.intersects(at); })) {
-      continue;
-    }
-    taken.push_back(at);
-    words_.push_back(new Words(at, note->second));
+    wanted.push_back({ways.size() - 1, SizesOf(note->second.lines)});
+  }
+  const auto places = labels::Place(boxes, ways, wanted, kWordsAbove);
+  for (std::size_t i = 0; i < wanted.size(); ++i) {
+    if (!places[i]) continue;
+    const Link* link = links_[wanted[i].way];
+    std::vector<std::string> lines = notes_.at(link->Src()).lines;
+    if (places[i]->size > 0) lines.resize(1);
+    const routing::Rect& at = places[i]->at;
+    words_.push_back(
+        new Words(QRectF(at.x, at.y, at.width, at.height), std::move(lines)));
     words_.back()->setOpacity(link->opacity());
     addItem(words_.back());
   }
@@ -455,11 +514,11 @@ bool Drawing::Has(const model::SrcPadKey& link) const {
 }
 
 std::optional<QPointF> Drawing::DotOf(const std::string& box,
-                                      const std::string& pad) const {
+                                      const std::string& row) const {
   const Box* b = Find(box);
   if (!b) return std::nullopt;
-  for (std::size_t i = 0; i < b->Face().pads.size(); ++i) {
-    if (b->Face().pads[i].name == pad) return b->PadOf(i).dot;
+  for (std::size_t i = 0; i < b->PadRows().size(); ++i) {
+    if (b->PadRows()[i].id == row) return b->PadOf(i).dot;
   }
   return std::nullopt;
 }
@@ -486,7 +545,7 @@ std::optional<Drawing::Pad> Drawing::PadAt(QPointF point) const {
     for (std::size_t i = 0; i < box->Face().pads.size(); ++i) {
       const Pad pad = box->PadOf(i);
       const double right =
-          box->Face().pads[i].free ? PlusAt({0, 0}).x() + kPlus : kHit;
+          box->Face().pads[i].plus ? PlusAt({0, 0}).x() + kPlus : kHit;
       if (QRectF(pad.dot - QPointF(kHit, kHit), pad.dot + QPointF(right, kHit))
               .contains(point)) {
         return pad;
@@ -511,12 +570,9 @@ Selection Drawing::Under(QPointF point) const {
 
 std::string Drawing::TipAt(QPointF point) const {
   if (const auto pad = PadAt(point)) {
-    return pad->is_src ? "<b>" + pad->name + "</b>: what " + pad->box +
-                             " gives out.<br>Click it to choose what comes "
-                             "next, or drag it to another element."
-                       : "<b>" + pad->name + "</b>: what " + pad->box +
-                             " takes in.<br>Drag another element's output "
-                             "here.";
+    const auto& rows = Find(pad->box)->PadRows();
+    return HelpOf(pad->box,
+                  *std::ranges::find(rows, pad->id, &doc::PadRow::id));
   }
   if (const auto id = BoxAt(point)) {
     const Box* box = Find(*id);

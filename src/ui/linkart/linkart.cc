@@ -16,6 +16,7 @@
 #include <QPointF>
 #include <QPolygonF>
 #include <QRectF>
+#include <QSizeF>
 #include <QString>
 #include <QTransform>
 #include <Qt>
@@ -30,8 +31,7 @@ constexpr double kLine = 2;
 constexpr double kChosen = 3;
 constexpr double kDash = 8;
 constexpr double kGap = kDashes - kDash;
-constexpr double kNear = 5;   // this far from it the mouse is on it
-constexpr double kAbove = 5;  // the words, over the line
+constexpr double kNear = 5;  // this far from it the mouse is on it
 constexpr double kWordSide = 3;
 
 QFont WordFont() { return qtui::UiFont(qtui::kSmallSize - 0.4); }
@@ -122,17 +122,15 @@ bool Touches(const routing::Way& way, QPointF point) {
   });
 }
 
-QRectF WordsAt(const routing::Way& way, const std::vector<std::string>& lines) {
+QSizeF SizeOfWords(const std::vector<std::string>& lines) {
   const QFontMetricsF metrics(WordFont());
   double wide = 0;
   for (const std::string& line : lines) {
     wide =
         std::max(wide, metrics.horizontalAdvance(QString::fromStdString(line)));
   }
-  const double high = metrics.height() * static_cast<double>(lines.size());
-  const QPointF middle = PointOf(routing::MiddleOf(way));
-  return {middle.x() - (wide / 2) - kWordSide, middle.y() - kAbove - high,
-          wide + (2 * kWordSide), high};
+  return {wide + (2 * kWordSide),
+          metrics.height() * static_cast<double>(lines.size())};
 }
 
 void DrawWords(QPainter& p, const QRectF& at,

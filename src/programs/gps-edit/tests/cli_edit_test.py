@@ -68,6 +68,8 @@ with tempfile.TemporaryDirectory() as tmp:
     boxes = {b["id"]: b for b in view.get("boxes", [])}
     check(code == 0 and list(boxes) == ["videotestsrc_0", "fakesink_1"] and
           [p["direction"] for p in boxes["videotestsrc_0"]["pads"]] == ["src"], f"view: {view}")
+    check(boxes["videotestsrc_0"]["rows"] ==
+          [{"pad": "src", "name": "src", "isSrc": True, "linked": True, "state": "there"}], f"rows: {view}")
     code, box = run("box", doc, "videotestsrc_0")
     check(code == 0 and box["kind"] == "element" and box["factory"]["factory"] == "videotestsrc" and
           box["values"] == {"num-buffers": "5"}, f"box: {box}")

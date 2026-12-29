@@ -66,7 +66,9 @@ class CanvasView : public QGraphicsView {
 
   void SetPlacer(Placer placer) { placer_ = std::move(placer); }  // before Show
   // Draws it anew; a selection that is gone is told as Selected(nothing).
-  void Show(const model::Graph& graph, const Pads& pads, const Kinds& kinds);
+  // seen: what the last check saw of the pads.
+  void Show(const model::Graph& graph, const Pads& pads, const Kinds& kinds,
+            const gps::ui::Seen& seen = {});
   void Redraw();  // the same document: its places changed
   // What a run and a check say of it, until they are told again (ui.drawing).
   void ShowPaces(const Paces& paces);
@@ -105,7 +107,7 @@ class CanvasView : public QGraphicsView {
   // Where a pad's dot or a selection is, in the view's coordinates (the
   // window's hints, and tests).
   std::optional<QPoint> PadPoint(const std::string& box,
-                                 const std::string& pad) const;
+                                 const std::string& row) const;
   std::optional<QPoint> Where(const Selection& selection) const;
 
  signals:

@@ -21,6 +21,7 @@
 #include "doc/arrangement/arrangement.h"
 #include "doc/diagram/diagram.h"
 #include "doc/pace/pace.h"
+#include "doc/padrows/padrows.h"
 #include "model/graph/graph.h"
 #include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
@@ -43,6 +44,7 @@ Selection Of(const Boxes& boxes);  // the other way
 // The pads of each box: an element's templates, a reference's open pads
 // (doc::OpenPads). A pad a link names that is not here is drawn too.
 using Pads = doc::Pads;
+using Seen = doc::Seen;                            // what a check saw of them
 using Kinds = std::map<std::string, model::Kind>;  // by box; none: unknown
 using Paces = std::map<std::string, doc::Pace>;
 using Marks = std::map<std::string, Mark>;
@@ -59,7 +61,8 @@ class Drawing : public QGraphicsScene {
  public:
   struct Pad {
     std::string box;
-    std::string name;
+    std::string id;    // its row's: doc::PadRow
+    std::string link;  // what a new link from or to it names
     bool is_src = false;
     QPointF dot;
   };
@@ -71,7 +74,8 @@ class Drawing : public QGraphicsScene {
 
   // Another document, or the same one changed. Its boxes are nowhere until
   // they are Put.
-  void Show(const model::Graph& graph, const Pads& pads, const Kinds& kinds);
+  void Show(const model::Graph& graph, const Pads& pads, const Kinds& kinds,
+            const Seen& seen = {});
   const std::map<std::string, doc::BoxSize>& sizes() const { return sizes_; }
   void Put(const doc::Places& places);
   // These boxes, this far from where they were put; their links follow.
@@ -81,8 +85,8 @@ class Drawing : public QGraphicsScene {
   // and have to be Put again.
   bool ShowPaces(const Paces& paces);
   void ShowMarks(const Marks& marks);
-  // One that would lie over a box or another is not drawn; its help is still
-  // said.
+  // Where all of it has no room the first line is drawn, or nothing; its help
+  // is still said.
   void ShowWords(const LinkNotes& notes);
   void Choose(const Selection& selection, const Selection& over);
   void Light(const std::optional<Boxes>& boxes);  // the others fade; none: all
@@ -101,7 +105,7 @@ class Drawing : public QGraphicsScene {
   Boxes In(const QRectF& area) const;
   bool Has(const model::SrcPadKey& link) const;
   std::optional<QPointF> DotOf(const std::string& box,
-                               const std::string& pad) const;
+                               const std::string& row) const;
   std::optional<QPointF> MiddleOf(const model::SrcPadKey& link) const;
 
   std::optional<std::string> BoxAt(QPointF point) const;

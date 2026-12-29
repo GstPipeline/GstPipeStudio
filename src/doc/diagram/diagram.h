@@ -1,7 +1,7 @@
 // diagram.h – what of a document is drawn, and where.
 // Secret: which boxes a document has (its elements, then its template
-// references), the pad rows of each (a pad only a link names is drawn too),
-// which lines join them, and the size of a box no one measured. Where a box
+// references), which lines join them, and the size of a box no one measured.
+// Which rows of pads a box has is doc.padrows'. Where a box
 // goes is layoutengine's, or geometry's when some may not move; which way a
 // line runs, routing's; how big a box is, the caller's (only it knows its
 // font).
@@ -13,31 +13,29 @@
 #include <string>
 #include <vector>
 
+#include "doc/padrows/padrows.h"
 #include "layoutengine/layoutengine.h"
-#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "routing/routing.h"
 
 namespace gps::doc {
 
-// Each box's pads, as the catalog has them: by element name or reference id.
-using Pads = std::map<std::string, std::vector<model::PadTemplateInfo>>;
-
 struct DiagramBox {
   std::string id;
-  std::vector<model::PadTemplateInfo> pads;
+  std::vector<PadRow> pads;
 };
 struct BoxSize {
   double width = 0;
   double height = 0;
-  // How far below the box's top each pad is, by its name in DiagramBox: links
+  // How far below the box's top each pad is, by its row's id: links
   // are brought to one height there. One that is not said: the box's middle.
   std::map<std::string, double> pads = {};
 };
 inline constexpr double kUnmeasuredWidth = 180;
 inline constexpr double kUnmeasuredHeight = 72;
 
-std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads);
+std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads,
+                                const Seen& seen = {});
 // A box without a size has the unmeasured one.
 BoxSize SizeOf(const std::map<std::string, BoxSize>& sizes,
                const std::string& box);

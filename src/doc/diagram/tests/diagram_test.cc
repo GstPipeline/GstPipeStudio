@@ -31,7 +31,7 @@ int main() {
   GPS_CHECK(boxes.size() == 3 && boxes[0].id == "src" &&
             boxes[1].id == "sink" && boxes[2].id == "cam#1");
   GPS_CHECK(boxes[0].pads.size() == 1);  // its own, not added twice
-  GPS_CHECK(boxes[1].pads.size() == 1 && boxes[1].pads[0].name == "sink" &&
+  GPS_CHECK(boxes[1].pads.size() == 1 && boxes[1].pads[0].id == "sink" &&
             !boxes[1].pads[0].is_src);  // only the link names it
   GPS_CHECK(boxes[2].pads.empty());
 
@@ -53,6 +53,20 @@ int main() {
             ways[0].front().x == level.at("src").x + 100 &&
             ways[0].front().y == level.at("src").y + 70 &&
             ways[0].back().x == level.at("sink").x);
+
+  std::puts("-- each link of a tee at the height of its own row");
+  Graph tee;
+  tee.Add(Graph::Element{"t", "tee", "", {}, {}, {}});
+  tee.Add(Graph::Element{"a", "fakesink", "", {}, {}, {}});
+  tee.Add(Graph::Link{{"t", "src_%u", 0}, {"a", "sink"}, "", {}});
+  tee.Add(Graph::Link{{"t", "src_%u", 1}, {"a", "sink_%u"}, "", {}});
+  const auto from_rows =
+      gps::doc::WaysOf(tee,
+                       {{"t", {100, 90, {{"src_%u#0", 50}, {"src_%u#1", 70}}}},
+                        {"a", {100, 90, {{"sink", 50}, {"sink_%u#0", 70}}}}},
+                       {{"t", {0, 0}}, {"a", {300, 0}}});
+  GPS_CHECK(from_rows[0].front().y == 50 && from_rows[1].front().y == 70 &&
+            from_rows[1].back().y == 70);
 
   std::puts("-- too narrow for both: a row below; no place, no way");
   const auto rows = gps::doc::Placement(g, sizes, {}, 150);

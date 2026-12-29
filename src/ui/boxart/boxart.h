@@ -20,11 +20,16 @@
 
 namespace gps::ui {
 
-struct PadRow {
+struct PadFace {
+  enum class Tone {
+    kThere,
+    kNotYet,  // it may come, or is made when it is linked
+    kNever    // a link needs it, and it did not come
+  };
   std::string name;
   bool is_src = false;
-  bool many = false;  // each link gets a pad of its own
-  bool free = false;  // a src pad that leads nowhere: a "+" stands beside it
+  Tone tone = Tone::kThere;
+  bool plus = false;  // a "+" beside it: choose what comes next
 };
 
 enum class Mark { kNone, kSlowest, kProblem };
@@ -34,7 +39,7 @@ struct BoxFace {
   std::string what;  // its factory, or "template camera"
   Look look = {};
   bool nvidia = false;
-  std::vector<PadRow> pads = {};
+  std::vector<PadFace> pads = {};
   std::optional<doc::Pace> pace = {};  // a line more, while it runs
   Mark mark = Mark::kNone;
   bool chosen = false;
@@ -47,7 +52,7 @@ struct BoxShape {  // from its upper left corner
   QRectF reach;               // all that is drawn, round the box too
 };
 BoxShape ShapeOf(const BoxFace& face);
-QPointF PlusAt(QPointF dot);          // the middle of a free pad's "+"
+QPointF PlusAt(QPointF dot);          // the middle of a pad's "+"
 inline constexpr double kPlus = 7.5;  // its radius
 
 void DrawBox(QPainter& painter, const BoxFace& face, const BoxShape& shape);

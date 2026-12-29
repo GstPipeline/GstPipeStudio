@@ -80,6 +80,9 @@ class Session {
   const std::optional<Validation>& validation() const {
     return validation_;
   }  // the last one; none after a change
+  // What the last one that got to the pads saw, of this document as it was
+  // then: kept through changes, until the next.
+  const std::optional<engine::Report>& LastSeen() const { return last_seen_; }
 
   // These say why not; nullopt: done. A refused one leaves everything as it
   // was.
@@ -176,6 +179,7 @@ class Session {
   bool file_complete_ = false;            // what the file says of it
   int next_ = 0;  // the highest Header::next seen: an undone name never returns
   std::optional<Validation> validation_;
+  std::optional<engine::Report> last_seen_;
   // What was played last and worked, the newest at the end.
   std::vector<std::pair<model::Plan, engine::Report>> played_;
 };

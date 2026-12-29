@@ -1,7 +1,8 @@
 // view.h – what a document shows of itself: each box's pads, what a selected
 // box or link shows, the factories it needs, and a reference's file.
 // Secret: which of the catalog's answers a box shows (an element's pad
-// templates, a reference's open pads); what a selection shows (an element's
+// templates, a reference's open pads) and which of a check's; what a selection
+// shows (an element's
 // factory and values, a reference's template, parameters and values, a link's
 // caps and its sink pad's properties); which factories a document asks the
 // catalog for (those of the templates it refers to too); which file a
@@ -18,8 +19,8 @@
 #include <variant>
 #include <vector>
 
-#include "doc/diagram/diagram.h"
 #include "doc/library/library.h"
+#include "doc/padrows/padrows.h"
 #include "doc/session/session.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -65,6 +66,9 @@ using Shown = std::variant<std::monostate, ElementView, UnknownView,
 Values ParametersOf(const Session& session);
 
 Pads PadsOf(const Session& session, Library& library);
+// What the last check saw of each box's outputs, those that are not always
+// there. It stays through changes, until the next check.
+Seen SeenOf(const Session& session);
 // own: the factories the user made.
 using Own = std::set<std::string>;
 // What each element is; of one whose factory is not known, nothing.

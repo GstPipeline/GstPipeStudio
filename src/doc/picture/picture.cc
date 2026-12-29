@@ -20,6 +20,7 @@
 #include "colors/colors.h"
 #include "doc/diagram/diagram.h"
 #include "doc/picture/letters.h"
+#include "labels/labels.h"
 #include "layoutengine/layoutengine.h"
 #include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
@@ -56,7 +57,8 @@ struct Property {
 };
 
 struct Pad {
-  std::string name;   // as the graph has it
+  std::string id;     // its row's
+  std::string name;   // as it is called
   std::string shown;  // cut, when it is long
 };
 
@@ -87,7 +89,7 @@ std::vector<Box> BoxesIn(const model::Graph& graph) {
     Box box;
     box.id = d.id;
     for (const auto& pad : d.pads) {
-      (pad.is_src ? box.srcs : box.sinks).push_back({pad.name, ""});
+      (pad.is_src ? box.srcs : box.sinks).push_back({pad.id, pad.name, ""});
     }
     index[d.id] = boxes.size();
     boxes.push_back(std::move(box));
@@ -209,6 +211,32 @@ Words WordsOver(const routing::Way& way, const std::string& caps) {
   const double right = way.back().x - half;
   if (left <= right) words.at.x = std::clamp(words.at.x, left, right);
   return words;
+}
+
+// The same where it is read with its own link only, if there is such a place;
+// the first line has to do where all do not fit.
+void PutAside(std::vector<std::pair<std::size_t, Words>>& all,
+              const std::vector<Box>& boxes,
+              const std::vector<routing::Way>& ways) {
+  std::vector<routing::Rect> rects;
+  for (const Box& b : boxes) {
+    rects.push_back({b.at.x, b.at.y, b.width, b.height});
+  }
+  std::vector<labels::Words> words;
+  for (const auto& [way, w] : all) {
+    words.push_back({way,
+                     {{w.width, kLine * static_cast<double>(w.lines.size())},
+                      {WidthOf(w.lines.front(), kSmall), kLine}}});
+  }
+  const auto places = labels::Place(rects, ways, words, kOverLink);
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    if (!places[i]) continue;
+    Words& w = all[i].second;
+    const routing::Rect& at = places[i]->at;
+    if (places[i]->size > 0) w.lines.resize(1);
+    w.width = at.width;
+    w.at = {at.x + at.width / 2, at.y + at.height};
+  }
 }
 
 // ---- the sentence
@@ -451,7 +479,7 @@ std::string PictureOf(const model::Graph& graph,
     BoxSize& size = sizes[b.id] = {b.width, b.height};
     for (const auto* pads : {&b.sinks, &b.srcs}) {
       for (std::size_t i = 0; i < pads->size(); ++i) {
-        size.pads[(*pads)[i].name] = MiddleOfRow(i);
+        size.pads[(*pads)[i].id] = MiddleOfRow(i);
       }
     }
   }
@@ -477,7 +505,7 @@ std::string PictureOf(const model::Graph& graph,
 
   const std::vector<routing::Way> ways = WaysOf(graph, sizes, places);
   std::string drawn_links;
-  std::string drawn_words;
+  std::vector<std::pair<std::size_t, Words>> all_words;  // by way
   for (std::size_t i = 0; i < ways.size(); ++i) {
     if (ways[i].empty()) continue;
     for (const auto& p : ways[i]) cover(p.x, p.y);
@@ -486,7 +514,12 @@ std::string PictureOf(const model::Graph& graph,
     const auto flowed = flows.find(l.src);
     const std::string& caps = flowed == flows.end() ? l.caps : flowed->second;
     if (caps.empty()) continue;
-    const Words words = WordsOver(ways[i], caps);
+    Words words = WordsOver(ways[i], caps);
+    if (!words.lines.empty()) all_words.emplace_back(i, std::move(words));
+  }
+  PutAside(all_words, boxes, ways);
+  std::string drawn_words;
+  for (const auto& [way, words] : all_words) {
     cover(words.at.x - words.width / 2,
           words.at.y - kLine * static_cast<double>(words.lines.size()));
     cover(words.at.x + words.width / 2, words.at.y);

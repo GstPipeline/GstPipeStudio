@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "doc/padrows/padrows.h"
 #include "geometry/geometry.h"
 #include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
@@ -26,21 +27,6 @@ std::vector<std::string> Ids(const model::Graph& graph) {
   return ids;
 }
 
-void Ensure(std::vector<DiagramBox>& boxes, const std::string& box,
-            const std::string& pad, bool is_src) {
-  for (DiagramBox& b : boxes) {
-    if (b.id != box) continue;
-    for (const auto& p : b.pads) {
-      if (p.name == pad && p.is_src == is_src) return;
-    }
-    model::PadTemplateInfo added;
-    added.name = pad;
-    added.is_src = is_src;
-    b.pads.push_back(added);
-    return;
-  }
-}
-
 double Down(const BoxSize& size, const std::string& pad) {
   const auto it = size.pads.find(pad);
   return it == size.pads.end() ? size.height / 2 : it->second;
@@ -48,17 +34,17 @@ double Down(const BoxSize& size, const std::string& pad) {
 
 }  // namespace
 
-std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads) {
+std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads,
+                                const Seen& seen) {
   std::vector<DiagramBox> boxes;
   for (const std::string& id : Ids(graph)) {
-    const auto it = pads.find(id);
-    boxes.push_back({id, it == pads.end()
-                             ? std::vector<model::PadTemplateInfo>{}
-                             : it->second});
-  }
-  for (const auto& l : graph.links()) {
-    Ensure(boxes, l.src.element, l.src.template_name, true);
-    Ensure(boxes, l.sink.element, l.sink.name, false);
+    const auto known = pads.find(id);
+    const auto came = seen.find(id);
+    boxes.push_back(
+        {id, RowsOf(graph, id,
+                    known == pads.end() ? std::vector<model::PadTemplateInfo>{}
+                                        : known->second,
+                    came == seen.end() ? SeenPads{} : came->second)});
   }
   return boxes;
 }
@@ -79,10 +65,12 @@ std::map<std::string, layoutengine::Placed> Placement(
     boxes.push_back({id, size.width, size.height});
   }
   std::vector<layoutengine::Edge> edges;
-  for (const auto& l : graph.links()) {
+  const std::vector<LinkRows> rows = RowsOfLinks(graph);
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    const model::Graph::Link& l = graph.links()[i];
     edges.push_back({l.src.element, l.sink.element,
-                     Down(SizeOf(sizes, l.src.element), l.src.template_name),
-                     Down(SizeOf(sizes, l.sink.element), l.sink.name)});
+                     Down(SizeOf(sizes, l.src.element), rows[i].src),
+                     Down(SizeOf(sizes, l.sink.element), rows[i].sink)});
   }
   return kept.empty() ? layoutengine::LayOut(boxes, edges, width)
                       : geometry::FillIn(boxes, edges, kept);
@@ -98,6 +86,7 @@ std::vector<routing::Way> WaysOf(
   }
   std::vector<routing::Link> links;
   std::vector<std::size_t> of;  // the graph's number of each
+  const std::vector<LinkRows> rows = RowsOfLinks(graph);
   for (std::size_t i = 0; i < graph.links().size(); ++i) {
     const model::Graph::Link& l = graph.links()[i];
     const auto from = places.find(l.src.element);
@@ -105,10 +94,9 @@ std::vector<routing::Way> WaysOf(
     if (from == places.end() || to == places.end()) continue;
     const BoxSize src = SizeOf(sizes, l.src.element);
     links.push_back(
-        {{from->second.x + src.width,
-          from->second.y + Down(src, l.src.template_name)},
+        {{from->second.x + src.width, from->second.y + Down(src, rows[i].src)},
          {to->second.x,
-          to->second.y + Down(SizeOf(sizes, l.sink.element), l.sink.name)}});
+          to->second.y + Down(SizeOf(sizes, l.sink.element), rows[i].sink)}});
     of.push_back(i);
   }
   std::vector<routing::Way> found = routing::Ways(boxes, links);

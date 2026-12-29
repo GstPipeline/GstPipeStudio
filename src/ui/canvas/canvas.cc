@@ -99,11 +99,11 @@ CanvasView::CanvasView(QWidget* parent) : QGraphicsView(parent) {
 CanvasView::~CanvasView() = default;
 
 void CanvasView::Show(const model::Graph& graph, const Pads& pads,
-                      const Kinds& kinds) {
+                      const Kinds& kinds, const gps::ui::Seen& seen) {
   StopDrag();
   over_ = std::monostate{};
   graph_ = graph;
-  drawing_.Show(graph, pads, kinds);
+  drawing_.Show(graph, pads, kinds, seen);
   Boxes there = BoxesIn(selection_);
   const auto were = there.size();
   std::erase_if(there, [&](const std::string& id) {
@@ -310,8 +310,8 @@ void CanvasView::Hover(const Selection& over) {
 }
 
 std::optional<QPoint> CanvasView::PadPoint(const std::string& box,
-                                           const std::string& pad) const {
-  const auto dot = drawing_.DotOf(box, pad);
+                                           const std::string& row) const {
+  const auto dot = drawing_.DotOf(box, row);
   return dot ? std::optional(mapFromScene(*dot)) : std::nullopt;
 }
 
@@ -499,11 +499,11 @@ void CanvasView::Release(QPointF at) {
   if (!from) return;
   const auto pad = drawing_.PadAt(at);
   if (pad && !pad->is_src) {
-    emit LinkWanted(from->box, from->name, pad->box, pad->name);
+    emit LinkWanted(from->box, from->link, pad->box, pad->link);
   } else if (const auto id = drawing_.BoxAt(at); id && !pad) {
-    if (*id != from->box) emit LinkWanted(from->box, from->name, *id, "");
+    if (*id != from->box) emit LinkWanted(from->box, from->link, *id, "");
   } else {
-    emit FollowWanted(from->box, from->name);  // a click, or nothing there
+    emit FollowWanted(from->box, from->id);  // a click, or nothing there
   }
 }
 

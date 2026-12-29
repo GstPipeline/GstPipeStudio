@@ -1087,6 +1087,68 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   engine.on_run = run;
 }
 
+// The outputs a check saw are the ones shown, and a link from one that never
+// came can be taken away where that is said.
+void OutputsThatCome(gps::testing::FakeEngine& engine,
+                     const Window::Folders& folders,
+                     const std::function<gps::doc::Readiness()>& check,
+                     Written& prompt) {
+  std::puts("-- outputs that come while it plays: shown as the check saw them");
+  const auto validate = engine.on_validate;
+  engine.Knows("qtdemux", "sink|<video_%u~|<audio_%u~|<subtitle_%u~");
+  engine.on_validate = [](const model::Plan& plan, const engine::CancelToken&) {
+    engine::Report r;
+    for (const model::Plan::Element& e : plan.elements) {
+      if (e.factory != "qtdemux") continue;
+      engine::PadReport p;
+      p.element = e.name;
+      p.pad = "video_0";
+      p.identity = "video_%u#0";
+      p.template_name = "video_%u";
+      p.presence = model::PadPresence::kSometimes;
+      p.is_src = p.linked = true;
+      r.pads.push_back(p);
+    }
+    for (const model::Plan::Link& l : plan.links) {
+      if (l.src.template_name != "subtitle_%u") continue;
+      r.status = engine::Report::Status::kPadMissing;
+      r.message = l.src.element + ".subtitle_0 never came";
+      r.missing = {l.src};
+    }
+    return r;
+  };
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  Edits(w).AddFactory("videotestsrc");
+  Edits(w).AddAfter("qtdemux", "videotestsrc_0", "src", false);
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).elements().size() == 2; }));
+  const std::string demuxer = Doc(w).elements().back().name;
+  const auto shows = [&](const char* pad) {
+    return Canvas(w).PadPoint(demuxer, pad).has_value();
+  };
+  GPS_CHECK(shows("video_%u#0") && shows("subtitle_%u#0"));  // may come
+  Edits(w).AddAfter("fakesink", demuxer, "subtitle_%u#0", false);
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 2; }));
+  GPS_CHECK(Settled(w));
+  w.action(Command::kValidate)->trigger();  // asked for: its answer is shown
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(shows("video_%u#0") && !shows("audio_%u#0"));
+  GPS_CHECK(shows("subtitle_%u#0"));  // its link is there
+  Shoot(w, "window-never-came");
+  for (auto* b : w.document().findChildren<QPushButton*>()) {
+    if (b->isVisible() && b->text() == "Remove the link") {
+      b->click();
+      break;
+    }
+  }
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 1; }));
+  GPS_CHECK(!shows("subtitle_%u#0"));  // at once: what came is remembered
+  GPS_CHECK(Settled(w));
+  engine.on_validate = validate;
+}
+
 // What was begun is not lost: a value without its Enter, a line that cannot be
 // read, the keyboard's place, work whose backup cannot be written.
 void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
@@ -1533,6 +1595,7 @@ int main(int argc, char** argv) {
   ByHand(w, prompt);
 
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
+  OutputsThatCome(engine, {{library}, {}, elements, ""}, check, prompt);
 
   NothingLost(engine, {{library}, {folder.path() + "/lost", ""}, elements, ""},
               check, prompt);

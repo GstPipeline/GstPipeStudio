@@ -1,7 +1,6 @@
 // linkart.h – how a link of a pipeline looks.
 // Secret: its line, the dashes that go along it while something passes, how
-// near it is touched, and where its words stand (above its longest level
-// piece).
+// near it is touched, and how its words are written.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_LINKART_LINKART_H_
 #define GPS_UI_LINKART_LINKART_H_
@@ -12,6 +11,7 @@
 #include <QPainter>
 #include <QPointF>
 #include <QRectF>
+#include <QSizeF>
 
 #include "routing/routing.h"
 
@@ -32,8 +32,9 @@ std::vector<QRectF> PiecesOf(const routing::Way& way);
 QRectF ReachOf(const routing::Way& way);  // round all of it
 bool Touches(const routing::Way& way, QPointF point);
 
-// Short lines, one below the other.
-QRectF WordsAt(const routing::Way& way, const std::vector<std::string>& lines);
+// Short lines, one below the other. Where they stand is labels'.
+inline constexpr double kWordsAbove = 5;  // over the line
+QSizeF SizeOfWords(const std::vector<std::string>& lines);
 void DrawWords(QPainter& painter, const QRectF& at,
                const std::vector<std::string>& lines);
 

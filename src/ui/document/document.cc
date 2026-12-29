@@ -193,6 +193,7 @@ void Document::Connect() {
   connect(&runs_, &RunFlow::Ticked, this, [this] { emit Ticked(); });
   connect(&runs_, &RunFlow::Checked, this, [this](bool asked, bool problems) {
     Choose([&](doc::PaneChoice& p) { p.Checked(asked, problems); });
+    ShowSeen();
     // What flowed, beside the link; not under a hand that types.
     if (std::holds_alternative<model::SrcPadKey>(canvas_->selection()) &&
         !inspector().isAncestorOf(QApplication::focusWidget())) {
@@ -205,7 +206,10 @@ void Document::Connect() {
     ShowSelection();
     emit StateChanged();
   });
-  connect(canvas_, &CanvasView::LetGo, this, [this] { ShowSelection(); });
+  connect(canvas_, &CanvasView::LetGo, this, [this] {
+    ShowSeen();
+    ShowSelection();
+  });
   connect(canvas_, &CanvasView::LinkWanted, this,
           [this](const std::string& src, const std::string& src_pad,
                  const std::string& sink, const std::string& sink_pad) {
@@ -542,11 +546,21 @@ void Document::Changed() {
 
 void Document::ShowDocument() {
   runs_.Forget();  // a run's numbers are of the document it ran
-  canvas_->Show(session_.graph(), doc::PadsOf(session_, library_),
-                doc::KindsOf(session_, library_, own_()));
-  stage_->find().Again();
+  Draw();
   ShowSelection();
   emit StateChanged();
+}
+
+void Document::Draw() {
+  seen_ = doc::SeenOf(session_);
+  canvas_->Show(session_.graph(), doc::PadsOf(session_, library_),
+                doc::KindsOf(session_, library_, own_()), seen_);
+  stage_->find().Again();
+}
+
+void Document::ShowSeen() {
+  // Nothing comes under a hand that drags: it is shown when it lets go.
+  if (!canvas_->held() && seen_ != doc::SeenOf(session_)) Draw();
 }
 
 void Document::ShowSelection() {

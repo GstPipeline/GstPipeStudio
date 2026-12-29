@@ -24,6 +24,7 @@
 #include "doc/hotexit/hotexit.h"
 #include "doc/known/known.h"
 #include "doc/library/library.h"
+#include "doc/padrows/padrows.h"
 #include "doc/panechoice/panechoice.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
@@ -159,6 +160,8 @@ class Document : public QWidget {
   void Replaced(std::function<void()> then);
   void Changed();  // after an edit, an undo or a redo
   void ShowDocument();
+  void Draw();      // the pipeline, with what the last check saw
+  void ShowSeen();  // draws it when that is something new
   void ShowSelection();
   bool IsEmpty() const;
   void Choose(const std::function<void(doc::PaneChoice&)>& what);
@@ -172,6 +175,7 @@ class Document : public QWidget {
   doc::Library& library_;
   qtui::Prompt& prompt_;
   doc::Session session_;
+  doc::Seen seen_;  // drawn now
   const doc::KnownFiles& known_;
   std::function<doc::Own()> own_;  // the factories the user made
   int number_ = 1;

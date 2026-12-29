@@ -23,8 +23,8 @@ The words of GStreamer, one sentence each, the most needed first.
 | **Latency** | How late something is shown, on purpose or not. |
 | **Clock** | What says when each picture is due. |
 | **EOS** | "End of stream": nothing more will come. |
-| **Request pad** | One that is made when you ask for it: each branch of a `tee`. |
-| **Sometimes pad** | One that comes when the element knows what is in the data: `decodebin`. |
+| **Request pad** | One that is made when you ask for it: each branch of a `tee`. The box shows those you have, and below them the next one, in grey. |
+| **Sometimes pad** | One that comes when the element knows what is in the data: `decodebin`. It is grey until a check has seen what really comes. |
 | **I420, NV12** | Ways to keep a picture with less colour than brightness: small, and what cameras and encoders like. |
 | **RGBA** | Red, green, blue and transparency for each pixel: large and simple. |
 | **Codec** | A way to make video or sound small: H.264, VP9, AAC. |
