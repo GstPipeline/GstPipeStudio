@@ -111,6 +111,8 @@ def media(m, folder):
     check(file + " is there already" in m.no("probe_pipeline_metrics"), "it does not go over it unasked")
     check(os.stat(file).st_mtime_ns == before, "the file is as it was")
     check(m.tool("probe_pipeline_metrics", durationMs=5000, overwrite=True)["status"] == "eos", "told to, it does")
+    open(file, "w").close()  # as a run leaves it that ended before its first picture
+    check(m.tool("probe_pipeline_metrics", durationMs=5000)["status"] == "eos", "nothing is lost in an empty file")
     os.rename(file, os.path.join(folder, "part-00007.wav"))
     sink = next(e["name"] for e in m.tool("get_pipeline_state")["graph"]["elements"] if e["factory"] == "filesink")
     m.edit({"op": "set_property", "element": sink, "property": "location", "value": os.path.join(folder, "part-%05d.wav")})

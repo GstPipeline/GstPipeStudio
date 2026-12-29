@@ -107,6 +107,14 @@ wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
           samples->Incidents()};
 }
 
+// Nothing is lost when an empty file is written over: a run that ended before
+// its first picture leaves one.
+bool HoldsSomething(const std::string& path) {
+  const auto size = os::SizeOf(path);
+  const auto* bytes = std::get_if<std::int64_t>(&size);
+  return bytes == nullptr || *bytes > 0;
+}
+
 // A file that is there and that playing the plan would write over; "" for none.
 // A recorder's many files go by a pattern: door-%05d.mp4.
 std::string GoesOver(engine::Catalog& catalog, const model::Plan& plan) {
@@ -119,7 +127,9 @@ std::string GoesOver(engine::Catalog& catalog, const model::Plan& plan) {
     const std::string path = os::AbsolutePath(location->second);
     const size_t number = path.find('%');
     if (number == std::string::npos) {
-      if (os::Exists(path) && !os::IsFolder(path)) return path;
+      if (os::Exists(path) && !os::IsFolder(path) && HoldsSomething(path)) {
+        return path;
+      }
       continue;
     }
     const std::string folder = os::FolderOf(path);
@@ -128,7 +138,7 @@ std::string GoesOver(engine::Catalog& catalog, const model::Plan& plan) {
     const std::string after =
         letter == std::string::npos ? "" : path.substr(letter + 1);
     for (const std::string& there : os::FilesIn(folder, after)) {
-      if (there.starts_with(before)) return there;
+      if (there.starts_with(before) && HoldsSomething(there)) return there;
     }
   }
   return "";
