@@ -23,6 +23,7 @@ FILES = [
     "example_host.cpp",
     "gps/dependencies.json",
     "gps/manifest.json",
+    "gps/written.json",
     "cpp/CMakeLists.txt",
     "include/gps_runtime/abi.h",
     "include/gps_runtime/opencv.hpp",

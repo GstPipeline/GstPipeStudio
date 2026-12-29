@@ -58,6 +58,8 @@ std::optional<std::string> MoveToTrash(const std::string& path,
 // When a file was last written, in whole seconds; 0 when there is none.
 std::int64_t WrittenAt(const std::string& path);
 void SetWrittenAt(const std::string& path, std::int64_t seconds);
+// "file:///x/a%20b.mp4" -> "/x/a b.mp4"; "" when it names no file here.
+std::string PathOfFileUri(const std::string& uri);
 // A search path "a:b::c" as its folders, empty parts left out
 // (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> PathList(const std::string& text);

@@ -165,6 +165,9 @@ std::string PackageInWords(const ship::PackageCheck& c) {
     said += "\n\nMissing package files:";
     for (const std::string& file : c.missing_artifacts) said += "\n  " + file;
   }
+  if (!c.library_problem.empty()) {
+    said += "\n\n" + c.library + " cannot be used:\n  " + c.library_problem;
+  }
   if (!c.nvidia_present) {
     said +=
         "\n\nNVIDIA runtime required, but no NVIDIA GStreamer elements are "
@@ -175,7 +178,7 @@ std::string PackageInWords(const ship::PackageCheck& c) {
     for (const os::Absent& a : c.missing_elements) said += "\n  " + a.text;
   }
   if (!c.missing_files.empty()) {
-    said += "\n\nMissing model or configuration files:";
+    said += "\n\nMissing files that the pipeline reads:";
     for (const std::string& file : c.missing_files) said += "\n  " + file;
   }
   if (!c.install_command.empty()) {
@@ -185,22 +188,12 @@ std::string PackageInWords(const ship::PackageCheck& c) {
 }
 
 int CheckPackageCmd(os::JsonOut& out, const std::string& folder) {
-  std::string init_error;
-  gps::gst::Init(nullptr, nullptr, &init_error);
   const os::Places places = os::places();
   std::vector<std::string> plugin_dirs{gps::forge::Binaries(places.plugins)};
   const std::string bundled = folder + "/plugins";
   if (os::IsFolder(bundled)) plugin_dirs.push_back(os::AbsolutePath(bundled));
   gps::engine::SupervisorEngine engine({places.worker, std::move(plugin_dirs)});
-  std::vector<std::string> installed;
-  int nvidia_elements = 0;
-  if (init_error.empty()) {
-    nvidia_elements = engine.Version().nvidia.elements;
-    for (const gps::model::FactoryEntry& entry : engine.Factories()) {
-      installed.push_back(entry.factory);
-    }
-  }
-  const auto checked = ship::CheckPackage(folder, installed, nvidia_elements);
+  const auto checked = ship::CheckPackage(engine, folder);
   if (const auto* err = std::get_if<std::string>(&checked)) {
     if (out.ForPerson()) {
       out.Line(*err);
@@ -239,7 +232,11 @@ int CheckPackageCmd(os::JsonOut& out, const std::string& folder) {
       .Key("missingArtifacts")
       .BeginArray();
   for (const std::string& file : c.missing_artifacts) w.String(file);
-  w.End().Key("missingElements").BeginArray();
+  w.End()
+      .Key("libraryProblem")
+      .String(c.library_problem)
+      .Key("missingElements")
+      .BeginArray();
   for (const os::Absent& a : c.missing_elements) {
     w.BeginObject()
         .Key("element")

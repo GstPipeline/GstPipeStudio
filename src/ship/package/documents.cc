@@ -90,8 +90,8 @@ std::string ExampleText(const std::string& name) {
 
 std::string GuideText(const Manifest& m, const doc::Shareable& shown) {
   const std::string lib = "lib" + m.name + ".so";
-  std::string doc = "# " + m.name +
-                    " — Compiled Pipeline Integration Guide\n\n"
+  std::string doc = "# " + m.name + kGuideTitle +
+                    "\n\n"
                     "- **Shared Library:** `" +
                     lib +
                     "`\n"

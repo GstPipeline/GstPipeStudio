@@ -12,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -140,6 +141,89 @@ void TestDependencies(FakeCatalog& catalog, const Order& base,
             gpu_deps->files.count("/opt/models/pgie.engine") == 0);
 }
 
+// Media a source reads is asked for; an address, a pattern, a sink's file and
+// what the host program gives are not.
+void TestMedia(FakeCatalog& catalog, const Order& base, const Places& places) {
+  model::FactoryInfo& reader = catalog.Add("reader");
+  reader.entry.is_source = true;
+  reader.pad_templates = {Pad("src", true)};
+  reader.properties = {property("location", "string"),
+                       property("uri", "string")};
+  Order media = base;
+  media.plan.elements = {
+      {"file", "reader", {{"location", "/x/street.mp4"}}, {}},
+      {"played", "reader", {{"uri", "file:///x/a%20b.mp4"}}, {}},
+      {"camera", "reader", {{"uri", "rtsp://10.0.0.5/a"}}, {}},
+      {"many", "reader", {{"location", "/x/door-%05d.jpg"}}, {}},
+      {"given", "reader", {{"location", "/x/given.mp4"}}, {}},
+      {"kept", "sink", {{"location", "/x/out.mp4"}}, {}}};
+  media.plan.links.clear();
+  media.plan.params = {{"video", "given", "location"}};
+  const Outcome made = package(catalog, media, places, {}, {});
+  GPS_CHECK_EQ(made.message, std::string());
+  const auto deps = gps::ship::DependenciesOf(
+      os::ReadFile(places.folder + "/gps/dependencies.json").value_or(""));
+  GPS_CHECK(deps && deps->files ==
+                        std::set<std::string>({"/x/street.mp4", "/x/a b.mp4"}));
+}
+
+// A package is renewed by a later version, also one of 1.0.1, which left no
+// record; a text somebody changed is not written over.
+void TestRenewed(FakeCatalog& catalog, const Order& order,
+                 const Places& places) {
+  const std::string source = places.folder + "/src/pipeline.cpp",
+                    example = places.folder + "/example_host.cpp",
+                    kit = places.kit + "/runtime/src/pipeline.cpp",
+                    was = os::ReadFile(kit).value_or("");
+  const auto again = [&] {
+    return package(catalog, order, places, {}, {}).message;
+  };
+  os::Remove(places.folder);
+  GPS_CHECK_EQ(again(), std::string());
+  GPS_CHECK(!os::WriteFileAtomic(kit, "a later version's"));
+  GPS_CHECK_EQ(again(), std::string());
+  GPS_CHECK_EQ(os::ReadFile(source).value_or(""), "a later version's");
+  for (const std::string& file : {source, example}) {
+    const std::string whole = os::ReadFile(file).value_or("");
+    GPS_CHECK(!os::WriteFileAtomic(file, whole + "// mine\n"));
+    GPS_CHECK(Contains(again(), file + " is not as GstPipeStudio wrote it"));
+    GPS_CHECK_EQ(os::ReadFile(file).value_or(""), whole + "// mine\n");
+    GPS_CHECK(!os::WriteFileAtomic(file, whole));
+  }
+
+  const char* released = std::getenv("GPS_RELEASED");
+  GPS_CHECK(released);
+  if (!released) return;
+  const auto as_released = [&] {
+    os::Remove(places.folder);
+    for (const auto& [file, place] : std::map<std::string, std::string>{
+             {"abi.h.txt", "include/gps_runtime/abi.h"},
+             {"pipeline.hpp.txt", "include/gps_runtime/pipeline.hpp"},
+             {"pipeline.cpp.txt", "src/pipeline.cpp"},
+             {"example_host.cpp.txt", "example_host.cpp"},
+             {"INTEGRATION.md", "INTEGRATION.md"}}) {
+      GPS_CHECK(!os::CopyFile(std::string(released) + "/" + file,
+                              places.folder + "/" + place));
+    }
+  };
+  as_released();
+  GPS_CHECK_EQ(again(), std::string());
+  GPS_CHECK_EQ(os::ReadFile(source).value_or(""), "a later version's");
+  as_released();
+  GPS_CHECK(!os::WriteFileAtomic(example, "my program"));
+  GPS_CHECK(Contains(again(), example + " is not as GstPipeStudio wrote it"));
+  GPS_CHECK_EQ(os::ReadFile(example).value_or(""), "my program");
+  // The runtime's files copied into a project: its own guide stays.
+  as_released();
+  os::Remove(example);
+  GPS_CHECK(!os::WriteFileAtomic(places.folder + "/INTEGRATION.md", "mine"));
+  GPS_CHECK(Contains(again(), "INTEGRATION.md already exists"));
+
+  os::Remove(places.folder);
+  GPS_CHECK(!os::WriteFileAtomic(kit, was));
+  GPS_CHECK_EQ(again(), std::string());
+}
+
 }  // namespace
 
 int main() {
@@ -256,7 +340,7 @@ int main() {
         "include/gps_runtime/pipeline.hpp"}) {
     const std::string path = out + "/" + file;
     GPS_CHECK(!os::WriteFileAtomic(path, "my project"));
-    GPS_CHECK(Contains(pack().message, "Export to a fresh folder"));
+    GPS_CHECK(Contains(pack().message, "export to a fresh folder"));
     GPS_CHECK_EQ(os::ReadFile(path).value_or(""), "my project");
     GPS_CHECK(!os::Exists(out + "/gps/manifest.json"));
     os::Remove(out);
@@ -387,6 +471,7 @@ int main() {
                                        "example_host.cpp",
                                        "gps/dependencies.json",
                                        "gps/manifest.json",
+                                       "gps/written.json",
                                        "include/gps_runtime/abi.h",
                                        "include/gps_runtime/opencv.hpp",
                                        "include/gps_runtime/pipeline.hpp",
@@ -446,6 +531,8 @@ int main() {
                      "-DGPS_PACKAGE_KIT_DIR=" + kit));
 
   TestDependencies(catalog, order, places);
+  TestMedia(catalog, order, {kit, tmp.path() + "/media"});
+  TestRenewed(catalog, order, {kit, tmp.path() + "/renewed"});
 
   // the guide
   const std::string guide = os::ReadFile(out + "/INTEGRATION.md").value_or("");

@@ -126,7 +126,7 @@ A pipeline made into a library that other programs load.
 | [`ship.manifest`](../../src/ship/manifest) | 2 | What a packaged pipeline says about itself: its name, its parameters, its open ports. | The text it is embedded as. ship.package writes it into the module it builds; ship.module, inside that module, reads it back. |
 | [`ship.module`](../../src/ship/module) | 6 | A packaged pipeline: one shared library that is both a C module and a GStreamer plugin. | How the runtime's C calls (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and a new start are; and how the same pipeline is an element. |
 | [`ship.package`](../../src/ship/package) | 6 | A pipeline made into a package: a shared library that other programs load. | What is checked before, what is compiled, what the package's folder holds. |
-| [`ship.preflight`](../../src/ship/preflight) | 3 | Whether a packaged pipeline can run on this computer. | Which package artifacts, GStreamer factories, NVIDIA runtime plugins and referenced model or configuration files must exist before loading a packaged pipeline. |
+| [`ship.preflight`](../../src/ship/preflight) | 3 | Whether a packaged pipeline can run on this computer. | What that takes: the package's own files, a library that loads and holds the pipeline's element, the elements the pipeline is made of, NVIDIA's where they are needed, and the videos, models and settings it reads. |
 
 ## AI clients
 
@@ -213,6 +213,7 @@ Small modules that belong to no group.
 | [`colors`](../../src/colors) | 0 | The studio's colours by role. | The values of the two schemes, dark and light. |
 | [`commands`](../../src/commands) | 0 | The studio's commands: names, keys, and why one is off. | The set of commands and the rules that turn them off. |
 | [`cppliteral`](../../src/cppliteral) | 0 | A text as it is written in C++ code. | How any byte is written inside a C++ string literal. |
+| [`fingerprint`](../../src/fingerprint) | 0 | A short text that tells whether bytes are the same as before. | How it is made (FNV-1a, 64 bits). |
 | [`geometry`](../../src/geometry) | 1 | Where a box goes among those that are already placed. | The free place a new box gets when the others may not move: beside what it is linked to, below what is in the way. |
 | [`identifier`](../../src/identifier) | 0 | The name a thing gets from the words a person typed. | How words become lowercase letters, digits and underscores. |
 | [`json`](../../src/json) | 1 | Writes and reads JSON text; no dependency, the output is always valid UTF-8. | JSON syntax and escaping. |

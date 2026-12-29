@@ -11,6 +11,12 @@
 
 namespace gps::ship {
 
+// Their names in the package, and the words every guide has in its title.
+inline constexpr const char* kGuide = "INTEGRATION.md";
+inline constexpr const char* kExample = "example_host.cpp";
+inline constexpr const char* kGuideTitle =
+    " — Compiled Pipeline Integration Guide";
+
 // The plan as others may see it, and what is private in it.
 doc::Shareable ShownOf(const model::Plan& plan);
 Manifest VisibleManifest(Manifest m, const doc::Shareable& shown);

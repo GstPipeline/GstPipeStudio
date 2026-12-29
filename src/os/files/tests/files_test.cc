@@ -200,6 +200,15 @@ int main() {
   GPS_CHECK_EQ(gps::os::AbsolutePath("/"), std::string("/"));
   GPS_CHECK(gps::os::AbsolutePath("x").size() > 2 &&
             gps::os::AbsolutePath("x")[0] == '/');
+  std::puts("-- a file's address");
+  GPS_CHECK_EQ(gps::os::PathOfFileUri("file:///x/a%20b%25.mp4"),
+               std::string("/x/a b%.mp4"));
+  GPS_CHECK_EQ(gps::os::PathOfFileUri("file:///x/50%.mp4"),
+               std::string("/x/50%.mp4"));
+  GPS_CHECK_EQ(gps::os::PathOfFileUri("file://localhost/x"), std::string("/x"));
+  for (const char* elsewhere : {"", "/x", "rtsp://a/b", "file://there/x"}) {
+    GPS_CHECK(gps::os::PathOfFileUri(elsewhere).empty());
+  }
   std::puts("-- to the trash: put where a file manager finds it");
   {
     const gps::os::TempFolder t("gps-trash");

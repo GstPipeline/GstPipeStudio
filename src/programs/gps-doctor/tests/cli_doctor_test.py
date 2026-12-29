@@ -4,13 +4,14 @@
 # SPDX-License-Identifier: MIT
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 
 from clitest import at_terminal
 
-PROGRAM = sys.argv[1]
+PROGRAM, LIBRARY = sys.argv[1:3]  # the library: a plugin that holds the element gpstestsound
 failed = False
 
 
@@ -74,16 +75,27 @@ def main():
         pkg = os.path.join(tmp, "pkg")
         os.makedirs(os.path.join(pkg, "gps"), exist_ok=True)
         with open(os.path.join(pkg, "gps", "manifest.json"), "w") as f:
-            json.dump({"name": "demo", "version": "1.0", "description": "", "params": [], "ports": []}, f)
+            json.dump({"name": "gpstestsound", "version": "1.0", "description": "", "params": [], "ports": []}, f)
         with open(os.path.join(pkg, "gps", "dependencies.json"), "w") as f:
             json.dump({"gstreamerElements": ["identity", "fakesink"], "nvidia": False, "bundledPlugins": [], "files": []}, f)
-        with open(os.path.join(pkg, "libdemo.so"), "w") as f:
-            f.write("so")
+        library = os.path.join(pkg, "libgpstestsound.so")
+        shutil.copy(LIBRARY, library)
         code, p = run("check-package", pkg, env=env)
-        check(code == 0 and p["ok"] and p["ready"] and p["name"] == "demo" and not p["missingArtifacts"] and
+        check(code == 0 and p["ok"] and p["ready"] and p["name"] == "gpstestsound" and not p["missingArtifacts"] and
+              p["libraryProblem"] == "" and
               not p["missingElements"] and not p["missingFiles"], f"ready package: {code} {p}")
         code, seen = at_terminal(PROGRAM, "check-package", pkg, env=env)
-        check(code == 0 and seen.strip() == "✓ Package demo can run here.", f"ready package words: {code} {seen}")
+        check(code == 0 and seen.strip() == "✓ Package gpstestsound can run here.", f"ready package words: {code} {seen}")
+
+        with open(library, "w") as f:
+            f.write("no library")
+        code, p = run("check-package", pkg, env=env)
+        check(code == 1 and p["ok"] and not p["ready"] and not p["missingArtifacts"] and p["libraryProblem"],
+              f"a file that is no library: {code} {p}")
+        code, seen = at_terminal(PROGRAM, "check-package", pkg, env=env)
+        check(code == 1 and "libgpstestsound.so cannot be used:\n  " + p["libraryProblem"] in seen,
+              f"no library, in words: {code} {seen}")
+        shutil.copy(LIBRARY, library)
 
         with open(os.path.join(pkg, "gps", "dependencies.json"), "w") as f:
             json.dump({"gstreamerElements": ["definitely_not_a_real_gst_element"], "nvidia": True,
@@ -94,7 +106,7 @@ def main():
               "plugins/libgstmissing.so" in p["missingArtifacts"] and
               len(p["missingElements"]) == 1 and len(p["missingFiles"]) == 1, f"broken package: {code} {p}")
         code, seen = at_terminal(PROGRAM, "check-package", pkg, env=bare)
-        check(code == 1 and "✗ Package demo cannot run here." in seen and "missing_model.engine" in seen,
+        check(code == 1 and "✗ Package gpstestsound cannot run here." in seen and "missing_model.engine" in seen,
               f"broken package words: {code} {seen}")
 
         code, p = run("check-package", os.path.join(tmp, "nope"), env=env)

@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +26,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -310,6 +313,28 @@ std::int64_t WrittenAt(const std::string& path) {
 void SetWrittenAt(const std::string& path, std::int64_t seconds) {
   const timespec times[2] = {{0, UTIME_OMIT}, {seconds, 0}};
   utimensat(AT_FDCWD, path.c_str(), times, 0);
+}
+
+std::string PathOfFileUri(const std::string& uri) {
+  constexpr std::string_view kScheme = "file://";
+  if (!uri.starts_with(kScheme)) return "";
+  std::string path = uri.substr(kScheme.size());
+  if (path.starts_with("localhost/")) path.erase(0, path.find('/'));
+  if (!path.starts_with('/')) return "";
+  std::string out;
+  for (std::size_t i = 0; i < path.size(); ++i) {
+    unsigned code = 0;
+    if (path[i] == '%' && i + 2 < path.size()) {
+      const char* end = path.data() + i + 3;
+      if (std::from_chars(path.data() + i + 1, end, code, 16).ptr == end) {
+        out += static_cast<char>(code);
+        i += 2;
+        continue;
+      }
+    }
+    out += path[i];
+  }
+  return out;
 }
 
 std::vector<std::string> PathList(const std::string& text) {

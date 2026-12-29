@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MIT
 #include "ship/preflight/preflight.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "engine/api/api.h"
+#include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "os/packages/packages.h"
 #include "ship/manifest/manifest.h"
@@ -20,11 +23,24 @@ bool FilePresent(const std::string& folder, const std::string& path) {
   return os::Exists(path) || os::Exists(folder + "/" + path);
 }
 
+// Why the library cannot be used; "": it loads and holds the element.
+std::string ProblemOf(engine::Catalog& catalog, const std::string& library,
+                      const std::string& element) {
+  const auto loaded = catalog.PluginFile(os::AbsolutePath(library));
+  if (const auto* why = std::get_if<std::string>(&loaded)) return *why;
+  const auto& holds = std::get<std::vector<model::FactoryEntry>>(loaded);
+  if (std::ranges::any_of(holds, [&](const model::FactoryEntry& e) {
+        return e.factory == element;
+      })) {
+    return "";
+  }
+  return "It does not hold the element " + element + ".";
+}
+
 }  // namespace
 
 std::variant<PackageCheck, std::string> CheckPackage(
-    const std::string& folder,
-    const std::vector<std::string>& installed_factories, int nvidia_elements) {
+    engine::Catalog& catalog, const std::string& folder) {
   const std::string manifest_path = folder + "/gps/manifest.json";
   const auto manifest_text = os::ReadFile(manifest_path);
   if (!manifest_text) return "cannot read " + manifest_path;
@@ -42,6 +58,9 @@ std::variant<PackageCheck, std::string> CheckPackage(
   out.library = "lib" + manifest->name + ".so";
   if (!os::Exists(folder + "/" + out.library)) {
     out.missing_artifacts.push_back(out.library);
+  } else {
+    out.library_problem =
+        ProblemOf(catalog, folder + "/" + out.library, manifest->name);
   }
   for (const std::string& rel : deps->bundled_plugins) {
     if (!os::Exists(folder + "/" + rel)) {
@@ -51,18 +70,23 @@ std::variant<PackageCheck, std::string> CheckPackage(
 
   const std::vector<std::string> needed(deps->factories.begin(),
                                         deps->factories.end());
-  out.missing_elements = os::NotInstalled(needed, installed_factories);
+  std::vector<std::string> installed;
+  for (const model::FactoryEntry& entry : catalog.Factories()) {
+    installed.push_back(entry.factory);
+  }
+  out.missing_elements = os::NotInstalled(needed, installed);
   out.install_command = os::InstallCommand(out.missing_elements);
 
   out.nvidia_required = deps->nvidia;
-  out.nvidia_present = !deps->nvidia || nvidia_elements > 0;
+  out.nvidia_present = !deps->nvidia || catalog.Version().nvidia.elements > 0;
 
   for (const std::string& file : deps->files) {
     if (!FilePresent(folder, file)) out.missing_files.push_back(file);
   }
 
-  out.ready = out.missing_artifacts.empty() && out.missing_elements.empty() &&
-              out.missing_files.empty() && out.nvidia_present;
+  out.ready = out.missing_artifacts.empty() && out.library_problem.empty() &&
+              out.missing_elements.empty() && out.missing_files.empty() &&
+              out.nvidia_present;
   return out;
 }
 

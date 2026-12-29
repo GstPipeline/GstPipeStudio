@@ -35,8 +35,10 @@ struct FakeEngine : engine::Engine {
       on_run;
   std::function<std::variant<model::Imported, std::string>(const std::string&)>
       on_import;
-  std::atomic<bool> import_hangs{false};  // until it is cancelled
-  std::vector<std::string> compatible;    // of any caps
+  std::atomic<bool> import_hangs{false};            // until it is cancelled
+  std::vector<std::string> compatible;              // of any caps
+  std::map<std::string, std::string> plugin_files;  // path -> its element
+  model::VersionInfo version;
 
   // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~'
   // Sometimes, else Always. properties: "-name" read-only.
@@ -105,7 +107,7 @@ struct FakeEngine : engine::Engine {
   }
 
   // Not asked by any of them.
-  model::VersionInfo Version() override { return {}; }
+  model::VersionInfo Version() override { return version; }
   std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string&) override {
     if (!compatible.empty()) return compatible;
@@ -116,8 +118,12 @@ struct FakeEngine : engine::Engine {
     return std::string("fake");
   }
   std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
-      const std::string&) override {
-    return std::string("fake");
+      const std::string& path) override {
+    const auto it = plugin_files.find(path);
+    if (it == plugin_files.end()) return "cannot load " + path;
+    model::FactoryEntry entry;
+    entry.factory = it->second;
+    return std::vector<model::FactoryEntry>{entry};
   }
   void Refresh() override {}
 };

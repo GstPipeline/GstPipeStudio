@@ -1,0 +1,23 @@
+#include "gps_runtime/pipeline.hpp"
+
+#include <iostream>
+
+int main(int argc, char** argv) {
+    const std::string soPath = (argc > 1) ? argv[1] : "./libdemo.so";
+    std::string err;
+    auto pipe = gps::runtime::Pipeline::open(soPath, &err);
+    if (!pipe) {
+        std::cerr << "Open failed: " << err << "\n";
+        return 1;
+    }
+    std::cout << "Loaded " << pipe->manifest().name << " v" << pipe->manifest().version << "\n";
+    if (!pipe->start(&err)) {
+        std::cerr << "Start failed: " << err << "\n";
+        return 1;
+    }
+    if (!pipe->waitForEos(10000, &err)) {
+        std::cerr << "Wait EOS: " << err << "\n";
+    }
+    pipe->stop();
+    return 0;
+}

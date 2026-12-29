@@ -3,7 +3,7 @@
 // Secret: what is checked before, what is compiled, what the package's folder
 // holds:
 //   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/,
-//   src/pipeline.cpp, cpp/, python/, plugins/
+//   src/pipeline.cpp, cpp/, python/, plugins/, gps/
 // What the library does once loaded is ship.module's.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_SHIP_PACKAGE_PACKAGE_H_
@@ -63,7 +63,8 @@ struct Outcome {
 
 // Blocks; line and stop as in os::build. Until everything is made and the
 // library was seen to load, the folder is not touched; what else is in it
-// stays.
+// stays. An earlier package there, 1.0.0's too, is renewed, but for a text
+// somebody changed since: then there is no package, and the message names it.
 Outcome package(engine::Catalog& catalog, const Order& order,
                 const Places& places,
                 const std::function<void(const std::string&)>& line,

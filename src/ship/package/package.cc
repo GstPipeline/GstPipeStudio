@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -20,6 +21,7 @@
 #include "cppliteral/cppliteral.h"
 #include "doc/privacy/privacy.h"
 #include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
 #include "identifier/identifier.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
@@ -29,6 +31,7 @@
 #include "ship/manifest/manifest.h"
 #include "ship/package/description.h"
 #include "ship/package/documents.h"
+#include "ship/package/written.h"
 #include "wire/wire.h"
 
 namespace gps::ship {
@@ -109,27 +112,41 @@ std::optional<std::string> Problem(const Places& places) {
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
     }
   }
-  // A project folder may already contain host sources or build files.
-  // Never replace any differing runtime file.
-  for (const std::string_view file : kRuntime) {
-    const std::string path = places.folder + "/" + std::string(file);
-    if (os::IsFolder(path)) {
-      return path + " already differs. Export to a fresh folder.";
-    }
+  return std::nullopt;
+}
+
+// The package's texts that its user may change: place in the package -> bytes.
+std::map<std::string, std::string> TextsOf(const std::string& kit,
+                                           const std::string& name) {
+  std::map<std::string, std::string> texts{{kExample, ExampleText(name)}};
+  for (const char* file : kRuntime) {
+    texts[file] = os::ReadFile(kit + "/runtime/" + file).value_or("");
+  }
+  return texts;
+}
+
+// The folder may be somebody's project, and a package's files may have been
+// changed: only what an export wrote is written over.
+std::optional<std::string> ChangedByOthers(
+    const std::string& folder, const Written& earlier,
+    const std::map<std::string, std::string>& texts) {
+  for (const auto& [file, bytes] : texts) {
+    const std::string path = folder + "/" + file;
     const auto current = os::ReadFile(path);
-    if (current && *current != os::ReadFile(places.kit + "/runtime/" +
-                                            std::string(file))) {
-      return path + " already differs. Export to a fresh folder.";
+    if (os::IsFolder(path) ||
+        (current && *current != bytes && !earlier.Has(file, *current))) {
+      return path +
+             " is not as GstPipeStudio wrote it. Move it away or "
+             "export to a fresh folder.";
     }
   }
   return std::nullopt;
 }
 
 std::optional<std::string> ConflictsInFreshFolder(
-    const std::string& folder, const std::vector<std::string>& relative) {
-  if (!os::Exists(folder) || os::Exists(folder + "/gps/manifest.json")) {
-    return std::nullopt;
-  }
+    const std::string& folder, const Written& earlier,
+    const std::vector<std::string>& relative) {
+  if (earlier.IsPackage()) return std::nullopt;
   for (const std::string& rel : relative) {
     const std::string path = folder + "/" + rel;
     if (os::Exists(path)) {
@@ -269,7 +286,40 @@ bool IsExternalFileProp(std::string_view prop) {
   return false;
 }
 
-PackageDependencies DependenciesOf(const Order& order,
+// The path of "file:///x/a.mp4", or of a source's plain file name; "" for an
+// address elsewhere and for a pattern (door-%05d.mp4, *.ts), which names no
+// single file.
+std::string MediaFile(engine::Catalog& catalog,
+                      const model::Plan::Element& element) {
+  const auto location = element.props.find("location");
+  if (location == element.props.end() ||
+      location->second.find("://") != std::string::npos ||
+      location->second.find_first_of("%*?") != std::string::npos) {
+    return "";
+  }
+  const auto known = catalog.Factory(element.factory);
+  const auto* info = std::get_if<model::FactoryInfo>(&known);
+  return info && info->entry.is_source ? location->second : "";
+}
+
+// The files an element reads, by the property that names them.
+std::vector<std::pair<std::string, std::string>> FilesReadBy(
+    engine::Catalog& catalog, const model::Plan::Element& element) {
+  std::vector<std::pair<std::string, std::string>> out;
+  for (const auto& [prop, value] : element.props) {
+    if (IsExternalFileProp(prop)) out.emplace_back(prop, value);
+  }
+  out.emplace_back("location", MediaFile(catalog, element));
+  for (const char* prop : {"uri", "uri-list"}) {
+    for (const std::string& uri : engine::UrisOf(element, prop)) {
+      out.emplace_back(prop, os::PathOfFileUri(uri));
+    }
+  }
+  std::erase_if(out, [](const auto& one) { return one.second.empty(); });
+  return out;
+}
+
+PackageDependencies DependenciesOf(engine::Catalog& catalog, const Order& order,
                                    const Manifest& manifest) {
   PackageDependencies deps;
   std::set<std::pair<std::string, std::string>> exposed;
@@ -286,10 +336,8 @@ PackageDependencies DependenciesOf(const Order& order,
         module != order.modules.end()) {
       deps.bundled_plugins.insert("plugins/" + FileName(module->second));
     }
-    for (const auto& [prop, value] : element.props) {
-      if (value.empty() || !IsExternalFileProp(prop)) continue;
-      if (exposed.count({element.name, prop}) > 0) continue;
-      deps.files.insert(value);
+    for (const auto& [prop, file] : FilesReadBy(catalog, element)) {
+      if (!exposed.contains({element.name, prop})) deps.files.insert(file);
     }
   }
   for (const auto& link : order.plan.links) {
@@ -326,16 +374,21 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                     made = work.path() + "/build",
                     staged = work.path() + "/package",
                     library = "lib" + manifest.name + ".so";
-  std::vector<std::string> non_runtime = {"gps/manifest.json",
-                                          "gps/dependencies.json",
-                                          "INTEGRATION.md", "example_host.cpp"};
+  const std::map<std::string, std::string> texts =
+      TextsOf(places.kit, manifest.name);
+  const Written earlier(places.folder);
+  if (auto why = ChangedByOthers(places.folder, earlier, texts)) {
+    return failed(*why);
+  }
+  std::vector<std::string> non_runtime = {
+      "gps/manifest.json", "gps/dependencies.json", kWritten, kGuide, kExample};
   for (const auto& element : order.plan.elements) {
     const auto module = order.modules.find(element.factory);
     if (module == order.modules.end()) continue;
     non_runtime.push_back("plugins/" + FileName(module->second));
   }
   non_runtime.push_back(library);
-  if (auto why = ConflictsInFreshFolder(places.folder, non_runtime)) {
+  if (auto why = ConflictsInFreshFolder(places.folder, earlier, non_runtime)) {
     return failed(*why);
   }
   if (auto why = WriteSources(source, manifest, order.plan)) {
@@ -381,10 +434,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   const doc::Shareable shown = ShownOf(order.plan);
-  const PackageDependencies deps = DependenciesOf(order, manifest);
-  std::vector<std::string> relative = {"gps/manifest.json",
-                                       "gps/dependencies.json",
-                                       "INTEGRATION.md", "example_host.cpp"};
+  const PackageDependencies deps = DependenciesOf(catalog, order, manifest);
+  std::vector<std::string> relative = {
+      "gps/manifest.json", "gps/dependencies.json", kWritten, kGuide, kExample};
   if (auto why =
           os::WriteFileAtomic(staged + "/gps/manifest.json",
                               ToJson(VisibleManifest(manifest, shown)))) {
@@ -394,15 +446,18 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                                      Dependencies(deps))) {
     return failed(*why);
   }
-  Package result{
-      places.folder + "/" + library, places.folder + "/INTEGRATION.md",
-      places.folder + "/example_host.cpp", manifest, shown.taken_out};
-  if (auto why = os::WriteFileAtomic(staged + "/INTEGRATION.md",
+  if (auto why =
+          os::WriteFileAtomic(staged + "/" + kWritten, RecordOf(texts))) {
+    return failed(*why);
+  }
+  Package result{places.folder + "/" + library, places.folder + "/" + kGuide,
+                 places.folder + "/" + kExample, manifest, shown.taken_out};
+  if (auto why = os::WriteFileAtomic(staged + "/" + kGuide,
                                      GuideText(manifest, shown))) {
     return failed(*why);
   }
-  if (auto why = os::WriteFileAtomic(staged + "/example_host.cpp",
-                                     ExampleText(manifest.name))) {
+  if (auto why =
+          os::WriteFileAtomic(staged + "/" + kExample, texts.at(kExample))) {
     return failed(*why);
   }
   for (const auto& [from, place] : files) {
