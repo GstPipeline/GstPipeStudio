@@ -54,7 +54,7 @@ Description: Build, check, measure and ship GStreamer pipelines
  A window for GStreamer and DeepStream pipelines: put elements together, see
  at once what does not fit and why, play the pipeline and see which element is
  slow, then export it as a library for other programs. Elements of one's own
- can be made from blocks, a small script or C++. AI clients can work in the
+ can be made from a small script or C++. AI clients can work in the
  open window over MCP. Everything can be done without the window too, with
  gps-check, gps-run, gps-monitor, gps-edit and others, each with --help.
 CONTROL
