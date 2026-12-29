@@ -54,12 +54,18 @@ std::string DisplayName(const SinkPadKey& key) {
   return key.element + "." + key.name;
 }
 
+std::string PadName(const std::string& template_name, int ordinal) {
+  const size_t slot = template_name.find('%');
+  if (ordinal < 0 || slot == std::string::npos) return template_name;
+  const std::string expanded =
+      ExpandSlot(template_name, static_cast<unsigned>(ordinal));
+  if (!expanded.empty() && !IsTemplateName(expanded)) return expanded;
+  // Of several slots only the pad itself knows what stands there.
+  return template_name.substr(0, slot) + std::to_string(ordinal);
+}
+
 std::string SpokenName(const SrcPadKey& key) {
-  const std::string numbered =
-      key.ordinal < 0
-          ? ""
-          : ExpandSlot(key.template_name, static_cast<unsigned>(key.ordinal));
-  return numbered.empty() ? DisplayName(key) : key.element + "." + numbered;
+  return key.element + "." + PadName(key.template_name, key.ordinal);
 }
 
 std::optional<std::pair<std::string, std::string>> SplitMember(

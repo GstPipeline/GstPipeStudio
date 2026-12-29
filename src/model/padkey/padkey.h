@@ -70,8 +70,10 @@ std::string DisplayName(const SrcPadKey& key);
 std::optional<std::pair<std::string, std::string>> SplitMember(
     const std::string& text);
 std::string DisplayName(const SinkPadKey& key);
-// "dm.audio_0": how an output is called to someone who writes no pipeline text.
-std::string SpokenName(const SrcPadKey& key);
+// How a pad is called to someone who writes no pipeline text: "audio_%u", 0 ->
+// "audio_0"; "video_%01x_%05x", 0 -> "video_0"; an Always pad's (-1) own name.
+std::string PadName(const std::string& template_name, int ordinal);
+std::string SpokenName(const SrcPadKey& key);  // "dm.audio_0"
 
 // What an unlinked pad is called outside its pipeline: a bin's ghost pad, a
 // package's port. "conv_src".

@@ -263,7 +263,8 @@ void Problems() {
             r.ms < 3000);
   GPS_CHECK(!r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "dm.audio_%u#0");
-  GPS_CHECK(Contains(r.message, "dm.audio_0 never came"));
+  GPS_CHECK(Contains(r.message, "dm.audio_0 never came") &&
+            Contains(r.message, "holds only video_0."));
   Plan n;
   n.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink")};

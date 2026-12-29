@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include "engine/verdict/verdict.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
@@ -14,10 +16,17 @@ namespace gps::engine {
 
 using End = RunResult::End;
 
-std::string MissingText(const model::SrcPadKey& pad) {
-  return model::SpokenName(pad) +
-         " never came, and a link needs it. What comes into " + pad.element +
-         " may not hold it.";
+std::string MissingText(const model::SrcPadKey& pad,
+                        const std::vector<std::string>& came) {
+  const std::string text =
+      model::SpokenName(pad) +
+      " never came, and a link needs it. What comes into " + pad.element;
+  if (came.empty()) return text + " may not hold it.";
+  std::string held;
+  for (std::size_t i = 0; i < came.size(); ++i) {
+    held += (i == 0 ? "" : i + 1 == came.size() ? " and " : ", ") + came[i];
+  }
+  return text + " holds only " + held + ".";
 }
 
 namespace {

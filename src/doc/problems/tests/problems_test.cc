@@ -128,9 +128,12 @@ int main() {
   const auto both = gps::doc::ProblemsOf(forked);  // one, with one button
   GPS_CHECK(both.size() == 1 && both[0].element == "t" && both[0].remedy &&
             WordOf(*both[0].remedy) == "Put a queue in each branch of t");
-  v.report.diagnostics = {{"d", "src_%u#1", "d.src_%u#1", false}};
+  v.report.diagnostics = {{"d", "src_%u#1", "d.src_1 never came", false}};
   p = ProblemsOf(v);
   GPS_CHECK(p.size() == 1 && p[0].element == "d" && p[0].is_error);
+  GPS_CHECK(p.size() == 1 && p[0].text == "d.src_1 never came." &&
+            p[0].Line() == p[0].text && p[0].remedy &&
+            WordThere(*p[0].remedy) == "Remove the link");
 
   std::puts("-- out of time, with nobody to blame");
   v = {};

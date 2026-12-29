@@ -33,6 +33,8 @@ std::optional<Remedy> RemedyOf(const engine::Explanation& explanation) {
   return std::nullopt;
 }
 
+Remedy RemedyOfMissing(const model::SrcPadKey& pad) { return RemoveLink{pad}; }
+
 std::optional<Remedy> Together(const std::optional<Remedy>& one,
                                const std::optional<Remedy>& other) {
   const auto* more = other ? std::get_if<PutBehind>(&*other) : nullptr;
@@ -66,6 +68,9 @@ std::string WordOf(const Remedy& remedy) {
   if (const auto* put = std::get_if<PutBehind>(&remedy)) {
     return "Put " + put->factory + " behind " + put->pad.element;
   }
+  if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
+    return "Remove the link from " + model::SpokenName(link->pad);
+  }
   const auto& set = std::get<SetTo>(remedy);
   return "Set " + set.property + " to " + set.value;
 }
@@ -74,20 +79,24 @@ std::string WordThere(const Remedy& remedy) {
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
     return "Put a " + each->factory + " in each";
   }
+  if (std::holds_alternative<RemoveLink>(remedy)) return "Remove the link";
   const auto* put = std::get_if<PutBehind>(&remedy);
   return put != nullptr ? "Put " + put->factory + " there" : WordOf(remedy);
 }
 
 bool Fits(const Remedy& remedy, const model::Graph& graph) {
+  const auto linked = [&graph](const model::SrcPadKey& pad) {
+    return std::ranges::any_of(
+        graph.links(), [&pad](const auto& link) { return link.src == pad; });
+  };
   if (const auto* put = std::get_if<PutBehind>(&remedy)) {
-    return std::ranges::any_of(graph.links(), [put](const auto& link) {
-      return link.src == put->pad;
-    });
+    return linked(put->pad);
+  }
+  if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
+    return linked(link->pad);
   }
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
-    return std::ranges::all_of(each->pads, [&](const model::SrcPadKey& pad) {
-      return Fits(PutBehind{each->factory, pad}, graph);
-    });
+    return std::ranges::all_of(each->pads, linked);
   }
   return graph.Find(std::get<SetTo>(remedy).element) != nullptr;
 }
@@ -105,6 +114,9 @@ Why Do(Editor& editor, const Remedy& remedy) {
       if (Why why = Do(editor, PutBehind{each->factory, pad})) return why;
     }
     return std::nullopt;
+  }
+  if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
+    return editor.Disconnect(link->pad.element, model::PadText(link->pad));
   }
   const auto& set = std::get<SetTo>(remedy);
   return editor.SetProperties(set.element, {{set.property, set.value}});

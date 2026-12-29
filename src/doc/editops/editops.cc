@@ -420,6 +420,12 @@ void Write(json::Writer& w, const Remedy& remedy) {
     w.Key("value").String(set->value).End();
     return;
   }
+  if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
+    w.BeginObject().Key("op").String("disconnect");
+    w.Key("src").String(link->pad.element);
+    w.Key("srcPad").String(model::PadText(link->pad)).End();
+    return;
+  }
   const auto put = [&w](const std::string& factory, const model::SrcPadKey& pad,
                         bool before_caps) {
     w.BeginObject().Key("op").String("add_after");

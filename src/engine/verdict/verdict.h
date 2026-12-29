@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "engine/api/api.h"
 #include "gst/pipeline/pipeline.h"
@@ -23,7 +24,9 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& snapshot, bool started);
 std::optional<RunResult> EndOf(const gst::BusEvent& event,
                                const gst::Snapshot& snapshot);
 
-std::string MissingText(const model::SrcPadKey& pad);  // "e.p never came, ..."
+// "e.p never came, ...". came: the outputs of e that did, by their names.
+std::string MissingText(const model::SrcPadKey& pad,
+                        const std::vector<std::string>& came = {});
 
 }  // namespace gps::engine
 

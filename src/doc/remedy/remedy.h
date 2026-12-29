@@ -33,11 +33,17 @@ struct SetTo {
   std::string element, property, value;
   bool operator==(const SetTo&) const = default;
 };
-using Remedy = std::variant<PutBehind, PutEach, SetTo>;
+struct RemoveLink {
+  model::SrcPadKey pad;  // it leaves there
+  bool operator==(const RemoveLink&) const = default;
+};
+using Remedy = std::variant<PutBehind, PutEach, SetTo, RemoveLink>;
 
 // nullopt: no single edit is known to help.
 std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic);
 std::optional<Remedy> RemedyOf(const engine::Explanation& explanation);
+// For a link that needs a pad which never came.
+Remedy RemedyOfMissing(const model::SrcPadKey& pad);
 // Of two diagnostics that say the same of one element's outputs: both.
 std::optional<Remedy> Together(const std::optional<Remedy>& one,
                                const std::optional<Remedy>& other);

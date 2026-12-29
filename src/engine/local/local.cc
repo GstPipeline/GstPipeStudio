@@ -339,6 +339,19 @@ void Mark(const model::Plan& plan, Report& r) {
   }
 }
 
+// The outputs of the element that came while it played, by their names.
+std::vector<std::string> CameFrom(const std::string& element,
+                                  const std::vector<PadReport>& pads) {
+  std::vector<std::string> came;
+  for (const PadReport& p : pads) {
+    if (p.is_src && p.element == element &&
+        p.presence == model::PadPresence::kSometimes) {
+      came.push_back(p.pad);
+    }
+  }
+  return came;
+}
+
 const char* SettledText(policy::Settled s) {
   switch (s) {
     case policy::Settled::kPart:
@@ -574,16 +587,18 @@ Report LocalEngine::Validate(const model::Plan& plan,
                 : Diagnostic{f.src.element, model::PadText(f.src),
                              RefusalText(f), true, f.between, f.before_caps});
       }
-      for (const model::SrcPadKey& m : snap.missing_pads) {
-        r.diagnostics.push_back(
-            {m.element, model::PadText(m), model::DisplayName(m), false});
-      }
-      if (r.status == Status::kPadMissing) {
-        r.message = MissingText(r.missing.front());
-        r.error_element.clear();
-      }
       for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
+      }
+      for (const model::SrcPadKey& m : snap.missing_pads) {
+        r.diagnostics.push_back({m.element, model::PadText(m),
+                                 MissingText(m, CameFrom(m.element, r.pads)),
+                                 false});
+      }
+      if (r.status == Status::kPadMissing) {
+        const model::SrcPadKey& first = r.missing.front();
+        r.message = MissingText(first, CameFrom(first.element, r.pads));
+        r.error_element.clear();
       }
       if (r.status == Status::kOk) {
         for (Diagnostic& d : RedundantCopies(plan, r.pads)) {

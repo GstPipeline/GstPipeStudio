@@ -56,6 +56,10 @@ int main() {
   const gst::BusEvent error{Kind::kError, "k", "words", "k: words"};
   Check(engine::EndOf(error, {}), End::kError, "k: words", "k");
   Check(engine::EndOf(error, s), End::kError, "dm.audio_0 never came", "dm");
+  GPS_CHECK(engine::MissingText({"dm", "subtitle_%u", 0},
+                                {"video_0", "audio_0", "audio_1"})
+                .ends_with("What comes into dm holds only video_0, audio_0 and "
+                           "audio_1."));
   Check(engine::EndOf({Kind::kEos, "", "", ""}, {}), End::kEos, "", "");
   for (Kind k : {Kind::kWarning, Kind::kAsyncDone, Kind::kUnknownData}) {
     GPS_CHECK(!engine::EndOf({k, "e", "t", "m"}, s));

@@ -21,13 +21,19 @@ namespace {
 
 using Status = engine::Report::Status;
 
+// "scale cannot be linked", "scale.src_0 never came".
+bool BeginsWith(const std::string& text, const std::string& name) {
+  return !name.empty() &&
+         (text.starts_with(name + " ") || text.starts_with(name + "."));
+}
+
 // A sentence: a big letter first, a full stop last. One that begins with a
 // name, the element's or that of one not installed, keeps it as it is.
 std::string Sentence(std::string text, const std::string& element = "",
                      const std::vector<os::Absent>& absent = {}) {
   if (text.empty()) return text;
   const auto begins = [&text](const std::string& name) {
-    return !name.empty() && text.starts_with(name + " ");
+    return BeginsWith(text, name);
   };
   if (!begins(element) &&
       std::ranges::none_of(absent, begins, &os::Absent::element)) {
@@ -59,6 +65,15 @@ std::optional<Remedy> RemedyAt(const engine::Report& r,
   return std::nullopt;
 }
 
+// What the engine says of one that never came.
+std::string MissingSaid(const engine::Report& r, const model::SrcPadKey& pad) {
+  const auto said =
+      std::ranges::find_if(r.diagnostics, [&pad](const engine::Diagnostic& d) {
+        return d.element == pad.element && d.pad == model::PadText(pad);
+      });
+  return said != r.diagnostics.end() ? said->message : r.message;
+}
+
 // One command for all that is not installed, if this says it of a part.
 std::string CommandFor(const std::string& message,
                        const std::vector<os::Absent>& absent) {
@@ -75,7 +90,7 @@ bool SameThing(const Problem& a, const Problem& b) {
 }  // namespace
 
 std::string Problem::Line() const {
-  const bool named = element.empty() || text.starts_with(element + " ");
+  const bool named = element.empty() || BeginsWith(text, element);
   std::string line = named ? text : element + ": " + text;
   std::ranges::replace(line, '\n', ' ');
   return line;
@@ -111,10 +126,10 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
     told.insert(link.sink.element);
   }
   for (const model::SrcPadKey& pad : r.missing) {
-    add({pad.element,
-         "Never made " + model::SpokenName(pad) +
-             ", which something is linked to. Its input may have no such part.",
-         ""});
+    Problem p{pad.element, Sentence(MissingSaid(r, pad), pad.element), ""};
+    p.remedy = RemedyOfMissing(pad);
+    p.pad = model::PadText(pad);
+    add(std::move(p));
     told.insert(pad.element);
   }
   for (const engine::Diagnostic& d : r.diagnostics) {

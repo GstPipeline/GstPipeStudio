@@ -47,7 +47,9 @@ int main() {
   GPS_CHECK_EQ(DisplayName(SrcPadKey{"dm", "audio_%u", 0}),
                std::string("dm.audio_%u#0"));
   GPS_CHECK_EQ(SpokenName(SrcPadKey{"dm", "audio_%u", 0}), "dm.audio_0");
-  GPS_CHECK_EQ(SpokenName(SrcPadKey{"dm", "p_%s", 1}), "dm.p_%s#1");
+  GPS_CHECK_EQ(SpokenName(SrcPadKey{"dm", "p_%s", 1}), "dm.p_1");
+  GPS_CHECK_EQ(SpokenName(SrcPadKey{"dm", "video_%01x_%05x", 0}), "dm.video_0");
+  GPS_CHECK_EQ(SpokenName(SrcPadKey{"wav", "src", 0}), "wav.src");
   GPS_CHECK_EQ(SpokenName(SrcPadKey{"v", "src", -1}), "v.src");
   GPS_CHECK_EQ(DisplayName(SinkPadKey{"mix", "sink_%u"}),
                std::string("mix.sink_%u"));

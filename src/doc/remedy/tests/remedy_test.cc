@@ -18,6 +18,7 @@ using gps::doc::Editor;
 using gps::doc::PutBehind;
 using gps::doc::Remedy;
 using gps::doc::RemedyOf;
+using gps::doc::RemedyOfMissing;
 using gps::doc::SetTo;
 using gps::model::Graph;
 
@@ -61,6 +62,19 @@ int main() {
   GPS_CHECK_EQ(WordThere(both), "Put a queue in each");
   GPS_CHECK(!Fits(both, f));  // v1 has no link at "other"
   GPS_CHECK_EQ(FactoriesOf(both).size(), 1u);
+
+  std::puts("-- a link from an output that never came: it goes");
+  Graph lost;
+  lost.Add(Graph::Element{"v1", "v1", "", {}, {}, {}});
+  lost.Add(Graph::Element{"queue", "queue", "", {}, {}, {}});
+  lost.Add(Graph::Link{{"v1", "sub_%u", 0}, {"queue", "sink"}, "", {}});
+  const Remedy off = RemedyOfMissing({"v1", "sub_%u", 0});
+  GPS_CHECK_EQ(WordOf(off), "Remove the link from v1.sub_0");
+  GPS_CHECK_EQ(WordThere(off), "Remove the link");
+  GPS_CHECK(Fits(off, lost) && !Fits(off, f) && FactoriesOf(off).empty());
+  Editor there(lost, engine);
+  GPS_CHECK(!Do(there, off));
+  GPS_CHECK(lost.links().empty() && lost.elements().size() == 2);
 
   std::puts("-- nothing is known to help, or it is not in this document");
   d.between.clear();
