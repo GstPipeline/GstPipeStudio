@@ -1,30 +1,30 @@
 # Install it
 
-GstPipeStudio runs on Ubuntu 22.04 and 24.04, on ordinary PCs (x86_64) and on ARM (aarch64). An NVIDIA Jetson is an ARM
+GstPipeStudio runs on Ubuntu 22.04, 24.04 and 26.04, on ordinary PCs (x86_64) and on ARM (aarch64). An NVIDIA Jetson is an ARM
 computer too; nobody has told us yet how it goes there, so [yours may be the first report](https://github.com/GstPipeline/GstPipeStudio/issues/new/choose).
 
 ## The package
 
-Take the file for your Ubuntu from the [newest release](https://github.com/GstPipeline/GstPipeStudio/releases/latest) and install it:
+One file, the same for every one of these Ubuntus:
+
+| Your computer | Download |
+|---|---|
+| PC (Intel or AMD) | [GstPipeStudio-x86_64.deb](https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-x86_64.deb) |
+| ARM | [GstPipeStudio-aarch64.deb](https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-aarch64.deb) |
+
+Not sure which? `uname -m` tells. Then, in the folder the file is in:
 
 ```sh
-sudo apt install ./GstPipeStudio-22.04-x86_64.deb
+sudo apt install ./GstPipeStudio-x86_64.deb
 gstpipestudio
 ```
+
+You would rather click? Open the file with Ubuntu's app store and press **Install**. GstPipeStudio is then among your apps.
 
 This guide is about version 1.1. An older package lacks most of the commands in it; the release's page says which version it has.
 
 `apt` brings GStreamer and its usual elements with it. The program itself carries the Qt it needs, so nothing else changes on your computer.
-
-| Your computer | The file |
-|---|---|
-| Ubuntu 22.04, PC | `GstPipeStudio-22.04-x86_64.deb` |
-| Ubuntu 24.04, PC | `GstPipeStudio-24.04-x86_64.deb` |
-| Ubuntu 22.04, ARM | `GstPipeStudio-22.04-aarch64.deb` |
-| Ubuntu 24.04, ARM | `GstPipeStudio-24.04-aarch64.deb` |
-
-`lsb_release -r` tells your Ubuntu, `uname -m` the kind of computer. Debian and Mint often take the file of the Ubuntu they are built on;
-we do not test that.
+A compiler is needed only to make elements and libraries of your own; `gps-doctor check` gives you the command for it.
 
 > apt may say *Download is performed unsandboxed as root*. That is a note, not an error: it could not hand the file in your home folder to
 > its own helper, and read it itself.

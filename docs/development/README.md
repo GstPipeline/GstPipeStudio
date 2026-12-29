@@ -71,8 +71,11 @@ of these.
 ## Make a package
 
 ```sh
-CMAKE_PREFIX_PATH="$HOME/Qt/6.8.3" scripts/make_deb.sh    # build-deb/GstPipeStudio-<ubuntu>-<arch>.deb
+CMAKE_PREFIX_PATH="$HOME/Qt/6.8.3" scripts/make_deb.sh    # build-deb/GstPipeStudio-<arch>.deb
+tests/package/package_test.sh build-deb/GstPipeStudio-x86_64.deb 24.04    # install it on a clean Ubuntu and use it
 ```
+
+A package fits the Ubuntu it is made on and every newer one. A release's is made on 22.04 and tried on 22.04, 24.04 and 26.04.
 
 The package is for the Ubuntu it is made on.
 

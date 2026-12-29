@@ -45,14 +45,16 @@ And when you need more:
 
 ## Install
 
-Ubuntu 22.04 and 24.04, on a PC or on ARM. Take the [newest package](https://github.com/GstPipeline/GstPipeStudio/releases/latest) for yours:
+One file for Ubuntu 22.04, 24.04 and 26.04:
+[download it for a PC](https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-x86_64.deb)
+([for ARM](https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-aarch64.deb)), then in the folder it is in:
 
 ```sh
-sudo apt install ./GstPipeStudio-22.04-x86_64.deb
+sudo apt install ./GstPipeStudio-x86_64.deb
 gstpipestudio
 ```
 
-[Which file is mine, and how to build it yourself](docs/guide/install.md).
+[More about installing, and how to build it yourself](docs/guide/install.md).
 
 Each package is installed and used on a clean system before it is released. No account, no tracking, and it works offline.
 

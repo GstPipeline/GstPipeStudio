@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# make_deb.sh – makes <build>/GstPipeStudio-<ubuntu>-<arch>.deb for the Ubuntu it runs on, and tries every program in it.
+# make_deb.sh – makes <build>/GstPipeStudio-<arch>.deb and tries every program in it.
 #
 #   scripts/make_deb.sh
 #
+# The package is for the Ubuntu it is made on and every newer one, so a release is made on the oldest: 22.04.
 # Run it where Qt 6 is (docker/dev.sh, CI). GPS_BUILD: its build folder (build-deb). GPS_DEB_VERSION: the package's
 # version (that of CMakeLists.txt), for example 1.1.0~rc1. GPS_JOBS: how many compilers at once (4).
 # tests/package/package_test.sh then installs the package on a clean Ubuntu and uses it.
@@ -12,7 +13,7 @@ BUILD=${GPS_BUILD:-build-deb}
 STAGE="$PWD/$BUILD/stage"
 PROJECT_VERSION="$(sed -n 's/^project(GstPipeStudio VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 VERSION="${GPS_DEB_VERSION:-$PROJECT_VERSION}"
-NAME="GstPipeStudio-$(. /etc/os-release && echo "$VERSION_ID")-$(uname -m).deb"
+NAME="GstPipeStudio-$(uname -m).deb"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -46,8 +47,8 @@ Section: video
 Priority: optional
 Homepage: https://gstpipeline.github.io/GstPipeStudio/
 Depends: gstreamer1.0-plugins-base (>= 1.20), $LIBS
-Recommends: gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, gstreamer1.0-x, gstreamer1.0-gl, gstreamer1.0-alsa, gstreamer1.0-tools, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
-Suggests: xdg-desktop-portal
+Recommends: gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, gstreamer1.0-x, gstreamer1.0-gl, gstreamer1.0-alsa, gstreamer1.0-tools
+Suggests: xdg-desktop-portal, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
 Conflicts: gstpipestudio-v3
 Replaces: gstpipestudio-v3
 Description: Build, check, measure and ship GStreamer pipelines
@@ -59,6 +60,7 @@ Description: Build, check, measure and ship GStreamer pipelines
  gps-check, gps-run, gps-monitor, gps-edit and others, each with --help.
 CONTROL
 (cd "$STAGE" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$STAGE/DEBIAN/md5sums"
+# Suggests: only who makes elements or libraries needs a compiler; gps-doctor and the window say how to get it.
 dpkg-deb --root-owner-group -Zxz --build "$STAGE" "$WORK/$NAME" >/dev/null
 
 # What is handed on is what was tried: the package taken apart, every file whole, every library found, every program started.

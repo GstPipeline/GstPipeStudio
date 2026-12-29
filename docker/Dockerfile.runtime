@@ -11,8 +11,8 @@ RUN ADD=/opt/nvidia/deepstream/deepstream/user_additional_install.sh; \
     if [ -f "$ADD" ]; then bash "$ADD" && rm -rf /var/lib/apt/lists/*; fi
 
 COPY build-deb/*.deb /packages/
-RUN . /etc/os-release && DEB="/packages/GstPipeStudio-${VERSION_ID}-$(uname -m).deb" && \
-    { [ -f "$DEB" ] || { echo "This image is Ubuntu ${VERSION_ID}: put its package, ${DEB##*/}, into build-deb/." >&2; exit 1; }; } && \
+RUN DEB="/packages/GstPipeStudio-$(uname -m).deb" && \
+    { [ -f "$DEB" ] || { echo "Put this computer's package, ${DEB##*/}, into build-deb/." >&2; exit 1; }; } && \
     apt-get update && \
     apt-get install -y --no-install-recommends "$DEB" ca-certificates \
         gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav \
