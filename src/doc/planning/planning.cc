@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -13,6 +14,8 @@
 
 #include "doc/conffile/conffile.h"
 #include "doc/templates/templates.h"
+#include "engine/api/api.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
@@ -113,6 +116,17 @@ SelectedPlan SelectPlayed(
   return {std::move(reached), std::move(left)};
 }
 
+SelectedPlan SelectPlayed(const model::Plan& whole, engine::Catalog& catalog) {
+  return SelectPlayed(whole, [&, known = std::map<std::string, bool>()](
+                                 const std::string& factory) mutable {
+    const auto it = known.find(factory);
+    if (it != known.end()) return it->second;
+    const auto answer = catalog.Factory(factory);
+    const auto* info = std::get_if<model::FactoryInfo>(&answer);
+    return known[factory] = !info || info->entry.is_source;
+  });
+}
+
 std::variant<SelectedPlan, std::string> SelectOnly(
     const model::Plan& whole, const std::vector<std::string>& names) {
   std::set<std::string> chosen;
@@ -147,6 +161,14 @@ std::variant<SelectedPlan, std::string> SelectOnly(
     if (chosen.contains(p.element)) selected.plan.params.push_back(p);
   }
   return selected;
+}
+
+std::variant<SelectedPlan, std::string> SelectTarget(
+    const model::Plan& whole, engine::Catalog& catalog, bool played,
+    const std::vector<std::string>& only) {
+  if (played) return SelectPlayed(whole, catalog);
+  if (!only.empty()) return SelectOnly(whole, only);
+  return SelectedPlan{whole, {}};
 }
 
 }  // namespace gps::doc

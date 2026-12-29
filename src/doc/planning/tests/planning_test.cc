@@ -7,6 +7,7 @@
 #include <variant>
 #include <vector>
 
+#include "engine/api/tests/fake.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "testing/check.h"
@@ -125,5 +126,22 @@ int main() {
       doc::SelectOnly(harness_plan, {"missing"})));
   GPS_CHECK(
       std::holds_alternative<std::string>(doc::SelectOnly(harness_plan, {""})));
+
+  // SelectTarget dispatches --played, --only, and whole via engine::Catalog.
+  gps::testing::FakeEngine fake;
+  fake.Knows("videotestsrc", "<src");
+  fake.Knows("compositor", "sink|<src");
+  fake.Knows("fakesink", "sink|");
+  const auto via_played = doc::SelectTarget(loose_plan, fake, true, {});
+  GPS_CHECK(std::holds_alternative<doc::SelectedPlan>(via_played));
+  GPS_CHECK(std::get<doc::SelectedPlan>(via_played).plan == p);
+  GPS_CHECK(std::get<doc::SelectedPlan>(via_played).left ==
+            std::vector<std::string>({"mix", "far"}));
+  const auto via_only = doc::SelectTarget(harness_plan, fake, false, {"f"});
+  GPS_CHECK(std::holds_alternative<doc::SelectedPlan>(via_only) &&
+            std::get<doc::SelectedPlan>(via_only).plan.elements.size() == 1U);
+  const auto whole_target = doc::SelectTarget(harness_plan, fake, false, {});
+  GPS_CHECK(std::holds_alternative<doc::SelectedPlan>(whole_target) &&
+            std::get<doc::SelectedPlan>(whole_target).plan == harness_plan);
   return gps::testing::Finish("planning_test");
 }

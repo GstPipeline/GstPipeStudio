@@ -24,7 +24,7 @@
 #include "ui/canvas/canvas.h"
 #include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
-#include "ui/zoombar/zoombar.h"
+#include "ui/stage/zoom_bar.h"
 
 namespace gps::ui {
 namespace {

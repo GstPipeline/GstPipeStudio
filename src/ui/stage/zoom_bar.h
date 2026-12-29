@@ -1,8 +1,7 @@
-// zoombar.h – how large the pipeline is seen, told and changed with a press.
-// Secret: its four buttons: smaller, life size, larger, all of it.
+// zoom_bar.h – how large the pipeline is seen, told and changed with a press.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_UI_ZOOMBAR_ZOOMBAR_H_
-#define GPS_UI_ZOOMBAR_ZOOMBAR_H_
+#ifndef GPS_UI_STAGE_ZOOM_BAR_H_
+#define GPS_UI_STAGE_ZOOM_BAR_H_
 
 #include <QFrame>
 
@@ -23,4 +22,4 @@ class ZoomBar : public QFrame {
 
 }  // namespace gps::ui
 
-#endif  // GPS_UI_ZOOMBAR_ZOOMBAR_H_
+#endif  // GPS_UI_STAGE_ZOOM_BAR_H_

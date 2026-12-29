@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,7 +25,6 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
-#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/clock/clock.h"
@@ -183,21 +181,10 @@ int main(int argc, char** argv) {
     os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
   }
   engine::LocalEngine engine;
-  model::Plan plan = std::move(std::get<model::Plan>(planned));
-  if (played) {
-    plan = doc::SelectPlayed(plan, [&, known = std::map<std::string, bool>()](
-                                       const std::string& factory) mutable {
-             const auto it = known.find(factory);
-             if (it != known.end()) return it->second;
-             const auto answer = engine.Factory(factory);
-             const auto* info = std::get_if<model::FactoryInfo>(&answer);
-             return known[factory] = !info || info->entry.is_source;
-           }).plan;
-  } else if (!only.empty()) {
-    auto picked = doc::SelectOnly(plan, only);
-    if (auto* bad = std::get_if<std::string>(&picked)) return Usage(out, *bad);
-    plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
-  }
+  auto picked =
+      doc::SelectTarget(std::get<model::Plan>(planned), engine, played, only);
+  if (auto* bad = std::get_if<std::string>(&picked)) return Usage(out, *bad);
+  const model::Plan plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
   const auto print = std::make_shared<Print>(out, path, plan);
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =

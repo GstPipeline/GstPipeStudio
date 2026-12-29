@@ -1,6 +1,6 @@
-// zoombar.cc – see zoombar.h.
+// zoom_bar.cc – see zoom_bar.h.
 // SPDX-License-Identifier: MIT
-#include "ui/zoombar/zoombar.h"
+#include "ui/stage/zoom_bar.h"
 
 #include <cmath>
 

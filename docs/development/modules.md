@@ -168,7 +168,6 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.help`](../../src/ui/help) | 4 | What the Help menu opens. | The web pages' addresses, and how each answer is shown: a window of its own over the main one. |
 | [`ui.history`](../../src/ui/history) | 4 | A document's earlier versions, listed, to go back to one. | How a version is shown (its time as people say it, and what the save after it did), and how one is chosen. |
 | [`ui.inspector`](../../src/ui/inspector) | 9 | What is selected, with its properties to look at and change. | How it is headed, searched and listed, and that a row that is being worked on stays where it is while the document answers. |
-| [`ui.installrow`](../../src/ui/installrow) | 2 | The command that brings what is missing, and a button that copies it. | How it is shown and that it only copies: the studio installs nothing. |
 | [`ui.linkart`](../../src/ui/linkart) | 2 | How a link of a pipeline looks. | Its line, the dashes that go along it while something passes, how near it is touched, and where its words stand (above its longest level piece). |
 | [`ui.look`](../../src/ui/look) | 8 | Which icon and which colour stand for what the rules name. | The sign of each kind of element and of each tone; the same in the lists, on the canvas, in the bars and in the inspector. |
 | [`ui.menus`](../../src/ui/menus) | 2 | The window's menus. | What is in which menu and in which order (a table), and how a command becomes an action: its words, its keys, whether it is on, why not. |
@@ -184,7 +183,6 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.topbar`](../../src/ui/topbar) | 9 | The bar over the window: the menus, the search, how the pipeline is, Check, Run and Stop, and the window's own buttons. | How its buttons follow their commands, that Stop stands where Run does while something plays, and what the bar leaves out when the window is narrow. |
 | [`ui.trialview`](../../src/ui/trialview) | 7 | The picture before and after a custom element, moving. | How the two are shown side by side in step, and what is said beside them. |
 | [`ui.window`](../../src/ui/window) | 16 | The main window: what is open, a tab each, and what is around it. | How the parts are put together (the bar on top, the panel on the left, the tabs), which command is on (commands' rules from the window's and the front tab's state), which tab a file opens in, and when a tab or the window may close. |
-| [`ui.zoombar`](../../src/ui/zoombar) | 12 | How large the pipeline is seen, told and changed with a press. | Its four buttons: smaller, life size, larger, all of it. |
 
 ## Computer
 

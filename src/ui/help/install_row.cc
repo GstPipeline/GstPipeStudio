@@ -1,6 +1,6 @@
-// installrow.cc – see installrow.h.
+// install_row.cc – see install_row.h.
 // SPDX-License-Identifier: MIT
-#include "ui/installrow/installrow.h"
+#include "ui/help/install_row.h"
 
 #include <string>
 

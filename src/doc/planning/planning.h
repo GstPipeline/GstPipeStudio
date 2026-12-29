@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 
@@ -54,11 +55,19 @@ struct SelectedPlan {
 SelectedPlan SelectPlayed(
     const model::Plan& whole,
     const std::function<bool(const std::string& factory)>& is_source);
+// The same, asking catalog which factories are sources (an unknown factory is
+// kept so validation reports it).
+SelectedPlan SelectPlayed(const model::Plan& whole, engine::Catalog& catalog);
 
 // Only the named elements (each item may be comma-separated), their links and
 // their parameters; the string says why not.
 std::variant<SelectedPlan, std::string> SelectOnly(
     const model::Plan& whole, const std::vector<std::string>& names);
+
+// Target subgraph selected by CLI/session flags: --played, --only, or whole.
+std::variant<SelectedPlan, std::string> SelectTarget(
+    const model::Plan& whole, engine::Catalog& catalog, bool played,
+    const std::vector<std::string>& only);
 
 }  // namespace gps::doc
 

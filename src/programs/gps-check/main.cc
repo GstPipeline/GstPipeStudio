@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <map>
 #include <string>
 #include <utility>
 #include <variant>
@@ -22,7 +21,6 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
-#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
@@ -145,25 +143,14 @@ int main(int argc, char** argv) {
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
   const engine::CancelToken cancel(os::StopRequested);
-  doc::SelectedPlan selected{std::move(std::get<model::Plan>(planned)), {}};
-  if (played) {
-    selected = doc::SelectPlayed(
-        selected.plan, [&, known = std::map<std::string, bool>()](
-                           const std::string& factory) mutable {
-          const auto it = known.find(factory);
-          if (it != known.end()) return it->second;
-          const auto answer = engine.Factory(factory);
-          const auto* info = std::get_if<model::FactoryInfo>(&answer);
-          return known[factory] = !info || info->entry.is_source;
-        });
-  } else if (!only.empty()) {
-    auto picked = doc::SelectOnly(selected.plan, only);
-    if (auto* bad = std::get_if<std::string>(&picked)) {
-      Failed(out, *bad);
-      return 0;
-    }
-    selected = std::move(std::get<doc::SelectedPlan>(picked));
+  auto picked =
+      doc::SelectTarget(std::get<model::Plan>(planned), engine, played, only);
+  if (auto* bad = std::get_if<std::string>(&picked)) {
+    Failed(out, *bad);
+    return 0;
   }
+  const doc::SelectedPlan selected =
+      std::move(std::get<doc::SelectedPlan>(picked));
   const model::Plan& plan = selected.plan;
   engine::Report hangs;  // an element may, as it starts and as it ends
   hangs.status = engine::Report::Status::kTimeout;

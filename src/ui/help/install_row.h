@@ -1,9 +1,8 @@
-// installrow.h – the command that brings what is missing, and a button that
+// install_row.h – the command that brings what is missing, and a button that
 // copies it.
-// Secret: how it is shown and that it only copies: the studio installs nothing.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_UI_INSTALLROW_INSTALLROW_H_
-#define GPS_UI_INSTALLROW_INSTALLROW_H_
+#ifndef GPS_UI_HELP_INSTALL_ROW_H_
+#define GPS_UI_HELP_INSTALL_ROW_H_
 
 #include <string>
 
@@ -29,4 +28,4 @@ class InstallRow : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_UI_INSTALLROW_INSTALLROW_H_
+#endif  // GPS_UI_HELP_INSTALL_ROW_H_

@@ -20,27 +20,12 @@
 #include "doc/versions/versions.h"
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
-#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 
 namespace gps::doc {
 namespace {
-
-// The part of whole a source leads to; an element that is not installed is
-// played, to hear it. All of it when there is no source: that is a part, which
-// the engine looks at as one.
-SelectedPlan PlayedSelection(const model::Plan& whole, engine::Engine& engine) {
-  return SelectPlayed(whole, [&, known = std::map<std::string, bool>()](
-                                 const std::string& factory) mutable {
-    const auto it = known.find(factory);
-    if (it != known.end()) return it->second;
-    const auto answer = engine.Factory(factory);
-    const auto* info = std::get_if<model::FactoryInfo>(&answer);
-    return known[factory] = !info || info->entry.is_source;
-  });
-}
 
 constexpr std::string_view kConf = ".conf";
 constexpr size_t kKnownPlans = 8;  // undo goes back to a few of them
@@ -318,7 +303,7 @@ std::map<std::string, std::string> Session::Owners() const {
 std::variant<model::Plan, std::string> Session::PlayedPlan() const {
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
-  return PlayedSelection(std::get<model::Plan>(planned), engine_).plan;
+  return SelectPlayed(std::get<model::Plan>(planned), engine_).plan;
 }
 
 std::variant<ValidationJob, std::string> Session::StartValidation(
@@ -326,7 +311,7 @@ std::variant<ValidationJob, std::string> Session::StartValidation(
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
   const model::Plan& whole = std::get<model::Plan>(planned);
-  SelectedPlan selected = PlayedSelection(whole, engine_);
+  SelectedPlan selected = SelectPlayed(whole, engine_);
   ValidationJob job{history_.at(),
                     std::move(selected.plan),
                     std::move(selected.left),
