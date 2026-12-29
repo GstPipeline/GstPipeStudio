@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""make_brand.py – draws the mark, its icons and the picture a link to the
-website is shown with.
+"""make_brand.py – draws the mark, its icons and the pictures a link to the
+website, the repository and the organization are shown with.
 
 Usage: python3 scripts/make_brand.py
 Needs CairoSVG and Pillow. The play button and its output pad match the
@@ -93,6 +93,70 @@ def social():
   return image.resize((1200, 630), Image.LANCZOS)
 
 
+# The pipelines behind the name: row by row, each element with its middle and
+# those it leads to.
+BEHIND = {
+    'v4l2src': (100, 62, ['videoconvert']),
+    'videoconvert': (330, 112, ['tee']),
+    'tee': (560, 62, ['queue', 'queue ']),
+    'queue': (790, 40, ['x264enc']),
+    'x264enc': (1000, 40, ['filesink']),
+    'filesink': (1200, 90, []),
+    'queue ': (790, 130, ['compositor']),
+    'compositor': (1010, 150, ['autovideosink']),
+    'autovideosink': (1200, 190, []),
+    'rtspsrc': (100, 540, ['rtph264depay']),
+    'rtph264depay': (330, 580, ['nvv4l2decoder']),
+    'nvv4l2decoder': (560, 580, ['nvstreammux']),
+    'nvurisrcbin': (330, 480, ['nvstreammux']),
+    'nvstreammux': (790, 530, ['nvinfer']),
+    'nvinfer': (1000, 500, ['appsink']),
+    'appsink': (1200, 560, []),
+}
+
+
+def poster():
+  """What a link to the repository is shown with: 1280 x 640. GitHub takes it
+  by hand only, under Settings > General > Social preview."""
+  ground, panel, line = '#111214', '#141618', '#2b2f34'
+  text, muted, quiet, wire = '#f1f2f4', '#b4bac2', '#565c64', '#34500f'
+  fine, width, height = 2, 1280, 640
+  image = Image.new('RGB', (width * fine, height * fine), ground)
+  draw = ImageDraw.Draw(image)
+
+  def font(name, size):
+    return ImageFont.truetype(str(FONTS / f'{name}.woff2'), size * fine)
+
+  half, high = 78, 20
+  for x, y1, following in BEHIND.values():
+    for then in following:
+      x1, x2, y2 = x + half, BEHIND[then][0] - half, BEHIND[then][1]
+      turn = x2 - 22
+      draw.line([(x * fine, y * fine) for x, y in
+                 ((x1, y1), (turn, y1), (turn, y2), (x2, y2))],
+                fill=wire, width=2 * fine, joint='curve')
+  for name, (x, y, _) in BEHIND.items():
+    draw.rounded_rectangle([(x - half) * fine, (y - high) * fine,
+                            (x + half) * fine, (y + high) * fine],
+                           radius=8 * fine, fill=panel, outline=line,
+                           width=2 * fine)
+    draw.text((x * fine, y * fine), name.strip(), fill=quiet, anchor='mm',
+              font=font('mono-regular', 15))
+
+  words, says = 'GstPipeStudio', 'GStreamer pipelines you can see.'
+  name_font, tile, gap = font('sans-semibold', 112), 124, 30
+  wide = draw.textlength(words, font=name_font) / fine
+  left = (width - wide - tile - gap) / 2
+  middle = height / 2 - 26
+  big = mark(tile * fine)
+  image.paste(big, (round(left * fine), round((middle - tile / 2) * fine)), big)
+  draw.text(((left + tile + gap) * fine, (middle + 38) * fine), words,
+            font=name_font, fill=text, anchor='ls')
+  draw.text((width / 2 * fine, (middle + 122) * fine), says,
+            font=font('sans-medium', 40), fill=muted, anchor='ms')
+  return image.resize((width, height), Image.LANCZOS)
+
+
 def main():
   svg = mark_svg()
   (LOGO / 'gstpipestudio.svg').write_text(svg)
@@ -102,6 +166,7 @@ def main():
     mark(size).save(ICONS / f'{size}x{size}/apps/gstpipestudio.png',
                     optimize=True)
   social().save(MEDIA / 'social.png', optimize=True)
+  poster().save(MEDIA / 'repository.png', optimize=True)
 
 
 if __name__ == '__main__':
