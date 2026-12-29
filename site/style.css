@@ -117,8 +117,8 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .exhibit { margin: 32px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
 .exhibit.pair { display: grid; grid-template-columns: minmax(0, 1fr); }
 .exhibit .same { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
-@media (min-width: 860px) { .exhibit.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exhibit.pair > .same + * + * { border-left: 1px solid var(--line); } }
-@media (max-width: 859px) { .exhibit.pair > .same + * + * { border-top: 1px solid var(--line); } }
+@media (min-width: 860px) { .exhibit.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exhibit.pair > :not(.same) + * { border-left: 1px solid var(--line); } }
+@media (max-width: 859px) { .exhibit.pair > :not(.same) + * { border-top: 1px solid var(--line); } }
 .exhibit figcaption, .exhibit h3 { font-size: .875rem; font-weight: 500; letter-spacing: 0; color: var(--muted); padding: 14px 20px 0; }
 .exhibit pre { margin: 0; padding: 10px 20px 20px; border: 0; background: none; font-size: .875rem; line-height: 1.6; overflow-x: auto; }
 .exhibit .finding { margin: 0; padding: 14px 20px 22px; font-size: 1.12rem; line-height: 1.5; }
@@ -130,16 +130,6 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .exhibit.film figcaption { padding: 12px 20px 14px; border-top: 1px solid var(--line); }
 .wrong { color: var(--error); }
 
-.numbers { width: 100%; border-collapse: collapse; font-size: .96875rem; }
-.numbers th, .numbers td { text-align: left; padding: 11px 20px; border-top: 1px solid var(--line); font-weight: 400; white-space: nowrap; }
-.numbers thead th { border-top: 0; color: var(--muted); font-size: .875rem; }
-.numbers tbody th { font-weight: 500; }
-.numbers .bar { display: inline-block; vertical-align: middle; width: 150px; height: 6px; border-radius: 3px; margin-left: 12px; background: var(--raised); }
-.numbers .bar i { display: block; height: 100%; border-radius: 3px; background: var(--strong); }
-.numbers .slow .bar i { background: var(--warning); }
-.numbers .slow th, .numbers .slow td { color: var(--text); background: color-mix(in srgb, var(--warning) 11%, transparent); }
-.said-first { margin: 0; padding: 18px 20px; font-size: 1.12rem; font-weight: 500; border-bottom: 1px solid var(--line); }
-
 /* one thing in several ways */
 .tabs { display: flex; gap: 2px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tabs button { font: 500 .9375rem/1.2 var(--sans); color: var(--muted); background: none; border: 0; padding: 10px 12px 12px; cursor: pointer; white-space: nowrap; }
@@ -147,11 +137,6 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .tab { min-height: 214px; }
 .tab[hidden] { display: none; }
 .tab pre { padding-top: 18px; }
-
-.blocks { padding: 22px 20px 26px; font-size: .9375rem; font-weight: 500; line-height: 1.3; color: #fff; overflow-x: auto; }
-.blocks .b { display: block; width: max-content; min-width: 190px; border-radius: 8px; background: var(--c); padding: 8px 12px; margin: 3px 0; }
-.blocks .in { display: block; margin-left: 18px; }
-.blocks .v { display: inline-block; border-radius: 6px; padding: 2px 8px; background: rgba(255,255,255,.92); color: #181a1f; font-weight: 500; }
 
 .talk { padding: 22px 20px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .talk p { margin: 0; max-width: 44em; }
@@ -172,7 +157,14 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .commands dt { font: 500 .9375rem/1.4 var(--mono); min-width: 7.4em; }
 .commands dd { flex: 1 1 9em; margin: 0; color: var(--muted); font-size: 1rem; }
 
+.facts { margin: 32px 0 0; border-bottom: 1px solid var(--line); }
+.facts div { display: grid; gap: 2px 32px; padding: 14px 0; border-top: 1px solid var(--line); }
+@media (min-width: 720px) { .facts div { grid-template-columns: 13em minmax(0, 1fr); } }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; color: var(--muted); max-width: 44em; }
+
 .get { margin-top: 32px; }
+.get .code { margin: 18px 0 0; }
 .get pre { font-size: .9375rem; }
 
 /* pages of text */
@@ -223,8 +215,6 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
   .top nav { order: 3; width: 100%; gap: 0 18px; }
   .step { padding-left: 34px; }
   .hero, .story, .page, .try .inner { padding-left: 18px; padding-right: 18px; }
-  .numbers .bar { width: 56px; }
-  .numbers th, .numbers td { padding: 10px 12px; }
 }
 
 /* the viewer: the text at the left, the drawing over the rest of the window */

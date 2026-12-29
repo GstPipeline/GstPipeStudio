@@ -11,6 +11,7 @@ built. No page loads anything from another server.
 """
 # SPDX-License-Identifier: MIT
 
+import datetime
 import html
 import json
 import os
@@ -173,7 +174,7 @@ class Site:
               'first': html.escape(self.first),
               'first-picture': inline(self.first_picture),
               'first-link': html.escape(self.first_link),
-              'not-yet': self.not_yet}
+              'not-yet': self.not_yet, 'release': release()}
     for file in (HERE / 'parts').glob('*'):
       values[f'file:{file.name}'] = html.escape(file.read_text().rstrip())
     text = (HERE / 'index.html').read_text()
@@ -338,9 +339,9 @@ class Site:
 
   def build(self):
     self.write('', f'{TITLE}: GStreamer pipelines you can see',
-               'Build GStreamer pipelines by dragging, see which link does not '
-               'fit and which element is slow, and ship the result as a '
-               'library. Free, for Linux.',
+               'A desktop editor for GStreamer and NVIDIA DeepStream: see which '
+               'link is refused and which element is slow, and use the result '
+               'from Python or C++. Free, for Ubuntu.',
                (HERE / 'index.html').read_text(), 'first')
     self.guide()
     self.gallery_pages()
@@ -371,6 +372,18 @@ def plain(text):
   return text if len(text) < 158 else text[:155].rsplit(' ', 1)[0] + ' …'
 
 
+def release():
+  """The newest release that is out, and its day: whether somebody still works
+  on this is what many ask first."""
+  told, = (REPO / 'packaging').glob('*.metainfo.xml')
+  days = dict(re.findall(r'<release version="([\d.]+)" date="([\d-]+)"',
+                         told.read_text()))
+  newest = os.environ.get('GPS_RELEASED', '').strip().removeprefix('v')
+  version = newest if newest in days else next(iter(days))
+  day = datetime.date.fromisoformat(days[version])
+  return f'Version {version}, {day.day} {day:%B %Y}'
+
+
 def not_yet():
   """What is said while the version of these pages cannot be downloaded."""
   about = re.search(r'^project\(GstPipeStudio VERSION ([\d.]+)',
@@ -381,7 +394,7 @@ def not_yet():
     return ''
   return (f'<p class="notyet">Version {about.removesuffix(".0")}, which these '
           'pages are about, is not out yet. Today\'s package is '
-          f'{html.escape(newest)}: it lacks most of what they show.</p>')
+          f'{html.escape(newest)}: it lacks some of what they show.</p>')
 
 
 def literal(text):
