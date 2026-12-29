@@ -36,6 +36,7 @@
 #include <Qt>
 #include <QtGlobal>
 
+#include "addresses/addresses.h"
 #include "commands/commands.h"
 #include "doc/environment/environment.h"
 #include "doc/examples/examples.h"
@@ -52,9 +53,6 @@ using qtui::Q;
 using qtui::Title;
 using qtui::Words;
 
-constexpr const char* kProject = "https://github.com/mevlt01001/GstPipeStudio";
-constexpr const char* kGuide =
-    "https://mevlt01001.github.io/GstPipeStudio/guide/";
 constexpr int kMark = 64;
 
 // What is done with the mouse has no action to take it from.
@@ -129,7 +127,7 @@ Help::Help(From from, Asks asks, const QMenuBar& menus, QWidget* window)
 void Help::Do(Command command) {
   switch (command) {
     case Command::kGuide:
-      Browse(kGuide);
+      Browse(std::string(addresses::kSite) + "guide/");
       break;
     case Command::kExample:
       Examples();
@@ -379,7 +377,7 @@ void Help::About() {
   sheet.all->addWidget(words);
   sheet.all->addStretch(1);
   connect(sheet.Button("Project Page"), &QPushButton::clicked, this,
-          [this] { Browse(kProject); });
+          [this] { Browse(addresses::kRepository); });
   sheet.Open();
 }
 

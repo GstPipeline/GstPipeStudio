@@ -1,6 +1,6 @@
 name: Website
 
-# https://mevlt01001.github.io/GstPipeStudio/ out of site/, docs/guide/ and
+# https://gstpipeline.github.io/GstPipeStudio/ out of site/, docs/guide/ and
 # examples/, whenever main changes or a version comes out.
 on:
   push:

@@ -27,10 +27,12 @@ def main():
         check(d["status"] == "error" and d["refused"], f"the check names the link: {d}")
 
         # A link that was sent: what it holds, as a file.
-        code, d, err = t.json("gps-import", "--output", out,
-                              "https://mevlt01001.github.io/GstPipeStudio/view/#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA")
-        check_eq((code, d["reader"], d["elements"], d["links"]), (0, "link", 2, 1), "read from a link")
-        code, d, err = t.json("gps-import", "--output", out, "https://mevlt01001.github.io/GstPipeStudio/view/#p=AbcAAK2z")
+        packed = "#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA"
+        for page in ("https://gstpipeline.github.io/GstPipeStudio/view/",
+                     "https://mevlt01001.github.io/GstPipeStudio/view/"):  # a link from before the move
+            code, d, err = t.json("gps-import", "--output", out, page + packed)
+            check_eq((code, d["reader"], d["elements"], d["links"]), (0, "link", 2, 1), "read from a link")
+        code, d, err = t.json("gps-import", "--output", out, "https://gstpipeline.github.io/GstPipeStudio/view/#p=AbcAAK2z")
         check(code == 1 and "not whole" in d["message"], f"a link cut short: {d}")
 
         # Invalid launch description returns non-zero with error status.

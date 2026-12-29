@@ -9,14 +9,13 @@
 #include <string>
 #include <vector>
 
+#include "addresses/addresses.h"
 #include "doc/privacy/privacy.h"
 #include "os/machine/machine.h"
 
 namespace gps::doc {
 namespace {
 
-constexpr const char* kIssueUrl =
-    "https://github.com/mevlt01001/GstPipeStudio/issues/new";
 constexpr std::size_t kMaxLine = 300;
 constexpr std::size_t kMaxTitle = 120;
 constexpr std::size_t kMaxUrl = 6000;  // the whole link, encoded
@@ -131,7 +130,8 @@ std::string ReportBody(const SupportInfo& info) {
 
 std::string ReportUrl(const SupportInfo& info) {
   const Parts parts = PartsOf(info);
-  const std::string start = std::string(kIssueUrl) +
+  const std::string start = std::string(addresses::kRepository) +
+                            "/issues/new" +
                             "?title=" + Encoded(ReportTitle(info)) + "&body=";
   // Measured once, encoded: the oldest lines go until the link fits.
   std::size_t size = start.size() + Encoded(parts.head).size();

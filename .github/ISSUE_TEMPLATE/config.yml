@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: The guide
-    url: https://mevlt01001.github.io/GstPipeStudio/guide/
+    url: https://gstpipeline.github.io/GstPipeStudio/guide/
     about: Installing, the first pipeline, and how to do things.
   - name: A security problem
-    url: https://github.com/mevlt01001/GstPipeStudio/blob/main/SECURITY.md
+    url: https://github.com/GstPipeline/GstPipeStudio/blob/main/SECURITY.md
     about: Please report these privately.

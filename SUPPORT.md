@@ -1,7 +1,7 @@
 # Getting help
 
-- **How do I…?** The [guide](https://mevlt01001.github.io/GstPipeStudio/guide/) first, then an
-  [issue](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose).
+- **How do I…?** The [guide](https://gstpipeline.github.io/GstPipeStudio/guide/) first, then an
+  [issue](https://github.com/GstPipeline/GstPipeStudio/issues/new/choose).
 - **Something is broken:** in the window, **Help > Report a Problem** writes the report. Without a window: `gps-doctor report`.
 - **A security problem:** [SECURITY.md](SECURITY.md).
 

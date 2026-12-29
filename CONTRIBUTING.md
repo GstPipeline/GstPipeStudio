@@ -2,7 +2,7 @@
 
 Thank you for helping. The most useful things, in this order:
 
-1. **A pipeline that went wrong.** Open an [issue](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose) with the `.conf`
+1. **A pipeline that went wrong.** Open an [issue](https://github.com/GstPipeline/GstPipeStudio/issues/new/choose) with the `.conf`
    or the `gst-launch` line, what you expected and what you saw. `gps-doctor report` writes most of it for you. Take out
    passwords and addresses first.
 2. **What you did not understand.** A word in the window, a step in the guide: that is a bug too.

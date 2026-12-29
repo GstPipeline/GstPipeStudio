@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print("-- share: a link with the pipeline in it, without the password")
     code, link = run("share", shown)
     check(code == 0 and link["takenOut"] == ["the user name and password in cam's location"]
-          and link["url"].startswith("https://mevlt01001.github.io/GstPipeStudio/view/#p="), f"share: {link}")
+          and link["url"].startswith("https://gstpipeline.github.io/GstPipeStudio/view/#p="), f"share: {link}")
 
     print("-- launch: the command itself on stdout, what it cannot say on stderr")
     open(shown, "a").write("[expose:door]\ntarget=cam.location\n")

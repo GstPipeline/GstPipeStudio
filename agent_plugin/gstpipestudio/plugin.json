@@ -7,8 +7,8 @@
     "name": "mevlt01001",
     "url": "https://github.com/mevlt01001"
   },
-  "homepage": "https://github.com/mevlt01001/GstPipeStudio",
-  "repository": "https://github.com/mevlt01001/GstPipeStudio",
+  "homepage": "https://github.com/GstPipeline/GstPipeStudio",
+  "repository": "https://github.com/GstPipeline/GstPipeStudio",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "What is wrong with my pipeline?",

@@ -168,7 +168,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.fileflow`](../../src/ui/fileflow) | 6 | The file commands, and the question before a document is left. | Which question comes before New, Open, Import and closing (Save / Don't Save / Cancel); that Save goes to Save As when the document is in no file; what Import asks, how long it plays to find late pads, and that it opens a new document; the words of a failure. |
 | [`ui.findbar`](../../src/ui/findbar) | 12 | Finds boxes of the pipeline by what is typed. | How what fits is shown (it is lit, the rest fades) and gone through (Enter the next, Shift+Enter the one before, Esc the end). |
 | [`ui.finder`](../../src/ui/finder) | 15 | Finds a command, an element or a template, and does it. | Where they come from (GStreamer's elements, the templates beside the pipeline in front, the user's own elements), that they are read off the GUI thread, and what is asked where: the list on the left, the palette over the window, or only what fits behind a pad. |
-| [`ui.help`](../../src/ui/help) | 4 | What the Help menu opens. | The web pages' addresses, and how each answer is shown: a window of its own over the main one. |
+| [`ui.help`](../../src/ui/help) | 4 | What the Help menu opens. | How each answer is shown: a window of its own over the main one. |
 | [`ui.history`](../../src/ui/history) | 4 | A document's earlier versions, listed, to go back to one. | How a version is shown (its time as people say it, and what the save after it did), and how one is chosen. |
 | [`ui.inspector`](../../src/ui/inspector) | 9 | What is selected, with its properties to look at and change. | How it is headed, searched and listed, and that a row that is being worked on stays where it is while the document answers. |
 | [`ui.linkart`](../../src/ui/linkart) | 2 | How a link of a pipeline looks. | Its line, the dashes that go along it while something passes, how near it is touched, and where its words stand (above its longest level piece). |
@@ -209,6 +209,7 @@ Small modules that belong to no group.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
+| [`addresses`](../../src/addresses) | 0 | Where the project is on the web. | Whose account it is kept under. |
 | [`calls`](../../src/calls) | 2 | The arguments a JSON call takes: what each is, the check of a call, and reading them. | The kinds of argument and which JSON values each takes (a text is also a number, true or false), what a call that is not right is told, and that null is as if the argument were not given unless it says something. |
 | [`colors`](../../src/colors) | 0 | The studio's colours by role. | The values of the two schemes, dark and light. |
 | [`commands`](../../src/commands) | 0 | The studio's commands: names, keys, and why one is off. | The set of commands and the rules that turn them off. |
@@ -222,6 +223,7 @@ Small modules that belong to no group.
 | [`routing`](../../src/routing) | 0 | Which way a link runs between placed boxes. | The shapes a way may have (right angles, at most four corners) and what makes one better than another: short, few corners, round the boxes, and apart from the links that are there already, but for those of the same pad. |
 | [`search`](../../src/search) | 0 | How well a thing fits the words that are typed. | What counts more: the name's beginning, the name, the plain words said of it, its description; and that what one meets every day comes before what fits as well. |
 | [`sight`](../../src/sight) | 1 | Which part of a drawing a view shows, and how large. | How small a drawing may be shown before only its beginning is, the room round it, and that a view moves no further than it must. |
+| [`spoken`](../../src/spoken) | 0 | Several names as one says them: "a, b and c". | What stands between them. |
 | [`utf8`](../../src/utf8) | 0 | The letters of a text. | Which bytes are one letter in UTF-8, and which are none. |
 | [`wire`](../../src/wire) | 5 | The engine's answers as JSON lines, the form other programs read, and the engine worker's protocol. | Which keys and values a message has. |
 
@@ -245,3 +247,4 @@ They read arguments and wire the modules; they hold no rule.
 | [`gps-ship`](../../src/programs/gps-ship) | 7 | Makes a .conf into a shared library for other programs. | – |
 | [`gstgpsconf`](../../src/programs/gstgpsconf) | 5 | Libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file. | – |
 | [`gstpipestudio`](../../src/programs/gstpipestudio) | 17 | The studio's window, one pipeline at work. | – |
+| [`target`](../../src/programs/target) | 4 | What a command line asks to be played: a file, which part of it, for how long. | The words for it (--played, --only, --timeout-ms, <name>=<value>), the same in every program that plays a file. |

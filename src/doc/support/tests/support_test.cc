@@ -54,7 +54,7 @@ int main() {
   const std::string url = gps::doc::ReportUrl(info);
   GPS_CHECK(url.size() <= 6000 &&
             url.starts_with(
-                "https://github.com/mevlt01001/GstPipeStudio/issues/new?title="
+                "https://github.com/GstPipeline/GstPipeStudio/issues/new?title="
                 "Run%20fails%20on%20%3Chost%3E&body="));
   GPS_CHECK(Contains(url, "line%20999") && !Contains(url, "line%200%0A"));
   return gps::testing::Finish("support_test");

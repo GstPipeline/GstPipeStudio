@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "addresses/addresses.h"
 #include "gst/base/gst.h"  // IWYU pragma: keep (GStreamer itself)
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/pipeline.h"
@@ -290,7 +291,7 @@ const void* PluginDescription(const char* name, const char* description,
                             "MIT/X11",
                             "gstpipestudio",
                             "gstpipestudio",
-                            "https://github.com/mevlt01001/GstPipeStudio",
+                            addresses::kRepository,
                             nullptr,
                             {}};
   return &desc;

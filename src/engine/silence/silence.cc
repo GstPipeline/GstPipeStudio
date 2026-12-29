@@ -18,6 +18,7 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
+#include "spoken/spoken.h"
 
 namespace gps::engine {
 namespace {
@@ -52,16 +53,6 @@ Question QuestionFor(const Element& e, const model::FactoryEntry* factory) {
   if (address || klass.find("Network") != klass.npos) return kNetwork;
   if (klass == "Source/Video" || klass == "Source/Audio") return kDevice;
   return kNone;
-}
-
-// "a", "a and b", "a, b and c".
-std::string Names(const std::vector<std::string>& names) {
-  std::string out;
-  for (std::size_t i = 0; i < names.size(); ++i) {
-    if (i > 0) out += i + 1 == names.size() ? " and " : ", ";
-    out += names[i];
-  }
-  return out;
 }
 
 // The sources first, each other element after those that lead to it.
@@ -168,7 +159,7 @@ std::string SourcesText(const std::vector<Sources>& kinds,
   std::string text;
   for (const Sources& s : kinds) {
     if (!text.empty()) text += " ";
-    text += "Nothing came from " + Names(s.names) + " " + time + ".";
+    text += "Nothing came from " + Spoken(s.names) + " " + time + ".";
     text += s.names.size() > 1 ? s.question.several : s.question.one;
   }
   return text;
@@ -283,9 +274,9 @@ std::optional<Silence> PartOf(
     return QueueMissing(unqueued);
   }
   return Silence{
-      "", "This is a part: " + Names(in) + (in.size() > 1 ? " are" : " is") +
+      "", "This is a part: " + Spoken(in) + (in.size() > 1 ? " are" : " is") +
               " free for what comes in" +
-              (out.empty() ? "" : ", " + Names(out) + " for what goes out") +
+              (out.empty() ? "" : ", " + Spoken(out) + " for what goes out") +
               ". To play it, link a source to it, where pictures or sound come "
               "from. As it is, it can be an element of its own "
               "(GPS_PIPELINE_PATH) or be fed by a program (gps-ship)."};

@@ -31,16 +31,16 @@
     <keyword>DeepStream</keyword>
     <keyword>pipeline</keyword>
   </keywords>
-  <url type="homepage">https://mevlt01001.github.io/GstPipeStudio/</url>
-  <url type="help">https://mevlt01001.github.io/GstPipeStudio/guide/</url>
-  <url type="bugtracker">https://github.com/mevlt01001/GstPipeStudio/issues</url>
+  <url type="homepage">https://gstpipeline.github.io/GstPipeStudio/</url>
+  <url type="help">https://gstpipeline.github.io/GstPipeStudio/guide/</url>
+  <url type="bugtracker">https://github.com/GstPipeline/GstPipeStudio/issues</url>
   <developer id="io.github.mevlt01001">
     <name>mevlt01001</name>
   </developer>
   <screenshots>
     <screenshot type="default">
       <caption>A pipeline that plays: the slowest element is marked, and one sentence says why</caption>
-      <image>https://mevlt01001.github.io/GstPipeStudio/media/window.png</image>
+      <image>https://gstpipeline.github.io/GstPipeStudio/media/window.png</image>
     </screenshot>
   </screenshots>
   <provides>

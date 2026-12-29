@@ -21,6 +21,7 @@
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "model/plan/plan.h"
+#include "spoken/spoken.h"
 
 namespace gps::engine {
 namespace {
@@ -335,15 +336,6 @@ Help Faster(const model::Plan::Element& e) {
       {}};
 }
 
-std::string Names(const std::vector<std::string>& names) {
-  std::string text;
-  for (std::size_t i = 0; i < names.size(); ++i) {
-    if (i) text += i + 1 == names.size() ? " and " : ", ";
-    text += names[i];
-  }
-  return text;
-}
-
 // ---- what is said
 
 // The thread that can do no more.
@@ -374,7 +366,7 @@ Explanation Limited(const model::Plan& plan, const Look& look,
                   ? Explanation::Kind::kTrouble
                   : Explanation::Kind::kPace;
   const bool trouble = said.kind == Explanation::Kind::kTrouble;
-  const std::string who = alone ? slowest : Names(heavy);
+  const std::string who = alone ? slowest : Spoken(heavy);
   said.what = who +
               (trouble ? " cannot keep up: "
                        : (alone ? " sets the pace: " : " set the pace: ")) +

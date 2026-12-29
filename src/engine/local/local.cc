@@ -223,7 +223,7 @@ class LocalRun : public RunControl {
         }
         if (os::MsSince(said_at) >= policy::kFinishSayMs) {
           said_at = os::Now();
-          observer_->Log("still finishing what it writes");
+          observer_->Log(std::string(policy::kFinishSays));
         }
       }
       const auto event = pipe.PollBus(kBusPollMs);

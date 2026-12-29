@@ -5,8 +5,8 @@
   "author": {
     "name": "mevlt01001"
   },
-  "homepage": "https://github.com/mevlt01001/GstPipeStudio",
-  "repository": "https://github.com/mevlt01001/GstPipeStudio",
+  "homepage": "https://github.com/GstPipeline/GstPipeStudio",
+  "repository": "https://github.com/GstPipeline/GstPipeStudio",
   "license": "MIT",
   "keywords": [
     "gstreamer",
@@ -29,7 +29,7 @@
       "Read",
       "Write"
     ],
-    "websiteURL": "https://github.com/mevlt01001/GstPipeStudio",
+    "websiteURL": "https://github.com/GstPipeline/GstPipeStudio",
     "defaultPrompt": [
       "What is wrong with my pipeline?",
       "Which element is slow, and why?",

@@ -23,7 +23,7 @@ For an existing project use its Publishing settings. Select GitHub.
 | Field | Value |
 | --- | --- |
 | PyPI project name | `gstpipestudio-runtime` |
-| Owner | `mevlt01001` |
+| Owner | `GstPipeline` |
 | Repository name | `GstPipeStudio` |
 | Workflow name | `publish-python.yml` |
 | Environment name | `pypi` |

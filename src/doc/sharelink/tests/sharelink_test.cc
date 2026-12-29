@@ -86,7 +86,7 @@ int main() {
 
   std::puts("-- a link that was sent once");
   const std::string sent =
-      "https://mevlt01001.github.io/GstPipeStudio/view/"
+      "https://gstpipeline.github.io/GstPipeStudio/view/"
       "#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA";
   GPS_CHECK_EQ(LinkTo(Chain(2)).url, sent);
   GPS_CHECK_EQ(WriteConf(std::get<Graph>(FromLink(sent))), Kept(Chain(2)));
@@ -106,7 +106,7 @@ int main() {
   std::puts("-- what is no link");
   GPS_CHECK(!IsLink("gst-launch-1.0 playbin uri=http://a/#p=b"));
   GPS_CHECK(!IsLink("souphttpsrc location=http://a/#p=b ! fakesink"));
-  GPS_CHECK(!IsLink("https://mevlt01001.github.io/GstPipeStudio/view/"));
+  GPS_CHECK(!IsLink("https://gstpipeline.github.io/GstPipeStudio/view/"));
   GPS_CHECK(!IsLink("") && IsLink("#p=AQ"));
   return gps::testing::Finish("sharelink_test");
 }

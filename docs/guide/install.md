@@ -4,7 +4,7 @@ GstPipeStudio runs on Ubuntu 22.04 and 24.04, on ordinary PCs (x86_64) and on AR
 
 ## The package
 
-Take the file for your Ubuntu from the [newest release](https://github.com/mevlt01001/GstPipeStudio/releases/latest) and install it:
+Take the file for your Ubuntu from the [newest release](https://github.com/GstPipeline/GstPipeStudio/releases/latest) and install it:
 
 ```sh
 sudo apt install ./GstPipeStudio-22.04-x86_64.deb

@@ -1,7 +1,6 @@
 // help.h – what the Help menu opens.
-// Secret: the web pages' addresses, and how each answer is shown: a window of
-// its own over the main one. Nothing is sent, and no page is opened, but by
-// the button that says so.
+// Secret: how each answer is shown: a window of its own over the main one.
+// Nothing is sent, and no page is opened, but by the button that says so.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_HELP_HELP_H_
 #define GPS_UI_HELP_HELP_H_

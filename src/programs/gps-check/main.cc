@@ -6,9 +6,7 @@
 // SIGINT and SIGTERM cancel the validation (status error). It reads arguments,
 // wires the modules and prints their answer; it holds no rule.
 // SPDX-License-Identifier: MIT
-#include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <utility>
 #include <variant>
@@ -25,6 +23,7 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "programs/target/target.h"
 #include "wire/wire.h"
 
 namespace {
@@ -36,6 +35,9 @@ namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
+using gps::programs::Target;
+using gps::programs::TargetOf;
+using gps::programs::Values;
 
 const char* const kHelp =
     R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>]
@@ -101,39 +103,17 @@ int main(int argc, char** argv) {
   }
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
-  std::vector<std::string> args(argv + 1, argv + argc);
+  auto words = TargetOf({argv + 1, argv + argc}, Values::kNone, kUsage);
+  if (const auto* bad = std::get_if<std::string>(&words)) {
+    return Usage(out, *bad);
+  }
+  const auto& [path, played, only, timeout_ms, values] =
+      std::get<Target>(words);
   engine::ValidateOptions options;
   options.log = [&out](const std::string& line) { out.Log(line); };
-  std::string path;
-  bool played = false;
-  std::vector<std::string> only;
-  for (size_t i = 0; i < args.size(); ++i) {
-    if (args[i] == "--timeout-ms") {
-      if (i + 1 >= args.size()) {
-        return Usage(out, "--timeout-ms needs a number of milliseconds");
-      }
-      const auto ms = engine::policy::TimeoutFromText(args[++i]);
-      if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
-      options.timeout_ms = std::get<std::int64_t>(ms);
-    } else if (args[i] == "--played") {
-      played = true;
-    } else if (args[i] == "--only") {
-      if (i + 1 >= args.size()) {
-        return Usage(out, "--only needs element names");
-      }
-      only.push_back(args[++i]);
-    } else if (path.empty() && args[i].rfind("--", 0) != 0) {
-      path = args[i];
-    } else {
-      return Usage(out, kUsage);
-    }
-  }
-  if (path.empty() || (played && !only.empty())) return Usage(out, kUsage);
+  if (timeout_ms) options.timeout_ms = *timeout_ms;
 
-  const char* library =
-      std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
-                                         // here, passed down
-  auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
+  auto planned = doc::PlanOfFile(path, os::places().template_path);
   if (auto* bad = std::get_if<std::string>(&planned)) {
     const bool named = bad->find(path) != std::string::npos;
     Failed(out, named ? *bad : path + ": " + *bad);

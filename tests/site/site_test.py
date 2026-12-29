@@ -12,7 +12,7 @@ import subprocess
 import sys
 import urllib.parse
 
-SITE = 'https://mevlt01001.github.io/GstPipeStudio/'
+SITE = 'https://gstpipeline.github.io/GstPipeStudio/'
 LOADS = {'src', 'srcset', 'poster'}
 
 

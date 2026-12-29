@@ -44,7 +44,7 @@ Maintainer: mevlt01001 <https://github.com/mevlt01001>
 Installed-Size: $(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)
 Section: video
 Priority: optional
-Homepage: https://mevlt01001.github.io/GstPipeStudio/
+Homepage: https://gstpipeline.github.io/GstPipeStudio/
 Depends: gstreamer1.0-plugins-base (>= 1.20), $LIBS
 Recommends: gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, gstreamer1.0-x, gstreamer1.0-gl, gstreamer1.0-alsa, gstreamer1.0-tools, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
 Suggests: xdg-desktop-portal

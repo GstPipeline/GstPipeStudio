@@ -9,7 +9,7 @@ gps_map_block(testing "${GPS_SRC_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 
 foreach(module
-        colors commands layoutengine geometry utf8 routing sight json calls cppliteral identifier fingerprint search
+        addresses colors commands layoutengine geometry utf8 spoken routing sight json calls cppliteral identifier fingerprint search
         os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/store
@@ -25,7 +25,7 @@ foreach(module
         ship/manifest ship/preflight ship/module ship/package
         forge/workshop forge/draft forge/trial
         ai/tools
-        programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import
+        programs/target programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import
         programs/gps-element programs/gps-ship programs/gps-mcp programs/gps-edit programs/gps-doctor programs/gps-project
         programs/gps-engine-worker programs/gstgpsconf)
     add_subdirectory(${module})

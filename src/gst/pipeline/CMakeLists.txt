@@ -1,4 +1,4 @@
-gps_module(gst.pipeline SOURCES pipeline.cc ending.cc frames.cc meter.cc bin_host.cc DEPS gst.base gst.mismatch gst.registry gst.value model.caps model.meter model.mismatch model.padkey model.plan os.packages LIBS PkgConfig::GST PkgConfig::GST_VIDEO)
+gps_module(gst.pipeline SOURCES pipeline.cc ending.cc frames.cc meter.cc bin_host.cc DEPS addresses gst.base gst.mismatch gst.registry gst.value model.caps model.meter model.mismatch model.padkey model.plan os.packages LIBS PkgConfig::GST PkgConfig::GST_VIDEO)
 target_include_directories(gps_gst_pipeline SYSTEM PRIVATE ${GPS_REPO_ROOT}/sdk/element/include)
 if(EXISTS "${DS_ROOT}/sources/includes/gstnvdsmeta.h")
     target_include_directories(gps_gst_pipeline SYSTEM PRIVATE "${DS_ROOT}/sources/includes" /usr/local/cuda/include)

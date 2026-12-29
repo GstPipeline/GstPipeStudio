@@ -64,6 +64,7 @@ if(Qt6_FOUND)
 endif()
 
 add_test(NAME architecture.uses COMMAND python3 ${GPS_REPO_ROOT}/scripts/check_uses.py)
+add_test(NAME architecture.addresses COMMAND python3 ${GPS_REPO_ROOT}/scripts/check_addresses.py)
 add_test(NAME architecture.uses_test COMMAND python3 ${GPS_REPO_ROOT}/scripts/tests/check_uses_test.py)
 add_test(NAME architecture.guide COMMAND python3 ${GPS_REPO_ROOT}/scripts/module_guide.py --check)
 set_tests_properties(architecture.uses architecture.uses_test architecture.guide PROPERTIES LABELS architecture)

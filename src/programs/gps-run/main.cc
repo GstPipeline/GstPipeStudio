@@ -8,14 +8,11 @@
 // arguments, wires the modules and turns their answer into an exit code; it
 // holds no rule.
 // SPDX-License-Identifier: MIT
-#include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
 #include <variant>
-#include <vector>
 
 #include "doc/answer/answer.h"
 #include "doc/planning/planning.h"
@@ -28,6 +25,7 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "programs/target/target.h"
 #include "wire/wire.h"
 
 namespace {
@@ -39,6 +37,9 @@ namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
+using gps::programs::Target;
+using gps::programs::TargetOf;
+using gps::programs::Values;
 
 const char* const kHelp =
     R"(Usage: gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms <N>]
@@ -123,45 +124,18 @@ int main(int argc, char** argv) {
   gst::NameWindows("GstPipeStudio");
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
-  // Arguments: --timeout-ms N anywhere, name=value parameters, one file.
-  std::vector<std::string> args(argv + 1, argv + argc);
+  auto words = TargetOf({argv + 1, argv + argc}, Values::kTaken, kUsage);
+  if (const auto* bad = std::get_if<std::string>(&words)) {
+    return Usage(out, *bad);
+  }
+  const auto& [path, played, only, timeout_ms, values] =
+      std::get<Target>(words);
   engine::RunOptions options;
   options.measure = true;  // else nobody knows what never came
-  std::string path;
-  model::ParamValues values;
-  bool played = false;
-  std::vector<std::string> only;
-  for (size_t i = 0; i < args.size(); ++i) {
-    const std::string& a = args[i];
-    if (a == "--timeout-ms") {
-      if (i + 1 >= args.size()) {
-        return Usage(out, "--timeout-ms needs a number of milliseconds");
-      }
-      const auto ms = engine::policy::TimeoutFromText(args[i + 1]);
-      if (auto* why = std::get_if<std::string>(&ms)) return Usage(out, *why);
-      options.timeout_ms = std::get<std::int64_t>(ms);
-      ++i;
-    } else if (a == "--played") {
-      played = true;
-    } else if (a == "--only") {
-      if (i + 1 >= args.size()) return Usage(out, "--only needs element names");
-      only.push_back(args[++i]);
-    } else if (const size_t eq = a.find('=');
-               eq != std::string::npos && eq > 0 && a.rfind("--", 0) != 0) {
-      values[a.substr(0, eq)] = a.substr(eq + 1);
-    } else if (path.empty() && a.rfind("--", 0) != 0) {
-      path = a;
-    } else {
-      return Usage(out, kUsage);
-    }
-  }
-  if (path.empty() || (played && !only.empty())) return Usage(out, kUsage);
+  if (timeout_ms) options.timeout_ms = *timeout_ms;
 
   // The document, its plan, its parameters.
-  const char* library =
-      std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
-                                         // here, passed down
-  auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
+  auto planned = doc::PlanOfFile(path, os::places().template_path);
   if (auto* why = std::get_if<std::string>(&planned)) {
     const bool named = why->find(path) != std::string::npos;
     Failed(out, named ? *why : path + ": " + *why);

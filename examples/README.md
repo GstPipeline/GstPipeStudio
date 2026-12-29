@@ -9,7 +9,7 @@ gps-run examples/network-camera.conf address=rtsp://192.168.1.10/stream
 They come with the program: [how to get your copy](../docs/guide/install.md#the-examples).
 
 Each file begins with what it does and which parameters it takes. The website shows them as
-[pictures](https://mevlt01001.github.io/GstPipeStudio/examples/).
+[pictures](https://gstpipeline.github.io/GstPipeStudio/examples/).
 
 | Cameras | |
 |---|---|

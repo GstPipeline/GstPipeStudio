@@ -19,6 +19,7 @@
 #include <variant>
 
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "os/clock/clock.h"
 #include "os/process/process.h"
 #include "wire/wire.h"
@@ -135,7 +136,7 @@ Answer Worker::Ask(const wire::Request& request,
       auto frame = wire::Frame::Of(*line);
       if (a.stopped && request.op == wire::Request::Op::kRun && frame &&
           frame->kind() == wire::Frame::Kind::kLog &&
-          frame->text() == "still finishing what it writes") {
+          frame->text() == policy::kFinishSays) {
         term_at = os::Now();  // a recording run is still draining to disk
       }
       if (frame && frame->kind() == wire::Frame::Kind::kLog) {

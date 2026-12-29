@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: GstPipeStudio
-Source: https://github.com/mevlt01001/GstPipeStudio
+Source: https://github.com/GstPipeline/GstPipeStudio
 Comment: The licences' whole texts are in /usr/share/gstpipestudio/licenses, and
  in the window under Help > Licences.
 

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 
 #include "engine/api/api.h"
@@ -24,6 +25,9 @@ constexpr std::int64_t kEosWaitMs =
            // long, or its sources go on
 constexpr std::int64_t kFinishMostMs = 120'000;  // and after this at the latest
 constexpr std::int64_t kFinishSayMs = 1000;  // it says so often that it goes on
+constexpr std::string_view kFinishSays =
+    "still finishing what it writes";  // in its log; who waits for it knows it
+                                       // by these words
 constexpr std::int64_t kStopForceKillMs =
     7000;  // a program asked to stop that says nothing for this long ends even
            // if GStreamer hangs: kEosWaitMs, then what a heavy pipeline takes
