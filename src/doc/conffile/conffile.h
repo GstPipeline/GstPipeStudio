@@ -2,7 +2,8 @@
 // Secret: the text syntax. The format (version=1) is the first release's:
 // sections [gstpipestudio], [element:<name>], [link:<n>], [expose:<name>],
 // [template:<id>]; key=value lines with \\, \n and \r escaped; '#' starts a
-// comment; unknown sections and keys (old x=, y= included) are ignored.
+// comment, and those above the first section are kept; unknown sections and
+// keys (old x=, y= included) are ignored.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_CONFFILE_CONFFILE_H_
 #define GPS_DOC_CONFFILE_CONFFILE_H_

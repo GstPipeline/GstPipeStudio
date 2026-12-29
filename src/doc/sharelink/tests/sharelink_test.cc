@@ -84,6 +84,14 @@ int main() {
   GPS_CHECK(!gps::testing::Contains(
       WriteConf(std::get<Graph>(FromLink(cam.url))), "secret"));
 
+  Graph noted = Chain(2);
+  Graph::Header header = noted.header();
+  header.note = "# the camera's password is secret";
+  noted.SetHeader(header);
+  const auto told = LinkTo(noted);
+  GPS_CHECK_EQ(told.url, LinkTo(Chain(2)).url);
+  GPS_CHECK_EQ(told.left_out.size(), std::size_t{1});
+
   std::puts("-- a link that was sent once");
   const std::string sent =
       "https://gstpipeline.github.io/GstPipeStudio/view/"

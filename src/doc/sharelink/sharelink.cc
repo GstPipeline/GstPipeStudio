@@ -187,6 +187,12 @@ std::string_view Alone(std::string_view text) {
 
 SharedLink LinkTo(const model::Graph& graph, const std::string& home) {
   Shareable shown = WithoutPrivate(graph, home);
+  model::Graph::Header header = shown.graph.header();
+  if (!header.note.empty()) {  // written for oneself: it may say anything
+    header.note.clear();
+    shown.graph.SetHeader(header);
+    shown.taken_out.emplace_back("the notes at the top of the file");
+  }
   return {std::string(addresses::kSite) + "view/" + std::string(kMark) +
               Letters(Packed(WriteConf(shown.graph))),
           std::move(shown.taken_out)};

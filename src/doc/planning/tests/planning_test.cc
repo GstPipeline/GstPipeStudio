@@ -20,7 +20,7 @@ namespace {
 
 model::Graph Document() {
   model::Graph g;
-  g.SetHeader({"demo", true, 3, 2});
+  g.SetHeader({"demo", true, 3, 2, ""});
   g.Add(model::Graph::Element{"src",
                               "videotestsrc",
                               "t1",

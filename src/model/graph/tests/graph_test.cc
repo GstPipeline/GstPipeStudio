@@ -16,7 +16,7 @@ int main() {
   GPS_CHECK_EQ(fresh.next(), 2);
 
   Graph doc;
-  doc.SetHeader({"p", false, 4, 0});
+  doc.SetHeader({"p", false, 4, 0, ""});
   doc.Add(Graph::Element{"tee_5", "tee", "", {}, {}, {}});
   ElementNames more(
       doc);  // from the document's number on, never one of its names

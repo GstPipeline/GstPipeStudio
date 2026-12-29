@@ -89,11 +89,15 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
   std::vector<Section> sections;
   std::istringstream in{std::string(text)};
   std::string raw;
+  std::string note;  // the comments above the first section, as they are
   int line_no = 0;
   while (std::getline(in, raw)) {
     ++line_no;
     if (!raw.empty() && raw.back() == '\r') raw.pop_back();
-    if (raw.empty() || raw[0] == '#') continue;
+    if (raw.empty() || raw[0] == '#') {
+      if (sections.empty()) note += raw + "\n";
+      continue;
+    }
     if (raw[0] == '[') {
       if (raw.back() != ']') {
         return ConfError{line_no, "unclosed section header"};
@@ -121,6 +125,8 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
   // 2. Read them in order.
   Graph graph;
   Graph::Header header;
+  note.erase(note.find_last_not_of('\n') + 1);
+  header.note = note;
   bool has_header = false;
   std::set<std::string> element_names, expose_names, template_ids;
   for (const Section& s : sections) {
@@ -213,6 +219,7 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
 std::string WriteConf(const Graph& graph) {
   std::ostringstream out;
   const Graph::Header& h = graph.header();
+  if (!h.note.empty()) out << h.note << "\n\n";
   out << "[gstpipestudio]\nversion=1\n";
   Put(out, "name", h.name);
   out << "complete=" << (h.complete ? 1 : 0) << "\n";

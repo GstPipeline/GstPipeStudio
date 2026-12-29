@@ -386,7 +386,7 @@ void Removing() {
 void Values() {
   std::puts("-- elements and properties");
   Graph g;
-  g.SetHeader({"p", false, 4, 0});
+  g.SetHeader({"p", false, 4, 0, ""});
   Editor e(g, g_engine);
   auto added = e.Add("videotestsrc", {{"pattern", "ball"}});
   GPS_CHECK(std::holds_alternative<Editor::Added>(added) &&

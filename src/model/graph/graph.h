@@ -22,6 +22,9 @@ class Graph {
     bool complete = false;
     int next = 0;  // the number new element names continue from
     int revision = 0;
+    // What a person wrote above it in its file: its lines, no end after the
+    // last.
+    std::string note;
   };
   struct Element {
     std::string name, factory,

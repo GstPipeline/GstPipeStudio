@@ -36,7 +36,8 @@ target=videotestsrc_0.num-buffers
 | `[expose:NAME]` | A parameter: the property that `NAME=value` sets. |
 | `[template:NAME]` | Another pipeline used as one box; `template` is its name. |
 
-- A line that begins with `#` is a note. The window does not keep notes when it saves.
+- A line that begins with `#` is a note. Notes above the first section stay when the window or a command saves the file; notes
+  further down do not.
 - In a value, `\n` is a new line and `\\` a backslash.
 - A pad that is made on request has a number behind its name: `src_%u#0` is the first branch of a `tee`, `src_%u#1` the second.
 - Where the boxes stand is not in this file, so that moving one is no change.

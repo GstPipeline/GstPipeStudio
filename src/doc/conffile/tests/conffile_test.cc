@@ -87,6 +87,15 @@ int main() {
   GPS_CHECK_EQ(old.header().next, 8);  // new names continue after a_7
   GPS_CHECK(!Contains(doc::WriteConf(old), "x="));
 
+  // What a person wrote above the first section stays; a file without it
+  // is written as ever.
+  const std::string noted =
+      "# The yard's camera.\n#   Runs at night.\n\n# Ask Ana.\n\n"
+      "[gstpipestudio]\nversion=1\n";
+  GPS_CHECK(doc::WriteConf(Read(noted)).starts_with(noted));
+  GPS_CHECK_EQ(old.header().note, std::string("# saved by v2"));
+  GPS_CHECK(doc::WriteConf(model::Graph{}).starts_with("[gstpipestudio]"));
+
   // Errors name their line.
   GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=2\n"),
                      "line 1: unsupported version"));
