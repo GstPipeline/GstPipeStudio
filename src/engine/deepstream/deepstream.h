@@ -7,6 +7,7 @@
 #ifndef GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 #define GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 
+#include <string>
 #include <vector>
 
 #include "engine/api/api.h"
@@ -19,6 +20,11 @@ namespace gps::engine {
 // listed in absent are skipped). Never writes any file.
 std::vector<Diagnostic> CheckDeepStream(
     const model::Plan& plan, const std::vector<os::Absent>& absent = {});
+
+// The addresses in an element's property, one or more: uri="a",
+// uri-list="a,b;c".
+std::vector<std::string> UrisOf(const model::Plan::Element& element,
+                                const char* property);
 
 }  // namespace gps::engine
 

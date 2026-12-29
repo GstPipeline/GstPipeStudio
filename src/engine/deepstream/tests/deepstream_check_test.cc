@@ -86,6 +86,27 @@ int main() {
             Contains(found[1].message, "live-source=true"));
   GPS_CHECK(!found[2].is_error && Contains(found[2].message, "1x2 = 2"));
 
+  std::puts("-- a file played by its address is no live camera; a camera is");
+  Plan played;
+  played.elements = {
+      {"a", "nvurisrcbin", {{"uri", "file:///x/street.mp4"}}, {}},
+      {"mux", "nvstreammux", {{"batch-size", "1"}}, {}},
+  };
+  played.links = {{{"a", "src", -1}, {"mux", "sink_0"}, "", {}}};
+  GPS_CHECK(CheckDeepStream(played).empty());
+  played.elements[0].props["uri"] = "rtsp://10.0.0.5/a";
+  found = CheckDeepStream(played);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "live-source"));
+  played.elements[0] = {"a",
+                        "nvmultiurisrcbin",
+                        {{"uri-list", "file:///x/a.mp4, file:///x/b.mp4"}},
+                        {}};
+  played.elements[1].props["batch-size"] = "2";
+  GPS_CHECK(CheckDeepStream(played).empty());
+  played.elements[0].props["uri-list"] = "file:///x/a.mp4,rtsp://10.0.0.5/a";
+  found = CheckDeepStream(played);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "live-source"));
+
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
       CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());

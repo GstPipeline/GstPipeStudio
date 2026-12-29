@@ -11,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "engine/api/api.h"
@@ -70,18 +71,18 @@ std::map<std::string, std::string> ParseIni(const std::string& text) {
   return kv;
 }
 
-int CountUriList(const std::string& list) {
-  int count = 0;
+std::vector<std::string> UrisIn(const std::string& list) {
+  std::vector<std::string> uris;
   std::size_t start = 0;
   while (start <= list.size()) {
     const std::size_t sep = list.find_first_of(",;", start);
-    const std::string part = Trimmed(
+    std::string part = Trimmed(
         list.substr(start, sep == std::string::npos ? sep : sep - start));
-    if (!part.empty()) ++count;
+    if (!part.empty()) uris.push_back(std::move(part));
     if (sep == std::string::npos) break;
     start = sep + 1;
   }
-  return count;
+  return uris;
 }
 
 int StreamCountForMux(const model::Plan& plan, const std::string& mux_name) {
@@ -95,21 +96,28 @@ int StreamCountForMux(const model::Plan& plan, const std::string& mux_name) {
   if (links == 1) {
     if (const model::Plan::Element* src = plan.Find(single_src);
         src != nullptr && src->factory == "nvmultiurisrcbin") {
-      const int uris = CountUriList(Prop(*src, "uri-list"));
+      const int uris = static_cast<int>(UrisOf(*src, "uri-list").size());
       if (uris > 1) return uris;
     }
   }
   return links;
 }
 
-bool IsLiveFactory(const model::Plan::Element& e) {
+// Some are always live. One that plays any address, a file's too, is as live as
+// what it was given.
+bool IsLive(const model::Plan::Element& e) {
   static const std::set<std::string> kLive{"rtspsrc", "v4l2src",
-                                           "nvarguscamerasrc", "nvurisrcbin",
-                                           "nvmultiurisrcbin"};
+                                           "nvarguscamerasrc"};
   if (kLive.contains(e.factory)) return true;
   if (IsTrue(Prop(e, "is-live"))) return true;
-  const std::string uri = Prop(e, "uri");
-  return uri.starts_with("rtsp://") || uri.starts_with("rtsps://");
+  for (const char* key : {"uri", "uri-list"}) {
+    for (const std::string& uri : UrisOf(e, key)) {
+      for (const char* live : {"rtsp://", "rtsps://", "v4l2://"}) {
+        if (uri.starts_with(live)) return true;
+      }
+    }
+  }
+  return false;
 }
 
 bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
@@ -121,7 +129,7 @@ bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
     for (const model::Plan::Link& l : plan.links) {
       if (l.sink.element != cur || !seen.insert(l.src.element).second) continue;
       if (const model::Plan::Element* e = plan.Find(l.src.element)) {
-        if (IsLiveFactory(*e)) return true;
+        if (IsLive(*e)) return true;
       }
       todo.push_back(l.src.element);
     }
@@ -293,6 +301,17 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
     }
   }
   return out;
+}
+
+std::vector<std::string> UrisOf(const model::Plan::Element& element,
+                                const char* property) {
+  const std::string value = Prop(element, property);
+  // One address may have a comma in it.
+  if (std::string_view(property) == "uri") {
+    return value.empty() ? std::vector<std::string>{}
+                         : std::vector<std::string>{value};
+  }
+  return UrisIn(value);
 }
 
 }  // namespace gps::engine
