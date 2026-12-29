@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <regex>
 #include <set>
@@ -605,5 +606,9 @@ int main(int argc, char** argv) {
   ACameraIsAnswered();
   SaysWhatARunWould();
   AnyElement();
-  return gps::testing::Finish("standin_test");
+  const int failed = gps::testing::Finish("standin_test");
+  // Every plugin there is was loaded into this process, NVIDIA's libraries too.
+  // Those take away, when a process ends, what GLib still needs then.
+  std::fflush(stdout);
+  std::_Exit(failed);
 }

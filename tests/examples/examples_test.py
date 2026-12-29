@@ -72,6 +72,12 @@ def main():
         here = os.getcwd()
         os.chdir(t.tmp)  # files are named without a folder
         _, checked, _ = t.json("gps-check", copy)
+        # Where DeepStream is installed, decodebin takes NVIDIA's decoder. Then the check says what is missing, and
+        # what it says has to be the cure.
+        if "NVIDIA's memory" in checked["message"]:
+            _, mended, _ = t.json("gps-edit", "fix", copy)
+            check(mended.get("made") and not mended.get("left"), f"{name}: mended for NVIDIA's decoder: {mended}")
+            _, checked, _ = t.json("gps-check", copy)
         os.chdir(here)
         check_eq((checked["status"], checked["message"], checked["complete"]), ("ok", "", True), f"{name}: checked")
     check(len(files) - len(skipped) >= 5, "too few were checked: what this computer has plays more of them")
