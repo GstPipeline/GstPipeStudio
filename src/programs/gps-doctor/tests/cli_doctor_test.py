@@ -70,8 +70,39 @@ def main():
         code, r = run("report", "--log", os.path.join(tmp, "none"), env=env)
         check(code == 1 and "cannot read" in r["error"], f"no log: {r}")
 
+        print("-- check-package")
+        pkg = os.path.join(tmp, "pkg")
+        os.makedirs(os.path.join(pkg, "gps"), exist_ok=True)
+        with open(os.path.join(pkg, "gps", "manifest.json"), "w") as f:
+            json.dump({"name": "demo", "version": "1.0", "description": "", "params": [], "ports": []}, f)
+        with open(os.path.join(pkg, "gps", "dependencies.json"), "w") as f:
+            json.dump({"gstreamerElements": ["identity", "fakesink"], "nvidia": False, "bundledPlugins": [], "files": []}, f)
+        with open(os.path.join(pkg, "libdemo.so"), "w") as f:
+            f.write("so")
+        code, p = run("check-package", pkg, env=env)
+        check(code == 0 and p["ok"] and p["ready"] and p["name"] == "demo" and not p["missingArtifacts"] and
+              not p["missingElements"] and not p["missingFiles"], f"ready package: {code} {p}")
+        code, seen = at_terminal(PROGRAM, "check-package", pkg, env=env)
+        check(code == 0 and seen.strip() == "✓ Package demo can run here.", f"ready package words: {code} {seen}")
+
+        with open(os.path.join(pkg, "gps", "dependencies.json"), "w") as f:
+            json.dump({"gstreamerElements": ["definitely_not_a_real_gst_element"], "nvidia": True,
+                       "bundledPlugins": ["plugins/libgstmissing.so"],
+                       "files": [os.path.join(tmp, "missing_model.engine")]}, f)
+        code, p = run("check-package", pkg, env=bare)
+        check(code == 1 and p["ok"] and not p["ready"] and p["nvidiaRequired"] and not p["nvidiaPresent"] and
+              "plugins/libgstmissing.so" in p["missingArtifacts"] and
+              len(p["missingElements"]) == 1 and len(p["missingFiles"]) == 1, f"broken package: {code} {p}")
+        code, seen = at_terminal(PROGRAM, "check-package", pkg, env=bare)
+        check(code == 1 and "✗ Package demo cannot run here." in seen and "missing_model.engine" in seen,
+              f"broken package words: {code} {seen}")
+
+        code, p = run("check-package", os.path.join(tmp, "nope"), env=env)
+        check(code == 1 and not p["ok"] and "cannot read" in p.get("error", ""), f"missing package: {code} {p}")
+
         print("-- usage")
-        for args in ([], ["what"], ["check", "x"], ["report", "--title"], ["report", "--what", "x"]):
+        for args in ([], ["what"], ["check", "x"], ["check-package"], ["check-package", "a", "b"],
+                     ["report", "--title"], ["report", "--what", "x"]):
             code, d = run(*args, env=env)
             check(code == 2 and "gps-doctor check" in d.get("error", ""), f"usage {args}: {d}")
     print("cli_doctor_test:", "FAILED" if failed else "passed")

@@ -45,11 +45,49 @@ const char* NameOf(Param::Type type) {
   return "string";
 }
 
-std::string Dependencies(const std::set<std::string>& factories) {
+std::string Dependencies(const PackageDependencies& deps) {
   json::Writer w;
   w.BeginObject().Key("gstreamerElements").BeginArray();
-  for (const auto& factory : factories) w.String(factory);
+  for (const auto& factory : deps.factories) w.String(factory);
+  w.End().Key("nvidia").Boolean(deps.nvidia).Key("bundledPlugins").BeginArray();
+  for (const auto& plugin : deps.bundled_plugins) w.String(plugin);
+  w.End().Key("files").BeginArray();
+  for (const auto& file : deps.files) w.String(file);
   return w.End().End().str();
+}
+
+std::string Dependencies(const std::set<std::string>& factories) {
+  return Dependencies(PackageDependencies{factories, {}, {}, false});
+}
+
+std::optional<PackageDependencies> DependenciesOf(const std::string& json) {
+  const auto v = json::Parse(json);
+  if (!v || v->type != json::Value::Type::kObject) return std::nullopt;
+  const json::Value* elements = v->Find("gstreamerElements");
+  if (!elements || elements->type != json::Value::Type::kArray) {
+    return std::nullopt;
+  }
+  PackageDependencies deps;
+  for (const json::Value& item : elements->items) {
+    if (item.type == json::Value::Type::kString && !item.text.empty()) {
+      deps.factories.insert(item.text);
+    }
+  }
+  if (const json::Value* nv = v->Find("nvidia");
+      nv && nv->type == json::Value::Type::kBool) {
+    deps.nvidia = nv->boolean;
+  }
+  for (const json::Value& item : Items(*v, "bundledPlugins")) {
+    if (item.type == json::Value::Type::kString && !item.text.empty()) {
+      deps.bundled_plugins.insert(item.text);
+    }
+  }
+  for (const json::Value& item : Items(*v, "files")) {
+    if (item.type == json::Value::Type::kString && !item.text.empty()) {
+      deps.files.insert(item.text);
+    }
+  }
+  return deps;
 }
 
 std::string ToJson(const Manifest& m) {

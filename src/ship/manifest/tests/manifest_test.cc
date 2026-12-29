@@ -6,9 +6,12 @@
 
 #include "testing/check.h"
 
+using gps::ship::Dependencies;
+using gps::ship::DependenciesOf;
 using gps::ship::Manifest;
 using gps::ship::ManifestOf;
 using gps::ship::NameOf;
+using gps::ship::PackageDependencies;
 using gps::ship::Param;
 using gps::ship::Port;
 using gps::ship::ToJson;
@@ -54,5 +57,27 @@ int main() {
   }
   const auto bare = ManifestOf("{\"name\":\"x\"}");
   GPS_CHECK(bare && bare->params.empty() && bare->ports.empty());
+
+  PackageDependencies deps;
+  deps.factories = {"nvinfer", "nvstreammux", "fakesink"};
+  deps.bundled_plugins = {"plugins/libgstcustom.so"};
+  deps.files = {"/opt/models/pgie.txt", "models/detector.onnx"};
+  deps.nvidia = true;
+  const auto deps_back = DependenciesOf(Dependencies(deps));
+  GPS_CHECK(deps_back);
+  if (deps_back) {
+    GPS_CHECK(deps_back->factories == deps.factories);
+    GPS_CHECK(deps_back->bundled_plugins == deps.bundled_plugins);
+    GPS_CHECK(deps_back->files == deps.files);
+    GPS_CHECK_EQ(deps_back->nvidia, true);
+  }
+  const auto legacy =
+      DependenciesOf(Dependencies({"videotestsrc", "fakesink"}));
+  GPS_CHECK(legacy && legacy->factories.size() == 2 && !legacy->nvidia &&
+            legacy->bundled_plugins.empty() && legacy->files.empty());
+  for (const char* bad :
+       {"", "nonsense", "[]", "{}", "{\"gstreamerElements\":7}"}) {
+    GPS_CHECK(!DependenciesOf(bad));
+  }
   return gps::testing::Finish("manifest_test");
 }

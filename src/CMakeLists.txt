@@ -22,7 +22,7 @@ foreach(module
         doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice
         wire
         ai/bridge ai/transport ai/audit ai/clients
-        ship/manifest ship/module ship/package
+        ship/manifest ship/preflight ship/module ship/package
         forge/workshop forge/draft forge/trial
         ai/tools
         programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import

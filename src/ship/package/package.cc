@@ -258,6 +258,49 @@ std::optional<std::string> WriteSources(const std::string& folder,
           m.name + " " + m.name + ".cpp)\n");
 }
 
+bool IsExternalFileProp(std::string_view prop) {
+  for (const std::string_view name :
+       {"config-file-path", "model-engine-file", "onnx-file", "model-file",
+        "ll-lib-file", "ll-config-file", "msg-broker-config",
+        "msg-broker-proto-lib", "msg-conv-config", "msg-conv-msg2p-lib",
+        "postprocesslib-config-file"}) {
+    if (prop == name) return true;
+  }
+  return false;
+}
+
+PackageDependencies DependenciesOf(const Order& order,
+                                   const Manifest& manifest) {
+  PackageDependencies deps;
+  std::set<std::pair<std::string, std::string>> exposed;
+  for (const Param& p : manifest.params) {
+    exposed.insert({p.element, p.property});
+  }
+  for (const auto& element : order.plan.elements) {
+    deps.factories.insert(element.factory);
+    if (element.factory.starts_with("nv") ||
+        element.factory.starts_with("cuda")) {
+      deps.nvidia = true;
+    }
+    if (const auto module = order.modules.find(element.factory);
+        module != order.modules.end()) {
+      deps.bundled_plugins.insert("plugins/" + FileName(module->second));
+    }
+    for (const auto& [prop, value] : element.props) {
+      if (value.empty() || !IsExternalFileProp(prop)) continue;
+      if (exposed.count({element.name, prop}) > 0) continue;
+      deps.files.insert(value);
+    }
+  }
+  for (const auto& link : order.plan.links) {
+    if (link.caps.find("memory:NVMM") != std::string::npos ||
+        link.caps.find("memory:CUDAMemory") != std::string::npos) {
+      deps.nvidia = true;
+    }
+  }
+  return deps;
+}
+
 }  // namespace
 
 Outcome package(engine::Catalog& catalog, const Order& order,
@@ -338,10 +381,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   const doc::Shareable shown = ShownOf(order.plan);
-  std::set<std::string> factories;
-  for (const auto& element : order.plan.elements) {
-    factories.insert(element.factory);
-  }
+  const PackageDependencies deps = DependenciesOf(order, manifest);
   std::vector<std::string> relative = {"gps/manifest.json",
                                        "gps/dependencies.json",
                                        "INTEGRATION.md", "example_host.cpp"};
@@ -351,7 +391,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
     return failed(*why);
   }
   if (auto why = os::WriteFileAtomic(staged + "/gps/dependencies.json",
-                                     Dependencies(factories))) {
+                                     Dependencies(deps))) {
     return failed(*why);
   }
   Package result{

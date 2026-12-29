@@ -110,6 +110,36 @@ void Script(const std::string& path, const std::string& body) {
   chmod(path.c_str(), 0755);
 }
 
+void TestDependencies(FakeCatalog& catalog, const Order& base,
+                      const Places& places) {
+  const auto deps = gps::ship::DependenciesOf(
+      os::ReadFile(places.folder + "/gps/dependencies.json").value_or(""));
+  GPS_CHECK(deps && !deps->nvidia && deps->factories.count("src") == 1 &&
+            deps->factories.count("mux") == 1 &&
+            deps->bundled_plugins.count("plugins/libgstmine.so") == 1 &&
+            deps->bundled_plugins.count("plugins/libgstlate.so") == 1 &&
+            deps->files.empty());
+  catalog.Add("nvinfer").pad_templates = {Pad("sink", false), Pad("src", true)};
+  catalog.known["nvinfer"].properties = {
+      property("config-file-path", "string"),
+      property("model-engine-file", "string")};
+  Order gpu = base;
+  gpu.plan.elements.push_back(
+      {"pgie",
+       "nvinfer",
+       {{"config-file-path", "/opt/models/pgie.txt"},
+        {"model-engine-file", "/opt/models/pgie.engine"}},
+       {}});
+  gpu.plan.params.push_back({"engine_path", "pgie", "model-engine-file"});
+  const Outcome gpu_out = package(catalog, gpu, places, {}, {});
+  GPS_CHECK(gpu_out.package);
+  const auto gpu_deps = gps::ship::DependenciesOf(
+      os::ReadFile(places.folder + "/gps/dependencies.json").value_or(""));
+  GPS_CHECK(gpu_deps && gpu_deps->nvidia &&
+            gpu_deps->files.count("/opt/models/pgie.txt") == 1 &&
+            gpu_deps->files.count("/opt/models/pgie.engine") == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -414,6 +444,8 @@ int main() {
                      "package.cmake)\ngps_packaged_pipeline(demo demo.cpp)\n"));
   GPS_CHECK(Contains(os::ReadFile(seen + "/args").value_or(""),
                      "-DGPS_PACKAGE_KIT_DIR=" + kit));
+
+  TestDependencies(catalog, order, places);
 
   // the guide
   const std::string guide = os::ReadFile(out + "/INTEGRATION.md").value_or("");

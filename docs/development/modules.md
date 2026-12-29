@@ -126,6 +126,7 @@ A pipeline made into a library that other programs load.
 | [`ship.manifest`](../../src/ship/manifest) | 2 | What a packaged pipeline says about itself: its name, its parameters, its open ports. | The text it is embedded as. ship.package writes it into the module it builds; ship.module, inside that module, reads it back. |
 | [`ship.module`](../../src/ship/module) | 6 | A packaged pipeline: one shared library that is both a C module and a GStreamer plugin. | How the runtime's C calls (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and a new start are; and how the same pipeline is an element. |
 | [`ship.package`](../../src/ship/package) | 6 | A pipeline made into a package: a shared library that other programs load. | What is checked before, what is compiled, what the package's folder holds. |
+| [`ship.preflight`](../../src/ship/preflight) | 3 | Whether a packaged pipeline can run on this computer. | Which package artifacts, GStreamer factories, NVIDIA runtime plugins and referenced model or configuration files must exist before loading a packaged pipeline. |
 
 ## AI clients
 

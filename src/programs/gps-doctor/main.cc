@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "doc/environment/environment.h"
@@ -26,35 +27,40 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/machine/machine.h"
+#include "os/packages/packages.h"
 #include "os/places/places.h"
 #include "os/toolchain/toolchain.h"
+#include "ship/preflight/preflight.h"
 #include "wire/wire.h"
 
 namespace {
 
 namespace doc = gps::doc;
 namespace os = gps::os;
+namespace ship = gps::ship;
 
 const char* const kHelp = R"(Usage: gps-doctor check [--json]
+       gps-doctor check-package <folder> [--json]
        gps-doctor report [--title <text>] [--action <text>]
                          [--validation <text>] [--log <file>]
 
-check    Whether the studio can run on this computer, and if not, why; which
-         usual parts are not installed, and the one command that installs them
-report   A problem report to send, without your name, folders or computer's
-         name; nothing is sent
+check          Whether the studio can run on this computer, and if not, why;
+               which usual parts are not installed, and how to install them
+check-package  Whether a packaged pipeline in <folder> can run on this computer
+report         A problem report to send, without your name, folders or
+               computer's name; nothing is sent
 
---json   The answer of a check for a program, in a terminal too
+--json         The answer of a check for a program, in a terminal too
 
 In a terminal a check answers in words; a program that reads it, and whoever
-asks for a report, gets one line of JSON on stdout. What happens meanwhile is on
-stderr.
+asks for a report, gets one line of JSON on stdout. What happens meanwhile is
+on stderr.
 Exit: 0 ready, 1 not, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-doctor check [--json] | report [--title <text>] [--action <text>] "
-    "[--validation <text>] [--log <file>]";
+    "gps-doctor check [--json] | check-package <folder> [--json] | report "
+    "[--title <text>] [--action <text>] [--validation <text>] [--log <file>]";
 
 int Usage(os::JsonOut& out) {
   out.Log(kUsage);
@@ -152,6 +158,107 @@ int Check(os::JsonOut& out) {
   return code;
 }
 
+std::string PackageInWords(const ship::PackageCheck& c) {
+  if (c.ready) return "✓ Package " + c.name + " can run here.";
+  std::string said = "✗ Package " + c.name + " cannot run here.";
+  if (!c.missing_artifacts.empty()) {
+    said += "\n\nMissing package files:";
+    for (const std::string& file : c.missing_artifacts) said += "\n  " + file;
+  }
+  if (!c.nvidia_present) {
+    said +=
+        "\n\nNVIDIA runtime required, but no NVIDIA GStreamer elements are "
+        "available on this computer.";
+  }
+  if (!c.missing_elements.empty()) {
+    said += "\n\nMissing GStreamer elements:";
+    for (const os::Absent& a : c.missing_elements) said += "\n  " + a.text;
+  }
+  if (!c.missing_files.empty()) {
+    said += "\n\nMissing model or configuration files:";
+    for (const std::string& file : c.missing_files) said += "\n  " + file;
+  }
+  if (!c.install_command.empty()) {
+    said += "\n\nThis installs the missing packages:\n" + c.install_command;
+  }
+  return said;
+}
+
+int CheckPackageCmd(os::JsonOut& out, const std::string& folder) {
+  std::string init_error;
+  gps::gst::Init(nullptr, nullptr, &init_error);
+  const os::Places places = os::places();
+  std::vector<std::string> plugin_dirs{gps::forge::Binaries(places.plugins)};
+  const std::string bundled = folder + "/plugins";
+  if (os::IsFolder(bundled)) plugin_dirs.push_back(os::AbsolutePath(bundled));
+  gps::engine::SupervisorEngine engine({places.worker, std::move(plugin_dirs)});
+  std::vector<std::string> installed;
+  int nvidia_elements = 0;
+  if (init_error.empty()) {
+    nvidia_elements = engine.Version().nvidia.elements;
+    for (const gps::model::FactoryEntry& entry : engine.Factories()) {
+      installed.push_back(entry.factory);
+    }
+  }
+  const auto checked = ship::CheckPackage(folder, installed, nvidia_elements);
+  if (const auto* err = std::get_if<std::string>(&checked)) {
+    if (out.ForPerson()) {
+      out.Line(*err);
+    } else {
+      gps::json::Writer w;
+      out.Line(w.BeginObject()
+                   .Key("ok")
+                   .Boolean(false)
+                   .Key("error")
+                   .String(*err)
+                   .End()
+                   .str());
+    }
+    return 1;
+  }
+  const ship::PackageCheck& c = std::get<ship::PackageCheck>(checked);
+  const int code = c.ready ? 0 : 1;
+  if (out.ForPerson()) {
+    out.Line(PackageInWords(c));
+    return code;
+  }
+  gps::json::Writer w;
+  w.BeginObject()
+      .Key("ok")
+      .Boolean(true)
+      .Key("ready")
+      .Boolean(c.ready)
+      .Key("name")
+      .String(c.name)
+      .Key("library")
+      .String(c.library)
+      .Key("nvidiaRequired")
+      .Boolean(c.nvidia_required)
+      .Key("nvidiaPresent")
+      .Boolean(c.nvidia_present)
+      .Key("missingArtifacts")
+      .BeginArray();
+  for (const std::string& file : c.missing_artifacts) w.String(file);
+  w.End().Key("missingElements").BeginArray();
+  for (const os::Absent& a : c.missing_elements) {
+    w.BeginObject()
+        .Key("element")
+        .String(a.element)
+        .Key("package")
+        .String(a.package)
+        .Key("text")
+        .String(a.text)
+        .Key("command")
+        .String(a.command)
+        .End();
+  }
+  w.End().Key("missingFiles").BeginArray();
+  for (const std::string& file : c.missing_files) w.String(file);
+  w.End().Key("install").String(c.install_command).End();
+  out.Line(w.str());
+  return code;
+}
+
 int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
   const auto value = [&given](const char* key) {
     const auto it = given.find(key);
@@ -207,6 +314,9 @@ int main(int argc, char** argv) {
   os::JsonOut out(&argc, argv);
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() == 1 && args[0] == "check") return Check(out);
+  if (args.size() == 2 && args[0] == "check-package") {
+    return CheckPackageCmd(out, args[1]);
+  }
   if (args.empty() || args[0] != "report" || args.size() % 2 == 0) {
     return Usage(out);
   }
