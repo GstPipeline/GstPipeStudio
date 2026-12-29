@@ -86,6 +86,8 @@ class LineQueue {
 constexpr const char* kSilentStart =
     "it could not be started, and does not say why";
 
+PadReport ReportOf(const gst::PadState& p);
+
 class LocalRun : public RunControl {
  public:
   LocalRun(model::Plan plan, model::ParamValues values, RunOptions options,
@@ -266,6 +268,13 @@ class LocalRun : public RunControl {
       result.element = silence.element;
     }
     result.ms = os::MsSince(begin);
+    if (options_.measure) {
+      for (const gst::PadState& p : pipe.pads()) {
+        if (p.is_src && p.linked && !p.caps.empty()) {
+          result.pads.push_back(ReportOf(p));
+        }
+      }
+    }
     lines_.DrainTo(*observer_);
     observer_->Ending(result);
     pipe.Stop();

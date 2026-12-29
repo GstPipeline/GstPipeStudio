@@ -128,6 +128,7 @@ template <class V>
 void Fields(V& v, RunEnd& e) {
   Fields(v, e.result);
   v("element", e.result.element);
+  v.Unless(e.result.pads.empty(), "pads", e.result.pads);
 }
 
 template <class V>
@@ -697,6 +698,9 @@ template <class V>
 void Fields(V& v, Probe& p) {
   Fields(v, p.result);
   v("elements", p.elements);
+  std::vector<BriefPad> pads;
+  for (const engine::PadReport& pad : p.result.pads) pads.push_back({pad});
+  v.Unless(pads.empty(), "pads", pads);
   v.Unless(p.findings.empty(), "findings", p.findings);
   v.Unless(p.incidents.empty(), "incidents", p.incidents);
   v("explanation", p.explanation);

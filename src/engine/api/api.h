@@ -30,6 +30,21 @@ struct RunOptions {
                          // measured, at no cost
 };
 
+struct PadReport {
+  std::string element, pad, identity,
+      template_name;  // identity: SrcPadKey text, or the sink's name (its
+                      // template if Request)
+  model::PadPresence presence = model::PadPresence::kAlways;
+  bool is_src = false, linked = false, temporary_end = false,
+       unknown_data = false;
+  // It came by itself beside an output that is linked, and no link names it: a
+  // camera's sound. The pipeline plays without it.
+  bool spare = false;
+  std::string caps,
+      allowed;  // what flowed (a free pad: at its end), what it could carry
+  std::vector<model::CapsStructure> allowed_structures;
+};
+
 struct RunResult {
   enum class End { kEos, kInterrupted, kTimeout, kError, kRefused };
   End end = End::kError;  // Refused: a src pad without a link, or a link
@@ -40,6 +55,7 @@ struct RunResult {
   std::string element;  // the plan element the problem belongs to, "" when none
   double ms = 0;        // how long the run took
   std::vector<os::Absent> absent{};  // what the plan needs and is not installed
+  std::vector<PadReport> pads{};     // measured runs: negotiated src pads
 };
 
 // What is said of a run that did not end when it should have.
@@ -186,21 +202,6 @@ class CancelToken {
   std::function<bool()> also_;
 };
 constexpr char kCancelled[] = "cancelled";  // what an import says then
-
-struct PadReport {
-  std::string element, pad, identity,
-      template_name;  // identity: SrcPadKey text, or the sink's name (its
-                      // template if Request)
-  model::PadPresence presence = model::PadPresence::kAlways;
-  bool is_src = false, linked = false, temporary_end = false,
-       unknown_data = false;
-  // It came by itself beside an output that is linked, and no link names it: a
-  // camera's sound. The pipeline plays without it.
-  bool spare = false;
-  std::string caps,
-      allowed;  // what flowed (a free pad: at its end), what it could carry
-  std::vector<model::CapsStructure> allowed_structures;
-};
 
 struct LinkRefusal {
   model::SrcPadKey src;

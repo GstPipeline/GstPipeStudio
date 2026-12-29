@@ -5,6 +5,23 @@ __
 +measure : bool
 +timeout_ms : std::int64_t
 }
+class "engine::PadReport" as C_0014120836780385304711
+class C_0014120836780385304711 {
+__
++allowed : std::string
++allowed_structures : std::vector<model::CapsStructure>
++caps : std::string
++element : std::string
++identity : std::string
++is_src : bool
++linked : bool
++pad : std::string
++presence : model::PadPresence
++spare : bool
++template_name : std::string
++temporary_end : bool
++unknown_data : bool
+}
 class "engine::RunResult" as C_0006030612541680684986
 class C_0006030612541680684986 {
 __
@@ -13,6 +30,7 @@ __
 +end : engine::RunResult::End
 +message : std::string
 +ms : double
++pads : std::vector<PadReport>
 }
 enum "engine::RunResult::End" as C_0012660720434696273932
 enum C_0012660720434696273932 {
@@ -117,23 +135,6 @@ __
 -also_ : std::function<bool ()>
 -asked_ : std::atomic<bool>
 }
-class "engine::PadReport" as C_0014120836780385304711
-class C_0014120836780385304711 {
-__
-+allowed : std::string
-+allowed_structures : std::vector<model::CapsStructure>
-+caps : std::string
-+element : std::string
-+identity : std::string
-+is_src : bool
-+linked : bool
-+pad : std::string
-+presence : model::PadPresence
-+spare : bool
-+template_name : std::string
-+temporary_end : bool
-+unknown_data : bool
-}
 class "engine::LinkRefusal" as C_0015113277354225932323
 class C_0015113277354225932323 {
 __
@@ -208,6 +209,7 @@ class C_0005588971136073397932 {
 __
 }
 C_0006030612541680684986 o-- C_0012660720434696273932 : +end
+C_0006030612541680684986 o-- C_0014120836780385304711 : +pads
 C_0012660720434696273932 --+ C_0006030612541680684986
 C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
 C_0003472098405653911115 o-- C_0004488942847120769022 : +silence

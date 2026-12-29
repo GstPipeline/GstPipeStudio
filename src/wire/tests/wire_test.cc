@@ -265,6 +265,23 @@ int main() {
     GPS_CHECK(testing::Contains(text, std::string(599, 'x') + "…\",\"caps\"") &&
               !testing::Contains(text, "taken") &&
               !testing::Contains(text, "allowedStructures"));
+
+    // Probe includes negotiated src pads and their memory domains, and RunEnd
+    // round-trips them over worker IPC.
+    engine::PadReport gpu = src;
+    gpu.element = "dec";
+    gpu.pad = gpu.identity = "src";
+    gpu.caps = "video/x-raw(memory:NVMM), format=(string)NV12, width=(int)640";
+    engine::RunResult run_res;
+    run_res.end = engine::RunResult::End::kEos;
+    run_res.pads = {gpu};
+    const std::string probed = wire::ToJson(wire::Probe{run_res, {}, {}});
+    GPS_CHECK(testing::Contains(probed, "\"pads\":[{\"element\":\"dec\"") &&
+              testing::Contains(probed, "\"memory\":\"NVMM\""));
+    const auto run_frame = wire::Frame::Of(wire::ResultLine(run_res));
+    engine::RunResult run_back;
+    GPS_CHECK(run_frame && run_frame->Read(run_back) &&
+              run_back.pads.size() == 1U && run_back.pads[0].caps == gpu.caps);
   }
 
   // gps-inspect's caps answer has one shape for both outcomes
