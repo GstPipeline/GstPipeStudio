@@ -64,12 +64,19 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           VERSION: ${{ steps.release.outputs.version }}
           UBUNTU: ${{ matrix.ubuntu }}
+          # Shown on the image's page. The image hands on Ubuntu's packages, some of them under the GPL, so it says where their source is.
+          ABOUT: >-
+            GstPipeStudio ${{ steps.release.outputs.version }} on Ubuntu ${{ matrix.ubuntu }}, with Ubuntu's own, unchanged GStreamer
+            packages. Some of these are under the GPL or the LGPL (x264, FFmpeg): their licences are in /usr/share/doc, their source is at
+            https://packages.ubuntu.com. GstPipeStudio is under the MIT licence; its licences and Qt's are in
+            /usr/share/gstpipestudio/licenses.
         run: |
           IMAGE="ghcr.io/${REPOSITORY,,}"
           docker build \
             --build-arg BASE="ubuntu:${UBUNTU}" \
             --label "org.opencontainers.image.source=https://github.com/${REPOSITORY}" \
             --label "org.opencontainers.image.version=${VERSION}" \
+            --label "org.opencontainers.image.description=${ABOUT}" \
             -t gps-runtime-check -f docker/Dockerfile.runtime .
           docker run --rm -e QT_QPA_PLATFORM=offscreen gps-runtime-check --version
           docker run --rm --entrypoint gps-inspect gps-runtime-check version
