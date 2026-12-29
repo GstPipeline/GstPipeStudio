@@ -1,11 +1,12 @@
 // style.h – the small shapes Qt draws by itself, drawn as the studio's icons.
 // Secret: which of Qt's primitives those are (arrows, ticks, boxes to tick, the
-// box of a choice) and how big they are. The rest of the look is qtui.theme's
-// style sheet; that cannot draw an arrow without a file.
+// box of a choice, a message's sign) and how big they are. The rest of the look
+// is qtui.theme's style sheet; that cannot draw an arrow without a file.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_QTUI_THEME_STYLE_H_
 #define GPS_QTUI_THEME_STYLE_H_
 
+#include <QIcon>
 #include <QPainter>
 #include <QProxyStyle>
 #include <QRect>
@@ -34,6 +35,8 @@ class Style : public QProxyStyle {
   int styleHint(StyleHint hint, const QStyleOption* option,
                 const QWidget* widget,
                 QStyleHintReturn* returned) const override;
+  QIcon standardIcon(StandardPixmap which, const QStyleOption* option,
+                     const QWidget* widget) const override;
   int pixelMetric(PixelMetric metric, const QStyleOption* option,
                   const QWidget* widget) const override;
 };

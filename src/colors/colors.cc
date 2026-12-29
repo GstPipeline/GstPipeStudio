@@ -1,5 +1,6 @@
 // colors.cc – see colors.h. A neutral graphite or paper, GStreamer's blue for
-// designing, NVIDIA's green for running, GStreamer's red for errors.
+// designing, NVIDIA's green for running (darker where it is a small mark on
+// paper: the brand's cannot be seen there), GStreamer's red for errors.
 // SPDX-License-Identifier: MIT
 #include "colors/colors.h"
 
@@ -16,7 +17,7 @@ const Roles<const char*>& Dark() {
       .line_strong = "#6b717a",
       .text = "#e7e9ec",
       .muted = "#9aa0a8",
-      .disabled = "#5d636b",
+      .disabled = "#70767f",
       .accent = "#8c8cff",
       .accent_hover = "#a5a5ff",
       .accent_soft = "#25264a",
@@ -56,14 +57,14 @@ const Roles<const char*>& Light() {
       .line_strong = "#868b94",
       .text = "#181a1f",
       .muted = "#575c66",
-      .disabled = "#9ea3ab",
+      .disabled = "#7f848d",
       .accent = "#3232cc",
       .accent_hover = "#2828a8",
       .accent_soft = "#e3e3fa",
       .on_accent = "#ffffff",
       .run = "#76b900",
       .on_run = "#0b1400",
-      .live = "#4f7d00",
+      .live = "#487300",
       .error = "#c81e1e",
       .warning = "#8a5a00",
       .warning_soft = "#fbf0d4",
@@ -72,7 +73,7 @@ const Roles<const char*>& Light() {
       .template_header = "#e3e3fa",
       .link = "#868b94",
       .selection = "#e3e3fa",
-      .nvidia = "#76b900",
+      .nvidia = "#5c9000",
       .sink = "#0e7a80",
       .codec = "#8c2fb8",
       .code_keyword = "#6a35c9",

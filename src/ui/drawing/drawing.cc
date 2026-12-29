@@ -71,9 +71,9 @@ BoxFace FaceOf(const model::Graph& graph, const doc::DiagramBox& box,
   const model::Graph::Element* e = graph.Find(box.id);
   const auto kind = kinds.find(box.id);
   BoxFace face{.name = box.id, .what = What(graph, box.id)};
-  face.look = LookOf(!e                    ? model::Kind::kTemplate
-                     : kind == kinds.end() ? model::Kind::kFilter
-                                           : kind->second);
+  face.look = !e                    ? LookOf(model::Kind::kTemplate)
+              : kind == kinds.end() ? LookOfUnknown()
+                                    : LookOf(kind->second);
   face.nvidia = e && nvidia::Badge("", e->factory);
   for (const model::PadTemplateInfo& pad : box.pads) {
     const bool leads =

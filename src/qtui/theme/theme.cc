@@ -140,7 +140,8 @@ QWidget#Side { background: @panel; }
 QFrame#Inspector { background: @panel; border: 1px solid @outline;
   border-radius: 12px; }
 QWidget#Side QAbstractScrollArea, QWidget#Inspector QAbstractScrollArea,
-QWidget#Inspector QScrollArea > QWidget > QWidget {
+QWidget#Inspector QScrollArea > QWidget > QWidget,
+QWidget#Side QScrollArea > QWidget > QWidget {
   background: transparent; }
 QLabel#SideTitle { font-weight: 600; }
 QLabel#InspectorTitle { font-weight: 700; }
@@ -225,6 +226,8 @@ QToolButton#Outside:hover { border-color: @outline; color: @text; }
 
 QWidget#Strip { background: @panel; border-top: 1px solid @line; }
 QWidget#Panes { background: @panel; border-top: 1px solid @line; }
+QWidget#Panes QScrollArea, QWidget#Panes QScrollArea > QWidget > QWidget {
+  background: transparent; }
 QToolButton#StripButton { border: 1px solid @outline; border-radius: 6px;
   padding: 3px 10px; color: @text; }
 QToolButton#StripButton:hover { background: @box; }
@@ -353,7 +356,7 @@ std::optional<Scheme> SchemeNamed(std::string_view name) {
 QColor SeriesColor(int index) {
   // Read on both: GStreamer's blue, NVIDIA's green, then four more.
   static constexpr std::array<const char*, 6> kSeries{
-      "#6f6ff2", "#76b900", "#0ea5c6", "#c06ad8", "#e0a030", "#e05a5a"};
+      "#6f6ff2", "#5f9a00", "#0b93b0", "#c06ad8", "#b87c00", "#e05a5a"};
   const int n = static_cast<int>(kSeries.size());
   return {kSeries[static_cast<std::size_t>(((index % n) + n) % n)]};
 }

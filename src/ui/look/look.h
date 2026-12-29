@@ -18,6 +18,7 @@ struct Look {
   qtui::Ink ink;
 };
 Look LookOf(model::Kind kind);
+Look LookOfUnknown();  // an element that is not on this computer
 std::optional<Look> LookOf(doc::Tone tone);  // none: it needs no sign
 
 }  // namespace gps::ui

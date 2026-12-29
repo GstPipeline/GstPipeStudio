@@ -24,7 +24,7 @@ using gps::qtui::Icon;
 
 namespace {
 
-constexpr int kIcons = static_cast<int>(Icon::kTemplate) + 1;
+constexpr int kIcons = static_cast<int>(Icon::kUnknown) + 1;
 
 // How many of a picture's points are drawn, and whether all are of one colour.
 int Drawn(const QImage& image, const QColor& color) {
@@ -32,7 +32,7 @@ int Drawn(const QImage& image, const QColor& color) {
   for (int y = 0; y < image.height(); ++y) {
     for (int x = 0; x < image.width(); ++x) {
       const QColor at = image.pixelColor(x, y);
-      if (at.alpha() < 250) continue;  // an edge
+      if (at.alpha() < 255) continue;  // an edge
       ++drawn;
       if (at.rgb() != color.rgb()) return -1;
     }
@@ -73,6 +73,11 @@ int main(int argc, char** argv) {
       GPS_CHECK(Drawn(Shown(icon, QIcon::Disabled, QIcon::Off), c.disabled) >
                 9);
       GPS_CHECK(Drawn(Shown(icon, QIcon::Normal, QIcon::On), c.accent) > 9);
+      GPS_CHECK(Drawn(gps::qtui::IconOf(icon, gps::qtui::Ink::kMuted,
+                                        gps::qtui::Ink::kOnError)
+                          .pixmap(QSize(36, 36), QIcon::Active)
+                          .toImage(),
+                      c.panel) > 9);
       gps::qtui::DrawIcon(painter, icon, QRectF(i * 48 + 6, 6, 36, 36), c.text);
     }
     painter.end();

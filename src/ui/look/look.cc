@@ -40,6 +40,8 @@ Look LookOf(model::Kind kind) {
   return {Icon::kFilter, Ink::kMuted};
 }
 
+Look LookOfUnknown() { return {Icon::kUnknown, Ink::kMuted}; }
+
 std::optional<Look> LookOf(doc::Tone tone) {
   using doc::Tone;
   switch (tone) {

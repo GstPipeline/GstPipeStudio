@@ -397,7 +397,8 @@ void Window::Lay() {
              explorer_);
   side_->Add(qtui::Icon::kHistory, "History",
              "Earlier versions of this pipeline", history_);
-  side_->Add(qtui::Icon::kAi, "AI Activity", "What AI helpers did", activity_);
+  side_->Add(qtui::Icon::kHelper, "AI Activity", "What AI helpers did",
+             activity_);
   if (QMenu* help = menus_->Named("Help")) {
     const QToolButton* button = side_->AddBelow(qtui::Icon::kHelp, "Help");
     connect(button, &QToolButton::clicked, this, [button, help] {

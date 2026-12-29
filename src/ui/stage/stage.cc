@@ -31,7 +31,7 @@ namespace {
 
 constexpr int kEdge = 12;  // from the canvas's edges
 constexpr int kInspector = 300;
-constexpr int kFoot = 44;  // the zoom's room, under the inspector too
+constexpr int kFoot = 44;  // the zoom's room, and that of what is set outside
 
 }  // namespace
 
@@ -141,7 +141,7 @@ void Stage::Place() {
                                       Shadow::kReach, Shadow::kReach + 3));
   shadow_->setVisible(!inspector_->isHidden());
   outside_->adjustSize();
-  outside_->move(kEdge, kEdge);
+  outside_->move(kEdge, height() - outside_->height() - kEdge);
 }
 
 }  // namespace gps::ui

@@ -4,6 +4,7 @@
 
 #include <QBrush>
 #include <QColor>
+#include <QIcon>
 #include <QPainter>
 #include <QPen>
 #include <QPointF>
@@ -22,6 +23,7 @@ namespace {
 
 constexpr int kBox = 16;          // to tick
 constexpr double kSign = 14;      // an arrow, a tick
+constexpr int kMessageSign = 36;  // beside a message
 constexpr int kFieldHeight = 28;  // a choice, as the sheet's line to type in
 constexpr double kFieldRadius = 7;
 constexpr int kFieldSide = 6;  // its words, further from the edge than Qt's
@@ -149,9 +151,27 @@ int Style::styleHint(StyleHint hint, const QStyleOption* option,
   return QProxyStyle::styleHint(hint, option, widget, returned);
 }
 
+QIcon Style::standardIcon(StandardPixmap which, const QStyleOption* option,
+                          const QWidget* widget) const {
+  switch (which) {
+    case SP_MessageBoxWarning:
+      return IconOf(Icon::kWarning, Ink::kWarning);
+    case SP_MessageBoxCritical:
+      return IconOf(Icon::kProblem, Ink::kError);
+    case SP_MessageBoxQuestion:
+      return IconOf(Icon::kHelp, Ink::kAccent);
+    case SP_MessageBoxInformation:
+      return IconOf(Icon::kProblem, Ink::kAccent);
+    default:
+      return QProxyStyle::standardIcon(which, option, widget);
+  }
+}
+
 int Style::pixelMetric(PixelMetric metric, const QStyleOption* option,
                        const QWidget* widget) const {
   switch (metric) {
+    case PM_MessageBoxIconSize:
+      return kMessageSign;
     case PM_IndicatorWidth:
     case PM_IndicatorHeight:
     case PM_ExclusiveIndicatorWidth:

@@ -55,7 +55,20 @@ void Check(const char* name, const Scheme& scheme) {
   GPS_CHECK(Contrast(scheme.on_accent, scheme.accent) >= 4.5);
   GPS_CHECK(Contrast(scheme.on_run, scheme.run) >= 4.5);
   GPS_CHECK(Contrast(scheme.note_ink, scheme.note) >= 4.5);
+  GPS_CHECK(Contrast(scheme.panel, scheme.error) >= 4.5);
   GPS_CHECK(Contrast(scheme.link, scheme.background) >= 3);
+
+  std::puts("-- so can a word that is lit, a sign, and what is off");
+  for (const char* paper : {scheme.background, scheme.panel, scheme.box}) {
+    for (const char* word :
+         {scheme.accent, scheme.live, scheme.error, scheme.warning}) {
+      GPS_CHECK(Contrast(word, paper) >= 4.5);
+    }
+    for (const char* sign :
+         {scheme.nvidia, scheme.sink, scheme.codec, scheme.disabled}) {
+      GPS_CHECK(Contrast(sign, paper) >= 3);
+    }
+  }
 }
 
 }  // namespace

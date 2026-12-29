@@ -123,6 +123,11 @@ Drawing DrawingOf(Icon icon) {
           "M4.5 2.5h6l4 4v7.5a1.5 1.5 0 0 1-1.5 1.5h-8.5"
           "a1.5 1.5 0 0 1-1.5-1.5v-10a1.5 1.5 0 0 1 1.5-1.5z"
           "M10.5 2.5v4h4M6 11h6"};
+    case Icon::kHelper:
+      return {
+          "M7.5 4C8.2 7.8 9.2 8.8 13 9.5C9.2 10.2 8.2 11.2 7.5 15"
+          "C6.8 11.2 5.8 10.2 2 9.5C5.8 8.8 6.8 7.8 7.5 4z"
+          "M14 2.5v4M12 4.5h4"};
     case Icon::kMinimize:
       return {"M4 9h10"};
     case Icon::kMaximize:
@@ -165,6 +170,8 @@ Drawing DrawingOf(Icon icon) {
           "M3 5.5h3a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-5"
           "a1 1 0 0 1 1-1zM12 5.5h3a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-3"
           "a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM7 9h4"};
+    case Icon::kUnknown:
+      return {"M6.2 6.4a2.8 2.8 0 1 1 4 2.6c-.8.4-1.2 1-1.2 2M9 14v.1"};
   }
   return {};
 }
@@ -283,12 +290,13 @@ class Reader {
 // Drawn when it is shown, so in the scheme of that moment.
 class Engine : public QIconEngine {
  public:
-  Engine(Icon icon, Ink ink) : icon_(icon), ink_(ink) {}
+  Engine(Icon icon, Ink ink, Ink over) : icon_(icon), ink_(ink), over_(over) {}
 
   void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode,
              QIcon::State state) override {
     const QColor color = mode == QIcon::Disabled ? Current().disabled
                          : state == QIcon::On    ? Current().accent
+                         : mode == QIcon::Active ? ColorOf(over_)
                                                  : ColorOf(ink_);
     DrawIcon(*painter, icon_, rect, color);
   }
@@ -300,11 +308,12 @@ class Engine : public QIconEngine {
     paint(&painter, QRect({0, 0}, size), mode, state);
     return drawn;
   }
-  QIconEngine* clone() const override { return new Engine(icon_, ink_); }
+  QIconEngine* clone() const override { return new Engine(icon_, ink_, over_); }
 
  private:
   Icon icon_;
   Ink ink_;
+  Ink over_;
 };
 
 }  // namespace
@@ -324,6 +333,8 @@ QColor ColorOf(Ink ink) {
       return c.warning;
     case Ink::kError:
       return c.error;
+    case Ink::kOnError:
+      return c.panel;
     case Ink::kOnRun:
       return c.on_run;
     case Ink::kSink:
@@ -358,7 +369,8 @@ void DrawIcon(QPainter& painter, Icon icon, const QRectF& in,
   painter.restore();
 }
 
-void DrawBadge(QPainter& painter, Icon icon, Ink ink, const QRectF& square) {
+void DrawBadge(QPainter& painter, Icon icon, const QColor& color,
+               const QRectF& square) {
   const double radius = square.width() * 0.27;
   painter.save();
   painter.setRenderHint(QPainter::Antialiasing);
@@ -369,10 +381,14 @@ void DrawBadge(QPainter& painter, Icon icon, Ink ink, const QRectF& square) {
   const double side = square.width() * 0.68;
   QRectF inside(0, 0, side, side);
   inside.moveCenter(square.center());
-  DrawIcon(painter, icon, inside, ColorOf(ink));
+  DrawIcon(painter, icon, inside, color);
 }
 
-QIcon IconOf(Icon icon, Ink ink) { return QIcon(new Engine(icon, ink)); }
+QIcon IconOf(Icon icon, Ink ink) { return IconOf(icon, ink, ink); }
+
+QIcon IconOf(Icon icon, Ink ink, Ink over) {
+  return QIcon(new Engine(icon, ink, over));
+}
 
 QIcon Mark() {
   QIcon icon;

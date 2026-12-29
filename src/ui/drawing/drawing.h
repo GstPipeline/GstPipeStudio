@@ -43,7 +43,7 @@ Selection Of(const Boxes& boxes);  // the other way
 // The pads of each box: an element's templates, a reference's open pads
 // (doc::OpenPads). A pad a link names that is not here is drawn too.
 using Pads = doc::Pads;
-using Kinds = std::map<std::string, model::Kind>;  // by box; none: a filter
+using Kinds = std::map<std::string, model::Kind>;  // by box; none: unknown
 using Paces = std::map<std::string, doc::Pace>;
 using Marks = std::map<std::string, Mark>;
 

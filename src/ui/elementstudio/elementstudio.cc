@@ -253,7 +253,7 @@ QWidget* ElementStudio::Middle() {
 
 QWidget* ElementStudio::Right() {
   auto* follow = new QWidget;
-  follow->setObjectName("Inspector");
+  follow->setObjectName("Side");
   auto* layout = new QVBoxLayout(follow);
   layout->setContentsMargins(12, 10, 8, 8);
   auto* column = new QWidget;

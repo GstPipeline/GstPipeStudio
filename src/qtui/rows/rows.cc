@@ -118,22 +118,23 @@ void Row::paint(QPainter* p, const QStyleOptionViewItem& option,
   if (over || option.state.testFlag(QStyle::State_Selected)) {
     p->fillRect(r, c.accent_soft);
   }
+  const bool on = option.state.testFlag(QStyle::State_Enabled);
   int x = r.left() + kSide;
   if (const QVariant icon = index.data(kIconRole); icon.isValid()) {
     DrawBadge(
         *p, static_cast<Icon>(icon.toInt()),
-        static_cast<Ink>(index.data(kInkRole).toInt()),
+        on ? ColorOf(static_cast<Ink>(index.data(kInkRole).toInt()))
+           : c.disabled,
         QRectF(x, r.top() + (r.height() - kSquare) / 2.0, kSquare, kSquare));
     x += kSquare + kGap;
   }
   int right = r.right() - kSide;
   if (index.data(kNvidiaRole).toBool()) {
     p->setPen(Qt::NoPen);
-    p->setBrush(c.nvidia);
+    p->setBrush(on ? c.nvidia : c.disabled);
     p->drawEllipse(QPointF(right - 2, r.center().y() + 1), 3.5, 3.5);
     right -= 14;
   }
-  const bool on = option.state.testFlag(QStyle::State_Enabled);
   if (const QString end = index.data(kEndRole).toString(); !end.isEmpty()) {
     const QFont font = UiFont(kWordsSize);
     const int wide = QFontMetrics(font).horizontalAdvance(end);

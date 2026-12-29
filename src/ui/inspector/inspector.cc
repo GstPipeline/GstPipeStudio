@@ -419,7 +419,7 @@ void Inspector::paintEvent(QPaintEvent* event) {
   QFrame::paintEvent(event);
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
-  DrawBadge(p, look_.icon, look_.ink,
+  DrawBadge(p, look_.icon, qtui::ColorOf(look_.ink),
             QRectF(kSide, (kHeadHeight - kBadge) / 2.0, kBadge, kBadge));
 }
 

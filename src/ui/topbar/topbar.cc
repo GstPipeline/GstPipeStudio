@@ -182,8 +182,11 @@ TopBar::TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent)
   maximize_ = Own(qtui::Icon::kMaximize, "WindowButton", "Maximize");
   connect(maximize_, &QToolButton::clicked, this,
           [this] { qtui::ToggleMaximized(this); });
-  connect(Own(qtui::Icon::kClose, "WindowClose", "Close"),
-          &QToolButton::clicked, this, [this] { window()->close(); });
+  QToolButton* close = Own(qtui::Icon::kClose, "WindowClose", "Close");
+  close->setAutoRaise(true);  // red under the pointer: its cross is drawn anew
+  close->setIcon(
+      qtui::IconOf(qtui::Icon::kClose, qtui::Ink::kMuted, qtui::Ink::kOnError));
+  connect(close, &QToolButton::clicked, this, [this] { window()->close(); });
 }
 
 TopBar::~TopBar() = default;

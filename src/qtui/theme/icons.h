@@ -42,6 +42,7 @@ enum class Icon {
   kPencil,   // yours to change
   kLock,
   kPipeline,  // a file
+  kHelper,    // an AI that works here
   kMinimize,
   kMaximize,
   kRestore,
@@ -56,6 +57,7 @@ enum class Icon {
   kSound,
   kOwn,
   kTemplate,
+  kUnknown,  // it is not on this computer
 };
 inline constexpr double kIconSize = 18;  // as they were drawn
 
@@ -68,6 +70,7 @@ enum class Ink {
   kLive,
   kWarning,
   kError,
+  kOnError,
   kOnRun,
   kSink,
   kCodec,
@@ -80,9 +83,12 @@ QPainterPath PathOf(Icon icon);
 void DrawIcon(QPainter& painter, Icon icon, const QRectF& in,
               const QColor& color);
 // On a small rounded square: what a row or a box is.
-void DrawBadge(QPainter& painter, Icon icon, Ink ink, const QRectF& square);
-// A button's: off it has the scheme's `disabled`, checked its accent.
+void DrawBadge(QPainter& painter, Icon icon, const QColor& color,
+               const QRectF& square);
+// A button's: off it has the scheme's `disabled`, checked its accent; `over`
+// is for one that is filled when the pointer is on it (setAutoRaise).
 QIcon IconOf(Icon icon, Ink ink = Ink::kText);
+QIcon IconOf(Icon icon, Ink ink, Ink over);
 QIcon Mark();  // GstPipeStudio's own, on its tile: the same in both schemes
 
 }  // namespace gps::qtui
