@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "fingerprint/fingerprint.h"
 #include "forge/spec/spec.h"
 #include "json/json.h"
 #include "os/files/files.h"
@@ -34,34 +35,9 @@ bool ModuleNameValid(const std::string& name) {
   return std::regex_match(name, kValid);
 }
 
-// FNV-1a: it tells a change apart, it does not guard against someone who looks
-// for the same hash.
-class Hash {
- public:
-  void Add(const std::string& bytes) {
-    for (const char c : bytes) {
-      value_ = (value_ ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
-    }
-  }
-  std::string text() const {
-    std::string out;
-    for (int shift = 60; shift >= 0; shift -= 4) {
-      out += "0123456789abcdef"[value_ >> shift & 15];
-    }
-    return out;
-  }
-
- private:
-  std::uint64_t value_ = 14695981039346656037ULL;
-};
-std::string HashOf(const std::string& bytes) {
-  Hash hash;
-  hash.Add(bytes);
-  return hash.text();
-}
 std::string HashOfFile(const std::string& path) {
   const auto bytes = os::ReadFile(path);
-  return bytes ? HashOf(*bytes) : "";
+  return bytes ? fingerprint::Of(*bytes) : "";
 }
 
 // ---- plugin.json
@@ -322,7 +298,7 @@ static std::vector<std::string> Sources(const os::Tree& tree) {
 }
 
 std::string Store::Fingerprint(const std::string& id) const {
-  Hash hash;
+  fingerprint::Hash hash;
   const auto tree = os::TreeOf(FolderOf(id));
   if (!tree) return "";
   const auto files = Sources(*tree);
@@ -371,7 +347,7 @@ std::optional<std::string> Store::Publish(const std::string& id) {
   // The bytes that are written are those that were verified, whatever happens
   // to the file meanwhile.
   if (!entry || entry->state != State::kBuilt || !bytes ||
-      HashOf(*bytes) != RecordIn(entry->folder).module) {
+      fingerprint::Of(*bytes) != RecordIn(entry->folder).module) {
     return "Build " + id + " before installing it.";
   }
   return Install(entry->module, *bytes);
