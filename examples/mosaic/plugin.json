@@ -1,0 +1,56 @@
+{
+    "schema": 1,
+    "id": "mosaic",
+    "longName": "Mosaic",
+    "klass": "Filter/Effect/Video",
+    "description": "Makes what the detector found unrecognisable. The picture stays in the graphics card.",
+    "author": "GstPipeStudio",
+    "version": "0.1.0",
+    "license": "LGPL",
+    "archetype": "Transform",
+    "live": false,
+    "clockSync": false,
+    "uriProtocol": "",
+    "coordination": "Independent",
+    "toleranceMs": 20,
+    "ports": [
+        {
+            "name": "sink",
+            "direction": "Sink",
+            "presence": "Always",
+            "capsPreset": "VideoNvmm",
+            "capsDetail": "NV12",
+            "inputMode": "Direct",
+            "mailboxDefault": "",
+            "queueCapacity": 8,
+            "overflowPolicy": "Block"
+        },
+        {
+            "name": "src",
+            "direction": "Src",
+            "presence": "Always",
+            "capsPreset": "VideoNvmm",
+            "capsDetail": "NV12",
+            "inputMode": "Direct",
+            "mailboxDefault": "",
+            "queueCapacity": 8,
+            "overflowPolicy": "Block"
+        }
+    ],
+    "properties": [
+        {
+            "name": "cells",
+            "nick": "Cells",
+            "blurb": "How many cells there are across what was found: fewer show less.",
+            "type": "Int",
+            "default": "6",
+            "min": "1",
+            "max": "64",
+            "mutability": "Playing",
+            "controllable": false
+        }
+    ],
+    "messages": [],
+    "extraPkgConfig": [],
+    "extraFindPackages": []
+}

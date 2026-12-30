@@ -41,6 +41,10 @@ Each file begins with what it does and which parameters it takes. The website sh
 |---|---|
 | [people-counter](people-counter/README.md) | People on several cameras, counted, with NVIDIA DeepStream and a Python program around it |
 
+| An element of your own | |
+|---|---|
+| [mosaic](../docs/guide/own-element.md#6-work-in-the-graphics-card) | Hides what a detector found, with a CUDA function, in the graphics card |
+
 | Measuring | |
 |---|---|
 | [find-the-slow-one](find-the-slow-one.conf) | Find out what is slow |

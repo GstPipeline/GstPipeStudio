@@ -26,6 +26,7 @@ struct FoundObject {
     int64_t source = 0;       // the camera it is from, in a batch of several
     int64_t left = 0, top = 0, width = 0, height = 0;
     int64_t class_id = -1;    // absent unless supplied by the detector
+    int64_t picture = 0;      // which one of the batch it is in: NvBufSurface's surfaceList has them in this order
 };
 
 namespace detail {
@@ -61,6 +62,7 @@ inline void readNvds(GstBuffer* buffer, int width, int height, std::vector<Found
                 object.confidence = found.confidence < 0 ? -1 : static_cast<double>(found.confidence);
                 object.id = static_cast<int64_t>(found.object_id);
                 object.source = frame.source_id;
+                object.picture = frame.batch_id;
                 object.class_id = found.class_id;
                 object.left = std::llround(found.rect_params.left * sx);
                 object.top = std::llround(found.rect_params.top * sy);

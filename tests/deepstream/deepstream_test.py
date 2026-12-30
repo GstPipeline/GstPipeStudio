@@ -14,6 +14,7 @@ import tempfile
 from clitest import check, check_eq, finish
 
 BIN, PLUGIN, CACHE, GROUP, SAMPLES = sys.argv[1:]
+MOSAIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../examples/mosaic")
 SKIPPED = 77
 NVMM = "video/x-raw(memory:NVMM)"
 TMP = tempfile.mkdtemp(prefix="gps-ds-")
@@ -230,6 +231,31 @@ def model():
     check(len(cars) > 500, f"few cars in a street full of them: {len(cars)}")
     check(all(0.5 < sure <= 1 and left >= 0 and top >= 0 and wide > 0 and high > 0 and left + wide <= 1281 and top + high <= 721
               for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
+    on_the_card(video, sound)
+
+
+def on_the_card(video, sound):
+    """examples/mosaic draws with a CUDA function of its own: the picture changes where something was found, and nowhere else."""
+    print("-- an element with a CUDA function of its own")
+    if not (shutil.which("nvcc") or os.path.exists("/usr/local/cuda/bin/nvcc")):
+        print("   skipped: no CUDA compiler here")
+        return
+    for args in (["import", MOSAIC], ["build", "mosaic"], ["install", "mosaic"]):
+        code, answer, said = tool("gps-element", *args, timeout=300)
+        check_eq(code, 0, f"{args[0]}: {answer.get('message', said[-800:])}")
+    env = with_plugin(os.path.dirname(answer["module"]), "mosaic.bin")
+    pictures = []
+    for element in ("identity", "mosaic cells=1"):
+        file = os.path.join(TMP, element.split()[0] + ".nv12")
+        line = f"{video}{NVMM},format=NV12 ! {element} ! nvvideoconvert ! video/x-raw,format=NV12 ! identity eos-after=30 ! filesink location={file}{sound}"
+        p = subprocess.run(["gst-launch-1.0", *line.split()], capture_output=True, text=True, timeout=300, env=env)
+        check_eq(p.returncode, 0, f"{element} in gst-launch-1.0: {p.stderr[-500:]}")
+        with open(file, "rb") as f:
+            pictures.append(f.read()[-(1280 * 720 * 3 // 2):][::97])  # some of the last picture's bytes
+    before, after = pictures
+    changed = sum(b != a for b, a in zip(before, after)) / len(before)
+    print(f"   {changed:.0%} of the picture changed")
+    check(len(before) == len(after) and 0.01 < changed < 0.6, f"changed: {changed}")
 
 
 def main():
