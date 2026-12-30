@@ -37,6 +37,10 @@ Each file begins with what it does and which parameters it takes. The website sh
 | [receive-from-the-network](receive-from-the-network.conf) | Show a picture another computer sends |
 | [live-on-a-web-page](live-on-a-web-page.conf) | Make a live stream for a web page |
 
+| A whole project | |
+|---|---|
+| [people-counter](people-counter/README.md) | People on several cameras, counted, with NVIDIA DeepStream and a Python program around it |
+
 | Measuring | |
 |---|---|
 | [find-the-slow-one](find-the-slow-one.conf) | Find out what is slow |

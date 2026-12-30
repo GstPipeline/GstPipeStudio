@@ -105,6 +105,24 @@ gps-import --output red.conf "videotestsrc ! videoconvert ! my_red amount=100 ! 
 gps-run red.conf
 ```
 
+## 5. Tell the program
+
+An element can say something to the program that plays the pipeline: a line was crossed, a part is missing. In C++ that is one call, and
+GStreamer carries it on its bus:
+
+```cpp
+post("line-crossed", "camera", G_TYPE_INT, 3, "total", G_TYPE_INT, 12);
+```
+
+Name it in `plugin.json` too, and every program knows it before the pipeline plays:
+
+```json
+"messages": [{"name": "line-crossed", "fields": ["camera", "total"]}]
+```
+
+Then [the code of your pipeline](use-it.md#as-code) has a function for it, `on_line_crossed(call)`.
+[visionevents](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter/visionevents) is a whole element that does this.
+
 ## In other programs
 
 The programs of GstPipeStudio find your elements by themselves. GStreamer's own do not, and neither does a pipeline that is used as

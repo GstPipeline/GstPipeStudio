@@ -27,9 +27,11 @@ camera → decoder → nvstreammux → nvinfer → nvtracker → nvdsosd → win
 | Element | What it does |
 |---|---|
 | `nvurisrcbin`, `nvv4l2decoder` | open a camera or file on the card |
+| `nvmultiurisrcbin` | opens several cameras and puts their pictures into one batch; cameras come and go while it plays |
 | `nvstreammux` | puts pictures of several cameras into one batch, which the model takes at once |
 | `nvinfer` | finds things with a model. `config-file-path` names the model |
 | `nvtracker` | follows each thing from picture to picture and numbers it |
+| `nvdsanalytics` | counts who crosses a line and how many are in an area |
 | `nvdsosd` | draws the boxes and names |
 | `nvmultistreamtiler` | puts all cameras into one picture |
 | `nvvideoconvert` | another format or size, and the way between the card's memory and the computer's |
@@ -62,3 +64,13 @@ on frame(f):
 It works on pictures in the computer's memory: `nvinfer`, then `nvvideoconvert`, then yours.
 
 You can build and try it without a model: **Build and try** pretends that two persons and a car are in the picture.
+
+An element that only reads results needs no picture. Written in C++ for any format, it stays in the row between DeepStream's own elements,
+and nothing is copied from the card.
+
+## A whole project
+
+[People on several cameras, counted](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter): DeepStream finds and
+follows people and counts who crosses a line, a small element tells your Python program, and a fifth camera joins while it plays.
+
+![Five cameras play, and the program beside them says who went in and that the room is full](../media/people-counter.webp)

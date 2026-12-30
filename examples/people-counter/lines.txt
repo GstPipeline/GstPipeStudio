@@ -1,0 +1,36 @@
+# Where to count, in pixels of a 640 x 480 picture. The number behind "stream-" is the camera, 0 the first.
+[property]
+enable=1
+config-width=640
+config-height=480
+osd-mode=2
+display-font-size=12
+
+# Camera 0, the lab: who comes in through the door, how many are in the room.
+[line-crossing-stream-0]
+enable=1
+# where from ; where to ; the line's two ends
+line-crossing-In=290;150;290;230;220;185;370;185
+class-id=2
+extended=0
+mode=balanced
+
+[roi-filtering-stream-0]
+enable=1
+roi-Lab=60;90;620;90;620;470;20;470
+inverse-roi=0
+class-id=2
+
+# Camera 1, the office: who leaves through the door on the right.
+[line-crossing-stream-1]
+enable=1
+line-crossing-Out=530;290;530;190;450;235;620;245
+class-id=2
+extended=0
+mode=balanced
+
+[roi-filtering-stream-1]
+enable=1
+roi-Office=20;60;630;60;630;470;20;470
+inverse-roi=0
+class-id=2

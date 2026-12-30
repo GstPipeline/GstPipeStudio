@@ -1,0 +1,73 @@
+{
+    "schema": 1,
+    "id": "visionevents",
+    "longName": "Vision events",
+    "klass": "Filter/Analyzer/Video",
+    "description": "Tells the program what nvdsanalytics counted: a line that was crossed, how many are in an area.",
+    "author": "GstPipeStudio",
+    "version": "0.1.0",
+    "license": "LGPL",
+    "archetype": "Transform",
+    "live": false,
+    "clockSync": false,
+    "uriProtocol": "",
+    "coordination": "Independent",
+    "toleranceMs": 20,
+    "ports": [
+        {
+            "name": "sink",
+            "direction": "Sink",
+            "presence": "Always",
+            "capsPreset": "Any",
+            "capsDetail": "",
+            "inputMode": "Direct",
+            "mailboxDefault": "",
+            "queueCapacity": 8,
+            "overflowPolicy": "Block"
+        },
+        {
+            "name": "src",
+            "direction": "Src",
+            "presence": "Always",
+            "capsPreset": "Any",
+            "capsDetail": "",
+            "inputMode": "Direct",
+            "mailboxDefault": "",
+            "queueCapacity": 8,
+            "overflowPolicy": "Block"
+        }
+    ],
+    "properties": [
+        {
+            "name": "settle",
+            "nick": "Settle",
+            "blurb": "How many pictures a count must stay the same before it is told.",
+            "type": "Int",
+            "default": "8",
+            "min": "1",
+            "max": "300",
+            "mutability": "Playing",
+            "controllable": false
+        }
+    ],
+    "messages": [
+        {
+            "name": "line-crossed",
+            "fields": [
+                "camera",
+                "line",
+                "total"
+            ]
+        },
+        {
+            "name": "area-count",
+            "fields": [
+                "camera",
+                "area",
+                "count"
+            ]
+        }
+    ],
+    "extraPkgConfig": [],
+    "extraFindPackages": []
+}
