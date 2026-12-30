@@ -85,20 +85,21 @@ void Play(const std::string& launch) {
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
 
-  std::puts("-- properties, links, document names in flow order");
+  std::puts("-- properties, links, names in flow order: the given ones stay");
   auto p = Parsed(
       "videotestsrc is-live=true name=my-cam ! queue name=cam.0 ! fakesink "
       "sync=false");
   GPS_CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
             p.next == 3 && !p.native_name.empty() && p.warnings.empty());
-  GPS_CHECK(Only(p.plan, "videotestsrc").name == "videotestsrc_0" &&
-            Only(p.plan, "queue").name == "queue_1");
+  GPS_CHECK(Only(p.plan, "videotestsrc").name == "my_cam" &&
+            Only(p.plan, "queue").name == "cam_0" &&
+            Only(p.plan, "fakesink").name == "fakesink_2");
   GPS_CHECK((Only(p.plan, "videotestsrc").props ==
              std::map<std::string, std::string>{{"is-live", "true"}}));
   GPS_CHECK_EQ(Only(p.plan, "fakesink").props.at("sync"), std::string("false"));
   if (p.plan.links.size() == 2) {
     GPS_CHECK_EQ(LinkText(p.plan.links[0]),
-                 std::string("videotestsrc_0.src -> queue_1.sink"));
+                 std::string("my_cam.src -> cam_0.sink"));
   }
   GPS_CHECK(!model::Check(p.plan));
 
@@ -130,12 +131,11 @@ int main(int argc, char** argv) {
   p = Parsed(mixer);
   GPS_CHECK(
       (p.request_sink == std::map<std::string, std::map<std::string, int>>{
-                             {"compositor_6", {{"sink_%u", 6}}}}));
+                             {"mix", {{"sink_%u", 6}}}}));
   GPS_CHECK_EQ(p.plan.links.size(), size_t(7));
   for (size_t i = 0; i < 6 && i < p.plan.links.size(); ++i) {
-    GPS_CHECK_EQ(
-        LinkText(p.plan.links[i]),
-        "videotestsrc_" + std::to_string(i) + ".src -> compositor_6.sink_%u");
+    GPS_CHECK_EQ(LinkText(p.plan.links[i]),
+                 "videotestsrc_" + std::to_string(i) + ".src -> mix.sink_%u");
   }
   p = Parsed("audiotestsrc ! alawenc ! flvmux ! fakesink");
   GPS_CHECK(

@@ -216,6 +216,17 @@ class Built {
     Look();
   }
 
+  // "" when the text gives it none, and GStreamer did.
+  std::string GivenName(GstElement* e) const {
+    const std::string name = NameOf(e);
+    return std::ranges::any_of(described_.elements,
+                               [&name](const doc::Described::Element& given) {
+                                 return given.name == name;
+                               })
+               ? name
+               : "";
+  }
+
   void Played() {
     played_ = true;
     Look();
@@ -238,7 +249,7 @@ class Built {
       GstElement* e = all_[i].element.get();
       const std::string factory = NameOf(gst_element_get_factory(e));
       out.plan.elements.push_back(
-          {new_names.Fresh(factory), factory, values_[e], {}});
+          {new_names.Kept(GivenName(e), factory), factory, values_[e], {}});
       for (const auto& pad : SinkPads(e)) {
         const PadOrigin origin = pad_origin(pad.get());
         if (origin.presence == model::PadPresence::kRequest &&

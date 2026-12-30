@@ -23,6 +23,14 @@ int main() {
   GPS_CHECK_EQ(more.Fresh("tee"), std::string("tee_4"));
   GPS_CHECK_EQ(more.Fresh("tee"), std::string("tee_6"));
 
+  ElementNames given;  // a person's name stays; the count goes on behind it
+  GPS_CHECK_EQ(given.Kept("cameras", "tee"), std::string("cameras"));
+  GPS_CHECK_EQ(given.Kept("", "tee"), std::string("tee_1"));
+  GPS_CHECK_EQ(given.Kept("cameras", "tee"), std::string("tee_2"));
+  GPS_CHECK_EQ(given.Kept("my-cam.0", "tee"), std::string("my_cam_0"));
+  GPS_CHECK_EQ(given.Kept("3rd", "tee"), std::string("tee_4"));
+  GPS_CHECK_EQ(given.next(), 5);
+
   GPS_CHECK_EQ(SuffixOf("avidemux_12"), 12);
   for (const char* none : {"avidemux", "a_", "a_1x", "a_123456789"}) {
     GPS_CHECK_EQ(SuffixOf(none), -1);

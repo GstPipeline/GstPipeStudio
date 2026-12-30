@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "doc/launchsyntax/launchsyntax.h"
+#include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
@@ -285,8 +286,9 @@ class Writer {
           std::ranges::any_of(node.out, [&](std::size_t l) {
             return l != node.out.front() || !from_pad_[l].empty();
           });
-      if (!referred) continue;
       std::string name = plan_.elements[i].name;
+      // A name with no number is a person's, and a program may ask for it.
+      if (!referred && model::SuffixOf(name) >= 0) continue;
       // "tee0" is what gst-launch-1.0 calls a tee without a name.
       const std::size_t digits = name.find_last_not_of("0123456789") + 1;
       if (digits < name.size() && factories.contains(name.substr(0, digits))) {

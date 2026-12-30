@@ -744,7 +744,7 @@ model::Imported ImportedOf(const Described& described,
     place[e] = out.plan.elements.size();
     model::Plan::Element& made = out.plan.elements.emplace_back();
     made.factory = described.elements[e].factory;
-    made.name = new_names.Fresh(made.factory);
+    made.name = new_names.Kept(described.elements[e].name, made.factory);
     for (const auto& [name, value] : described.elements[e].props) {
       if (!Has(name, "::")) made.props[name] = value;
     }

@@ -755,7 +755,7 @@ void GivenToOthers(Window& w, Written& prompt, const std::string& folder) {
   };
   w.action(Command::kCopyLaunch)->trigger();
   GPS_CHECK(copied().starts_with("gst-launch-1.0 ") &&
-            Contains(copied(), "videotestsrc ! ") &&
+            Contains(copied(), "videotestsrc") &&
             Contains(copied(), "fakesink"));
   w.action(Command::kCopyLink)->trigger();
   const std::string link = copied();

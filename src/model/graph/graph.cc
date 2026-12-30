@@ -44,15 +44,35 @@ ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
   }
 }
 
-std::string ElementNames::Fresh(const std::string& factory) {
-  std::string base;
-  for (char c : factory) {
-    base += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
+namespace {
+
+// As a name can be in a file: other characters become '_'.
+std::string Plain(std::string text) {
+  for (char& c : text) {
+    if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';
   }
+  return text;
+}
+
+}  // namespace
+
+std::string ElementNames::Fresh(const std::string& factory) {
+  const std::string base = Plain(factory);
   for (;;) {
     std::string name = base + "_" + std::to_string(next_++);
     if (used_.insert(name).second) return name;
   }
+}
+
+std::string ElementNames::Kept(const std::string& given,
+                               const std::string& factory) {
+  if (given.empty() || !std::isalpha(static_cast<unsigned char>(given[0]))) {
+    return Fresh(factory);
+  }
+  std::string name = Plain(given);
+  if (!used_.insert(name).second) return Fresh(factory);
+  ++next_;
+  return name;
 }
 
 int SuffixOf(const std::string& name) {

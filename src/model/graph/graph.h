@@ -88,6 +88,9 @@ class ElementNames {
   explicit ElementNames(
       const Graph& doc = {});  // none of the document's own names
   std::string Fresh(const std::string& factory);
+  // The name a person gave, "my-cam" as my_cam; Fresh where that is taken or
+  // "". It takes a number too: the others are counted by their place.
+  std::string Kept(const std::string& given, const std::string& factory);
   int next() const {
     return next_;
   }  // Header::next, after the names given so far

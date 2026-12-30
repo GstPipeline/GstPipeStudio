@@ -73,14 +73,14 @@ void Written() {
       {{"mix", "src", -1}, {"out", "sink"}, "", {}}};
   const LaunchText text = LaunchOf(plan);
   GPS_CHECK_EQ(text.text, std::string(R"(gst-launch-1.0 \
-  videotestsrc pattern=ball ! \
+  videotestsrc name=cam pattern=ball ! \
     'video/x-raw(memory:NVMM),width=640,framerate=30/1,format=NV12' ! \
     tee name=tee_1 ! \
     queue ! mix.sink_0 \
   tee_1. ! video/x-raw ! \
     queue ! mix.sink_1 \
   compositor name=mix sink_0::xpos=320 ! \
-    filesink location="my file.mp4")"));
+    filesink name=out location="my file.mp4")"));
   GPS_CHECK(text.left_out.empty());
 
   // One chain is not set in; a pad that exists only in the file is named.
@@ -88,8 +88,9 @@ void Written() {
   plan.links = {{{"demux", "video_%u", 0}, {"out", "sink"}, "", {}}};
   plan.params = {{"where", "out", "location"}};
   const LaunchText one = LaunchOf(plan);
-  GPS_CHECK_EQ(one.text, std::string("gst-launch-1.0 \\\n  qtdemux name=demux"
-                                     " \\\n  demux.video_0 ! fakesink"));
+  GPS_CHECK_EQ(one.text,
+               std::string("gst-launch-1.0 \\\n  qtdemux name=demux"
+                           " \\\n  demux.video_0 ! fakesink name=out"));
   GPS_CHECK(one.left_out.size() == 1 && Contains(one.left_out[0], "where"));
   GPS_CHECK_EQ(LaunchOf(Plan{}).text, std::string());
 
@@ -97,7 +98,7 @@ void Written() {
   plan = {};
   plan.elements = {{"a", "filesrc", {{"location", "C:\\"}}, {}}};
   const LaunchText lost = LaunchOf(plan);
-  GPS_CHECK_EQ(lost.text, std::string("gst-launch-1.0 \\\n  filesrc"));
+  GPS_CHECK_EQ(lost.text, std::string("gst-launch-1.0 \\\n  filesrc name=a"));
   GPS_CHECK(lost.left_out.size() == 1 &&
             Contains(lost.left_out[0], "location"));
 }
@@ -277,22 +278,22 @@ void Meant() {
 void Read() {
   GPS_CHECK_EQ(Links("videotestsrc ! tee name=t ! queue ! fakesink "
                      "t. ! queue ! fakesink t.src_4 ! fakesink"),
-               std::string("videotestsrc_0.src > tee_1.sink, "
-                           "tee_1.src_%u#0 > queue_2.sink, "
-                           "tee_1.src_%u#1 > queue_4.sink, "
-                           "tee_1.src_%u#2 > fakesink_6.sink, "
+               std::string("videotestsrc_0.src > t.sink, "
+                           "t.src_%u#0 > queue_2.sink, "
+                           "t.src_%u#1 > queue_4.sink, "
+                           "t.src_%u#2 > fakesink_6.sink, "
                            "queue_2.src > fakesink_3.sink, "
                            "queue_4.src > fakesink_5.sink"));
   // A name before the element that has it; the pads that such an element
   // usually has; sound and picture told apart.
   GPS_CHECK_EQ(Links("filesrc ! qtdemux name=d d. ! avdec_h264 ! mux. "
                      "d. ! avdec_aac ! mux. mp4mux name=mux ! filesink"),
-               std::string("filesrc_0.src > qtdemux_1.sink, "
-                           "qtdemux_1.video_%u#0 > avdec_h264_2.sink, "
-                           "qtdemux_1.audio_%u#0 > avdec_aac_3.sink, "
-                           "avdec_h264_2.src > mp4mux_4.video_%u, "
-                           "avdec_aac_3.src > mp4mux_4.audio_%u, "
-                           "mp4mux_4.src > filesink_5.sink"));
+               std::string("filesrc_0.src > d.sink, "
+                           "d.video_%u#0 > avdec_h264_2.sink, "
+                           "d.audio_%u#0 > avdec_aac_3.sink, "
+                           "avdec_h264_2.src > mux.video_%u, "
+                           "avdec_aac_3.src > mux.audio_%u, "
+                           "mux.src > filesink_5.sink"));
   Demuxed();
   Meant();
   GPS_CHECK_EQ(Links("rtspsrc ! rtph264depay ! timeoverlay ! fakesink"),
@@ -301,9 +302,9 @@ void Read() {
                            "timeoverlay_2.src > fakesink_3.sink"));
   // An element nobody knows.
   GPS_CHECK_EQ(Links("mysrc ! mything name=m m. ! fakesink m. ! fakesink"),
-               std::string("mysrc_0.src > mything_1.sink, "
-                           "mything_1.src_%u#0 > fakesink_2.sink, "
-                           "mything_1.src_%u#1 > fakesink_3.sink"));
+               std::string("mysrc_0.src > m.sink, "
+                           "m.src_%u#0 > fakesink_2.sink, "
+                           "m.src_%u#1 > fakesink_3.sink"));
   // Brackets are only round what they hold.
   GPS_CHECK_EQ(Links("videotestsrc ! ( name=b queue ! identity ) ! fakesink"),
                std::string("videotestsrc_0.src > queue_1.sink, "
@@ -318,7 +319,7 @@ void Read() {
   GPS_CHECK_EQ(made.plan.links[0].caps,
                std::string("video/x-raw, width = 640 , a=\"b c\""));
   GPS_CHECK_EQ(made.plan.links[0].sink_pad_props.at("xpos"), std::string("3"));
-  GPS_CHECK_EQ(made.request_sink.at("compositor_1").at("sink_%u"), 1);
+  GPS_CHECK_EQ(made.request_sink.at("mix").at("sink_%u"), 1);
   GPS_CHECK(made.warnings.size() == 1 &&
             Contains(made.warnings[0], "bad_9::xpos"));
 
