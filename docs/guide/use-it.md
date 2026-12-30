@@ -1,6 +1,7 @@
 # Use a pipeline in your own program
 
-A `.conf` file is more than a drawing. There are three ways to use it, from the simplest to the most independent.
+A `.conf` file is more than a drawing. As code it becomes a class that your program talks to while it plays: that is the way for most
+programs. Three others follow, for a script, for GStreamer's own tools and for a program that must not see how it is made.
 
 ## Values from outside: parameters
 
@@ -11,6 +12,36 @@ press the arrow **↗** that appears beside its name, and say what it is called 
 [expose:address]
 target=rtspsrc_0.location
 ```
+
+## As code
+
+Open **Code** under the canvas: the pipeline is there as a Python or a C++ class, and it changes while you draw. Select a box and its
+lines light up. **File > Export to Your Program** (Ctrl+E) writes it into a folder, or:
+
+```sh
+gps-ship --code python examples/network-camera-record.conf door ./door
+gps-ship --code cpp examples/network-camera-record.conf door ./door
+```
+
+The code calls GStreamer and nothing of ours. The class has what your pipeline has, in its own words:
+
+```python
+from counter import Counter
+
+counter = Counter()
+counter.threshold = 0.6                              # a setting you opened: checked, and set on the element
+counter.on_message("crossed", lambda s: open_door())  # what an element posts on GStreamer's bus
+counter.start()
+counter.recorder_split_now()                         # an element's action signal: a new file begins
+picture = counter.read_preview()                     # a pad you left open: pictures come out of it
+counter.element("tracker")                           # any element itself, for all the rest of GStreamer
+```
+
+- **Settings** are the ones you chose with *Set from outside*. One that an element takes only before it starts says so when you set it late.
+- **Pads you leave open** give pictures to your program (`read_…`) or take them from it (`push_…`).
+- **C++** also gets a `CMakeLists.txt` and a `main.cpp` to begin from. They are yours: they are written once.
+- When you change the file by hand, it is yours: exporting there again says so and leaves it alone. Build around the class
+  and you can export as often as you like.
 
 ## In a terminal or a script
 
@@ -66,36 +97,6 @@ GLib.MainLoop().run()
 
 GstPipeStudio has to be installed where it runs; the window is not used. When [an element of your own](own-element.md#in-other-programs) is in
 the pipeline, GStreamer has to be told where that is.
-
-## As code
-
-Open **Code** under the canvas: the pipeline is there as a Python or a C++ class, and it changes while you draw. Select a box and its
-lines light up. **File > Export to Your Program** (Ctrl+E) writes it into a folder, or:
-
-```sh
-gps-ship --code python examples/network-camera-record.conf door ./door
-gps-ship --code cpp examples/network-camera-record.conf door ./door
-```
-
-The code calls GStreamer and nothing of ours. The class has what your pipeline has, in its own words:
-
-```python
-from counter import Counter
-
-counter = Counter()
-counter.threshold = 0.6                              # a setting you opened: checked, and set on the element
-counter.on_message("crossed", lambda s: open_door())  # what an element posts on GStreamer's bus
-counter.start()
-counter.recorder_split_now()                         # an element's action signal: a new file begins
-picture = counter.read_preview()                     # a pad you left open: pictures come out of it
-counter.element("tracker")                           # any element itself, for all the rest of GStreamer
-```
-
-- **Settings** are the ones you chose with *Set from outside*. One that an element takes only before it starts says so when you set it late.
-- **Pads you leave open** give pictures to your program (`read_…`) or take them from it (`push_…`).
-- **C++** also gets a `CMakeLists.txt` and a `main.cpp` to begin from. They are yours: they are written once.
-- When you change the file by hand, it is yours: exporting there again says so and leaves it alone. Build around the class
-  and you can export as often as you like.
 
 ## As a library
 
