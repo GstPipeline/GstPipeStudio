@@ -61,7 +61,9 @@ void CodeFlow::Write() {
                   "",
                   "",
                   std::move(std::get<model::Plan>(plan)),
-                  {}});
+                  {},
+                  {},
+                  session_.folder()});
   if (order->plan.elements.empty()) {
     code_.clear();
     pane_.ShowWhyNot("Draw a pipeline and its code is here.");

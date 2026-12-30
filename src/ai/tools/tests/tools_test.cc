@@ -760,6 +760,27 @@ void elements() {
   c.No("write_pipeline_code", code_order);
   GPS_CHECK_EQ(gps::os::ReadFile(written.path() + "/m.py").value_or(""),
                std::string("mine\n"));
+  // Written elsewhere, it still finds the files beside the pipeline.
+  model::FactoryInfo reads = c.engine.known["fakesink"];
+  model::PropertyInfo location;
+  location.name = "location";
+  location.writable = true;
+  reads.entry.factory = "filesrc";
+  reads.properties.push_back(location);
+  c.engine.known["filesrc"] = reads;
+  const Folder drawn;
+  GPS_CHECK(!gps::os::WriteFileAtomic(drawn.path() + "/clip.raw", "x"));
+  c.Edit(
+      R"([{"op":"add_element","factory":"filesrc","id":"f","props":{"location":"clip.raw"}}])");
+  c.Tool("save_pipeline", R"({"path":")" + drawn.path() + "/p.conf\"}");
+  const Folder elsewhere;
+  c.Tool("write_pipeline_code",
+         R"({"language":"python","moduleName":"m","outputDir":")" +
+             elsewhere.path() + "\"}");
+  const std::string placed =
+      gps::os::ReadFile(elsewhere.path() + "/m.py").value_or("");
+  GPS_CHECK(Contains(placed, "_beside(\"clip.raw\")") &&
+            Contains(placed, drawn.path()));
   const std::string text = c.Tool(
       "generate_host_integration_prompt",
       R"({"moduleName":"m","targetAudience":"Ayşe","extraNotes":"Soon."})");

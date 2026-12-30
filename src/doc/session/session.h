@@ -68,6 +68,7 @@ class Session {
         history_(model::Graph{}) {}
 
   const model::Graph& graph() const { return graph_; }
+  std::string folder() const;  // of its file; "": it is in no file
   const std::string& path() const {
     return path_;
   }  // "": never opened or saved
@@ -164,7 +165,6 @@ class Session {
       bool overwrite) const;  // the document as one; the string: why not
 
  private:
-  std::string folder() const;      // "": it is in no file
   void Start(model::Graph graph);  // a new history: graph, as its file says
   void Holds(std::string text);    // the file: this, and it is the document
   void Show();  // graph_: history_.now() with what this keeps in its header

@@ -68,7 +68,9 @@ void ExportFlow::Export() {
                   answer->version,
                   answer->description,
                   std::move(std::get<model::Plan>(plan)),
-                  {}});
+                  {},
+                  {},
+                  session_.folder()});
   for (const auto& port : answer->ports) {
     for (const auto& original : proposed.ports) {
       if (port.target == original.target && port.name != original.name) {

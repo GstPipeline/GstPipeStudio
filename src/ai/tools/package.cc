@@ -20,10 +20,13 @@ std::variant<ship::Order, std::string> OrderOf(const Studio& studio,
                                                const json::Value& arguments) {
   auto plan = studio.session.Plan();
   if (auto* why = std::get_if<std::string>(&plan)) return *why;
-  return ship::Order{Text(arguments, "moduleName"), Text(arguments, "version"),
+  return ship::Order{Text(arguments, "moduleName"),
+                     Text(arguments, "version"),
                      Text(arguments, "description"),
                      std::move(std::get<model::Plan>(plan)),
-                     studio.workshop.InstalledModules()};
+                     studio.workshop.InstalledModules(),
+                     {},
+                     studio.session.folder()};
 }
 
 }  // namespace

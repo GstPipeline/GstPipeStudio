@@ -52,7 +52,6 @@
 #include "forge/workshop/workshop.h"
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
-#include "os/files/files.h"
 #include "os/toolchain/toolchain.h"
 #include "qtui/frame/frame.h"
 #include "qtui/prompt/prompt.h"
@@ -180,11 +179,7 @@ Window::Window(engine::Engine& engine, Folders folders,
           [this](const std::string& path) { Target().files().OpenCopy(path); });
   auto* templates = new TemplateFlow(
       this, *prompt_, {folders_.template_libraries, folders_.trash},
-      {.folder =
-           [this] {
-             const std::string& path = document().session().path();
-             return path.empty() ? "" : os::FolderOf(path);
-           },
+      {.folder = [this] { return document().session().folder(); },
        .open = [this](const std::string& path) { Open(path); },
        .say = [this](const std::string& text) { Say(text); },
        .changed = [this] { ReadTemplates(); }});
