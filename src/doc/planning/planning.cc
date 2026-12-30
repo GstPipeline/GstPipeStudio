@@ -91,22 +91,12 @@ model::Plan Placed(model::Plan plan, const std::string& folder) {
 model::Plan Reached(
     const model::Plan& plan,
     const std::function<bool(const std::string& factory)>& is_source) {
-  std::set<std::string> in;
-  std::vector<std::string> todo;
+  std::vector<std::string> sources;
   for (const auto& e : plan.elements) {
-    if (is_source(e.factory) && in.insert(e.name).second) {
-      todo.push_back(e.name);
-    }
+    if (is_source(e.factory)) sources.push_back(e.name);
   }
-  while (!todo.empty()) {
-    const std::string from = todo.back();
-    todo.pop_back();
-    for (const auto& l : plan.links) {
-      if (l.src.element == from && in.insert(l.sink.element).second) {
-        todo.push_back(l.sink.element);
-      }
-    }
-  }
+  std::set<std::string> in = model::Behind(plan, sources);
+  in.insert(sources.begin(), sources.end());
   model::Plan out;
   for (const auto& e : plan.elements) {
     if (in.count(e.name)) out.elements.push_back(e);

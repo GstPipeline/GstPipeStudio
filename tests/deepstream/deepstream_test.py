@@ -123,6 +123,20 @@ def elements():
     code, answer, _ = tool("gps-run", path)
     check_eq((code, answer["status"]), (3, "refused"), "played anyway")
 
+    print("-- what an element reads beside a picture and nobody wrote: told, and it takes no program with it")
+    tracker = "nvtracker ll-lib-file=/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so"
+    for name, line, words, put in (
+            ("no batch", f"{RAW} ! {tracker} ! fakesink", "takes its pictures in batches", "nvstreammux"),
+            ("no model", f"{RAW} ! {MUX} batch-size=1 ! {tracker} ! nvdsosd ! fakesink", "there is no model before it", "nvinfer")):
+        path = imported(name, line)
+        code, answer, _ = tool("gps-check", path)
+        told = [d for d in answer.get("diagnostics", []) if words in d["message"]]
+        check_eq((code, [d["between"] for d in told], answer["status"]), (0, [[put]], "error" if name == "no batch" else "ok"), name)
+        code, answer, _ = tool("gps-run", path)
+        check_eq((code, answer["status"]), (1, "error") if name == "no batch" else (0, "eos"), f"{name}: played")
+    code, answer, said = tool("gps-edit", "fix", os.path.join(TMP, "no-batch.conf"))
+    check(code == 0 and any(made.startswith("Put nvstreammux behind ") for made in answer.get("made", [])), f"not mended: {said[-500:]}")
+
     print("-- parameters: from the command line, and as properties of an element")
     path = imported("sized", f"{RAW} ! {MUX} batch-size=1 ! nvvideoconvert ! {ENCODER} ! filesink location=none.h264")
     element = {called: name for name, called in factories(path).items()}

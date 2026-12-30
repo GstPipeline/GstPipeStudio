@@ -15,15 +15,14 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/metadata/metadata.h"
 #include "model/plan/plan.h"
-#include "os/packages/packages.h"
 
 namespace gps::engine {
 
-// Read-only pre-run checks for DeepStream elements present in plan (elements
-// listed in absent are skipped). Never writes any file.
-std::vector<Diagnostic> CheckDeepStream(
-    const model::Plan& plan, const std::vector<os::Absent>& absent = {});
+// Read-only pre-run checks for the DeepStream elements in the plan. Never
+// writes any file.
+std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan);
 
 // What an element that did not start asks for, when it said so in words that do
 // not name it, or in none, with the settings that will do; nullopt: what it
@@ -52,9 +51,9 @@ std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
 // The plan to look at while the program that plays it runs, and has its port.
 model::Plan WithFreeDoor(model::Plan plan);
 
-// Behind which elements everything the models find is on the picture: the last
-// nvinfer or nvtracker of each way through the plan. Empty: there is no model.
-std::vector<std::string> FoundBehind(const model::Plan& plan);
+// What elements read beside a picture because of how they are set: a model that
+// looks at what another found, a line that is to be crossed.
+std::vector<Reading> ReadingsAsSet(const model::Plan& plan);
 
 // The addresses in an element's property, one or more: uri="a",
 // uri-list="a,b;c".

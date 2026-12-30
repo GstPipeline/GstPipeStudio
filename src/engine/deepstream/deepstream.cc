@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -17,10 +16,10 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/metadata/metadata.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
-#include "os/packages/packages.h"
 
 namespace gps::engine {
 namespace {
@@ -157,27 +156,7 @@ bool IsLive(const model::Plan::Element& e) {
   return false;
 }
 
-// What the data of an element has gone through, the nearest first; not what
-// lies before one of the factories in until.
-std::vector<const model::Plan::Element*> Before(
-    const model::Plan& plan, const std::string& target,
-    const std::set<std::string>& until = {}) {
-  std::vector<const model::Plan::Element*> out;
-  std::deque<std::string> todo{target};
-  std::set<std::string> seen{target};
-  while (!todo.empty()) {
-    const std::string at = todo.front();
-    todo.pop_front();
-    for (const model::Plan::Link& l : plan.links) {
-      if (l.sink.element != at || !seen.insert(l.src.element).second) continue;
-      const auto* e = plan.Find(l.src.element);
-      if (e != nullptr && until.contains(e->factory)) continue;
-      if (e != nullptr) out.push_back(e);
-      todo.push_back(l.src.element);
-    }
-  }
-  return out;
-}
+using model::Before;
 
 bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
   return std::ranges::any_of(
@@ -345,13 +324,8 @@ void CheckModels(const model::Plan& plan, const model::Plan::Element& e,
                        e.name + " another gie-unique-id.",
                    false});
   }
-  if (m.on_objects && before.empty()) {
-    out.push_back({e.name, "",
-                   e.name +
-                       " looks at what another model found (process-mode 2), "
-                       "and no nvinfer is before it.",
-                   false});
-  } else if (m.on_objects && m.works_on && has(m.works_on) == before.end()) {
+  if (m.on_objects && m.works_on && !before.empty() &&
+      has(m.works_on) == before.end()) {
     Diagnostic d;
     d.element = e.name;
     d.message = e.name + " looks at what model " + std::to_string(*m.works_on) +
@@ -367,18 +341,13 @@ void CheckModels(const model::Plan& plan, const model::Plan::Element& e,
   }
 }
 
-void CheckAnalytics(const model::Plan& plan, const model::Plan::Element& e,
-                    std::vector<Diagnostic>& out) {
-  const std::string file = Prop(e, "config-file");
-  if (file.empty()) return;
-  const auto text = os::ReadFile(file);
-  if (!text) {
-    out.push_back(
-        {e.name, "", "config-file \"" + file + "\" was not found.", true});
-    return;
-  }
-  std::map<std::string, std::map<std::string, std::string>> rules;
-  for (const Line& line : LinesOf(*text)) {
+// The rules of an nvdsanalytics that are on: section -> its keys.
+using Rules = std::map<std::string, std::map<std::string, std::string>>;
+
+Rules RulesOf(const model::Plan::Element& analytics) {
+  Rules rules;
+  const auto text = os::ReadFile(Prop(analytics, "config-file"));
+  for (const Line& line : LinesOf(text.value_or(""))) {
     rules[line.section][line.key] = line.value;
   }
   std::erase_if(rules, [](const auto& rule) {
@@ -386,22 +355,19 @@ void CheckAnalytics(const model::Plan& plan, const model::Plan::Element& e,
     return rule.first.find("-stream-") == std::string::npos ||
            on == rule.second.end() || on->second != "1";
   });
-  const auto follows = [](const auto& rule) {
-    return rule.first.starts_with("line-crossing") ||
-           rule.first.starts_with("direction-detection");
-  };
-  if (std::ranges::any_of(rules, follows) &&
-      std::ranges::none_of(Before(plan, e.name), [](const auto* b) {
-        return b->factory == "nvtracker";
-      })) {
-    out.push_back({e.name, "",
-                   e.name +
-                       " counts who crosses a line, and nothing before it "
-                       "follows them from picture to picture. Put nvtracker "
-                       "between the model and " +
-                       e.name + ".",
-                   false});
+  return rules;
+}
+
+void CheckAnalytics(const model::Plan& plan, const model::Plan::Element& e,
+                    std::vector<Diagnostic>& out) {
+  const std::string file = Prop(e, "config-file");
+  if (file.empty()) return;
+  if (!os::ReadFile(file)) {
+    out.push_back(
+        {e.name, "", "config-file \"" + file + "\" was not found.", true});
+    return;
   }
+  const Rules rules = RulesOf(e);
   const std::vector<Model> models = ModelsBefore(plan, e.name);
   if (models.empty() || std::ranges::any_of(models, [](const Model& m) {
         return m.classes == 0;
@@ -521,8 +487,8 @@ void CheckConvert(const model::Plan& plan, const model::Plan::Element& e,
       [](const model::Plan::Link& l) { return l.sink.element; });
   if (desk == way.end() || link == plan.links.end()) return;
   Diagnostic d;
-  d.element = link->src.element;
-  d.pad = model::PadText(link->src);
+  d.element = e.name;
+  d.behind = link->src;
   d.message =
       "When this pipeline stops, DeepStream can crash and take your "
       "program with it: " +
@@ -571,8 +537,7 @@ void CheckRecording(const model::Plan& plan, const model::Plan::Element& e,
               " gives up on it.";
   d.is_error = false;
   if (link != plan.links.end()) {
-    d.element = link->src.element;
-    d.pad = model::PadText(link->src);
+    d.behind = link->src;
     d.between = {kLeavesOut};
     d.message += std::string(" Put ") + kLeavesOut + " before " +
                  (*coder)->name + ": it leaves that picture out.";
@@ -645,16 +610,9 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
   return d;
 }
 
-std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
-                                        const std::vector<os::Absent>& absent) {
+std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan) {
   std::vector<Diagnostic> out;
-  const auto missing = [&absent](const std::string& factory) {
-    return std::ranges::any_of(absent, [&factory](const os::Absent& a) {
-      return a.element == factory;
-    });
-  };
   for (const model::Plan::Element& e : plan.elements) {
-    if (missing(e.factory)) continue;
     if (e.factory == "nvinfer") {
       CheckNvinfer(e, out);
       CheckModels(plan, e, out);
@@ -677,21 +635,20 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
   return out;
 }
 
-std::vector<std::string> FoundBehind(const model::Plan& plan) {
-  const auto writes = [](const model::Plan::Element& e) {
-    return e.factory == "nvinfer" || e.factory == "nvinferserver" ||
-           e.factory == "nvtracker";
-  };
-  std::set<std::string> overtaken;
+std::vector<Reading> ReadingsAsSet(const model::Plan& plan) {
+  std::vector<Reading> out;
   for (const model::Plan::Element& e : plan.elements) {
-    if (!writes(e)) continue;
-    for (const model::Plan::Element* b : Before(plan, e.name)) {
-      overtaken.insert(b->name);
+    if (e.factory == "nvinfer" && ModelOf(e).on_objects) {
+      out.push_back({e.name, Mark::kFound, "looks at", "what a model finds"});
     }
-  }
-  std::vector<std::string> out;
-  for (const model::Plan::Element& e : plan.elements) {
-    if (writes(e) && !overtaken.contains(e.name)) out.push_back(e.name);
+    if (e.factory != "nvdsanalytics") continue;
+    for (const auto& [section, keys] : RulesOf(e)) {
+      const bool line = section.starts_with("line-crossing");
+      if (!line && !section.starts_with("direction-detection")) continue;
+      out.push_back({e.name, Mark::kFollowed, "counts",
+                     line ? "who crosses a line" : "who goes which way"});
+      break;
+    }
   }
   return out;
 }

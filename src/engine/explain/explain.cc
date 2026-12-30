@@ -240,7 +240,7 @@ class Look {
     std::ranges::copy_if(
         full, std::back_inserter(limits), [&](const Load& load) {
           if (!load.own) return true;
-          const std::set<std::string> after = After(load.elements.front());
+          const auto after = model::Behind(plan_, {load.elements.front()});
           return std::ranges::none_of(full, [&](const Load& other) {
             return after.contains(other.elements.front());
           });
@@ -274,22 +274,6 @@ class Look {
     return worst;
   }
   bool Late() const { return !LateAt().empty(); }
-
-  // Every element the stream comes to from this one.
-  std::set<std::string> After(const std::string& element) const {
-    std::set<std::string> after;
-    std::vector<std::string> next = {element};
-    while (!next.empty()) {
-      const std::string at = std::move(next.back());
-      next.pop_back();
-      for (const auto& l : plan_.links) {
-        if (l.src.element == at && after.insert(l.sink.element).second) {
-          next.push_back(l.sink.element);
-        }
-      }
-    }
-    return after;
-  }
 
  private:
   bool AtItsLimit(const Load& load) const {
@@ -328,7 +312,7 @@ class Look {
            });
   }
   std::vector<std::string> ClocksAfter(const std::string& element) const {
-    const std::set<std::string> after = After(element);
+    const std::set<std::string> after = model::Behind(plan_, {element});
     std::vector<std::string> sinks;
     for (const auto& e : plan_.elements) {
       if (after.contains(e.name) && IsSink(e.name) && KeepsToTheClock(e)) {
@@ -356,14 +340,14 @@ struct Help {
 };
 
 // A queue where the thread's work parts best; nullopt: it would not help much.
-std::optional<Help> Part(const model::Plan& plan, const Look& look,
-                         const Load& load, double pictures) {
+std::optional<Help> Part(const model::Plan& plan, const Load& load,
+                         double pictures) {
   double all = 0;
   for (double ms : load.work_ms) all += ms;
   double best = kWorthwhile * all;
   const model::Plan::Link* at = nullptr;
   for (std::size_t i = 1; i < load.elements.size(); ++i) {
-    const std::set<std::string> after = look.After(load.elements[i]);
+    const auto after = model::Behind(plan, {load.elements[i]});
     double behind = 0;
     for (std::size_t j = 0; j < load.elements.size(); ++j) {
       if (j == i || after.contains(load.elements[j])) behind += load.work_ms[j];
@@ -468,7 +452,7 @@ Explanation Limited(const model::Plan& plan, const Look& look,
                  Percent(Look::LatePart(look.of(late))) + " of them.";
   }
   std::optional<Help> help;
-  if (!alone) help = Part(plan, look, load, pictures);
+  if (!alone) help = Part(plan, load, pictures);
   if (!help) help = Faster(e);
   said.help = std::move(help->words);
   said.remedy = std::move(help->remedy);

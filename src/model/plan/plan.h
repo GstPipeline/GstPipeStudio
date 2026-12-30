@@ -9,6 +9,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -91,6 +92,17 @@ std::optional<PlanError> CheckValues(const Plan& plan,
 // The elements in flow order: sources first, each element after all that lead
 // to it, keeping declaration order within each wave. Stops before a cycle.
 std::vector<std::string> FlowOrder(const Plan& plan);
+
+// What the data of an element has gone through, the nearest first; not one of
+// the factories in until, nor what lies before it.
+std::vector<const Plan::Element*> Before(
+    const Plan& plan, const std::string& element,
+    const std::set<std::string>& until = {});
+// Every element that what one of these gives goes through, however far on; not
+// what lies behind one of the factories in until.
+std::set<std::string> Behind(const Plan& plan,
+                             const std::vector<std::string>& elements,
+                             const std::set<std::string>& until = {});
 
 }  // namespace gps::model
 

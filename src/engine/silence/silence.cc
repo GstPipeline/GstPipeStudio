@@ -124,22 +124,6 @@ std::string ForkBefore(const model::Plan& plan, std::string element) {
   return "";
 }
 
-// Whether what comes out of `from` goes into `to`, however far on.
-bool LeadsTo(const model::Plan& plan, const std::string& from,
-             const std::string& to) {
-  std::set<std::string> reached{from};
-  for (bool more = true; more;) {
-    more = false;
-    for (const model::Plan::Link& l : plan.links) {
-      if (reached.contains(l.src.element) &&
-          reached.insert(l.sink.element).second) {
-        more = true;
-      }
-    }
-  }
-  return reached.contains(to);
-}
-
 Silence QueueMissing(const std::vector<model::SrcPadKey>& branches) {
   const std::string& fork = branches.front().element;
   Silence out{
@@ -216,7 +200,9 @@ Silence SilenceOf(const model::Plan& plan,
     if (!passed.in || !passed.silent) continue;
     // The fork itself may have let something out at each output: one branch is
     // full, and what comes after another waits for more.
-    if (!unqueued.empty() && LeadsTo(plan, unqueued.front().element, e->name)) {
+    if (!unqueued.empty() &&
+        (unqueued.front().element == e->name ||
+         model::Behind(plan, {unqueued.front().element}).contains(e->name))) {
       return QueueMissing(unqueued);
     }
     if (const std::string fork = ForkBefore(plan, e->name);

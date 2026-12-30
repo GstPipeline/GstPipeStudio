@@ -119,12 +119,14 @@ struct Diagnostic {
   std::string element, pad, message;
   bool is_error = true;
   // Where two formats did not meet, at the link of this src pad: the installed
-  // factories that make them, put between; the usual one first.
+  // factories that make them, put between; the usual one first. Or what the
+  // element misses on the way to it.
   std::vector<std::string> between{};
   // It is the caps written on the link that ask: what is put there goes before
   // them.
   bool before_caps = false;
   std::vector<Setting> settings{};  // of the element, that get rid of it
+  std::optional<model::SrcPadKey> behind{};  // between goes there, not at pad
   bool operator==(const Diagnostic&) const = default;
 };
 

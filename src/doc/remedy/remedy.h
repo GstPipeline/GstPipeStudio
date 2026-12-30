@@ -54,9 +54,9 @@ std::vector<std::string> FactoriesOf(const Remedy& remedy);
 
 // "Put videoconvert behind scale", "Set sync to false".
 std::string WordOf(const Remedy& remedy);
-// The same beside a sentence that has just named the place: "Put videoconvert
-// there".
-std::string WordThere(const Remedy& remedy);
+// The same beside a sentence about this element, shorter where that names the
+// place: "Put videoconvert there".
+std::string WordBeside(const Remedy& remedy, const std::string& element);
 
 // Whether it is about the document's own elements: one inside a template's
 // copy is changed in the template.

@@ -21,6 +21,8 @@ namespace gps::gst {
 std::vector<model::FactoryEntry> Factories();  // sorted by name
 // Those of the factories that this registry does not have, each once.
 std::vector<os::Absent> NotInstalled(const std::vector<std::string>& factories);
+// Whether one of GStreamer's own modules brings it, by what its plugin says.
+bool IsGStreamers(const std::string& factory);
 // The string says why not (unknown factory, a plugin whose libraries are
 // missing).
 std::variant<model::FactoryInfo, std::string> Factory(const std::string& name);

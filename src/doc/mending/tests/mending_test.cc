@@ -67,10 +67,11 @@ int main() {
   engine.Knows("never", "sink");
   engine.Knows("mux", "sink|<src", {"width", "height"});
   engine.Knows("stuck", "sink|<src", {"width"});
+  engine.Knows("grid", "sink");
   // Every link into "grey" has to come from a convert, into "small" from a
   // scale that comes from a convert; nothing satisfies "never", though a
   // convert is always said to. "mux" needs its two settings; for "stuck" its
-  // own does not help.
+  // own does not help. "grid" needs a mux on the way to it.
   int checks = 0;
   engine.on_validate = [&checks](const Plan& plan,
                                  const gps::engine::CancelToken&) {
@@ -100,6 +101,12 @@ int main() {
         bad(l, "convert");
       }
       if (to == "never") bad(l, "convert");
+      if (to == "grid" && from != "mux") {
+        Diagnostic d{l.sink.element, "", "no batch", true, {"mux"}};
+        d.behind = l.src;
+        r.status = Report::Status::kError;
+        r.diagnostics.push_back(d);
+      }
     }
     for (const Plan::Element& e : plan.elements) {
       if (e.factory != "stuck" && (e.factory != "mux" || !e.props.empty())) {
@@ -153,6 +160,15 @@ int main() {
   GPS_CHECK(m.left.size() == 1 && m.left[0].element == "stuck_1");
   GPS_CHECK_EQ(size.graph().Find("mux_1")->props.at("height"), "1080");
   GPS_CHECK(size.graph().Find("stuck_1")->props.empty());
+
+  std::puts("-- what is put in gets its settings too");
+  gps::doc::Session batch(engine, {});
+  Two(batch, "camera", "grid", "");
+  m = MendedOf(batch, engine);
+  GPS_CHECK(m.made == (std::vector<std::string>{
+                          "Put mux behind camera_0",
+                          "Set width to 1920 and height to 1080 in mux_0"}));
+  GPS_CHECK(m.left.empty() && batch.graph().elements().size() == 3);
 
   std::puts("-- beside it another link is mended all the same");
   Two(none, "mic", "grey", "");

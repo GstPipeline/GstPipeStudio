@@ -35,7 +35,7 @@ class Mending {
   // Each link once, and none that begins at an element put in: it ends.
   std::variant<Mended, std::string> All() {
     Check();
-    while (const auto lacks = NextUnset()) SetAll(*lacks);
+    SetWhatIsKnown();
     while (const auto first = Next()) {
       begun_.insert(first->pad);
       MendLink(*first);
@@ -66,6 +66,10 @@ class Mending {
       }
     }
     return std::nullopt;
+  }
+
+  void SetWhatIsKnown() {
+    while (const auto lacks = NextUnset()) SetAll(*lacks);
   }
 
   void SetAll(const SetTo& set) {
@@ -106,8 +110,11 @@ class Mending {
     while (next && !why_not_ && Put(*next, here)) {
       asked.push_back(*next);
       Check();
+      SetWhatIsKnown();  // of the one put in too
       const auto wrong = std::ranges::find_if(now_.left, [&](const Problem& p) {
+        const PutBehind* still = PutOf(p);
         return p.is_error && (here.contains(p.element) ||
+                              (still && still->pad == first.pad) ||
                               (p.element == first.pad.element &&
                                p.pad == model::PadText(first.pad)));
       });
@@ -121,7 +128,9 @@ class Mending {
         next = *put;
       }
     }
-    for (std::size_t i = 0; i < asked.size(); ++i) session_.Undo();
+    for (std::size_t i = before.made.size(); i < now_.made.size(); ++i) {
+      session_.Undo();  // one step each
+    }
     now_ = before;
   }
 

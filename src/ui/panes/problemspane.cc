@@ -168,7 +168,7 @@ void ProblemsPane::Show(const std::vector<doc::Problem>& problems,
   for (const doc::Problem& p : problems) {
     Entry entry{p.is_error, p.element, p.text, p.more};
     if (p.remedy) {
-      entry.ways.emplace_back(doc::WordThere(*p.remedy),
+      entry.ways.emplace_back(doc::WordBeside(*p.remedy, p.element),
                               [this, r = *p.remedy] { emit RemedyWanted(r); });
     }
     if (!p.asks.empty()) {

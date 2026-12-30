@@ -7,6 +7,8 @@
 
 #include "engine/api/api.h"
 #include "engine/deepstream/deepstream.h"
+#include "engine/metadata/metadata.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "testing/check.h"
@@ -15,6 +17,10 @@ using gps::engine::CheckDeepStream;
 using gps::engine::Diagnostic;
 using gps::model::Plan;
 using gps::testing::Contains;
+
+gps::model::SrcPadKey Behind(const std::string& element) {
+  return {element, "src", -1};
+}
 
 int main() {
   const gps::os::TempFolder dir("gps-ds-check");
@@ -115,28 +121,6 @@ int main() {
       {"tile", "nvmultistreamtiler", {{"rows", "1"}, {"columns", "2"}}, {}},
   };
   shop.links = {{{"cams", "src", -1}, {"tile", "sink"}, "", {}}};
-  std::puts("-- behind what everything that is found is on the picture");
-  Plan ways;
-  ways.elements = {{"cam", "nvurisrcbin", {}, {}},
-                   {"a", "nvinfer", {}, {}},
-                   {"follow", "nvtracker", {}, {}},
-                   {"kind", "nvinfer", {}, {}},
-                   {"t", "tee", {}, {}},
-                   {"b", "nvinfer", {}, {}},
-                   {"out", "fakesink", {}, {}}};
-  const auto link = [&ways](const char* from, const char* to) {
-    ways.links.push_back({{from, "src", -1}, {to, "sink"}, "", {}});
-  };
-  link("cam", "t");
-  link("t", "a");
-  link("a", "follow");
-  link("follow", "kind");
-  link("kind", "out");
-  link("t", "b");
-  GPS_CHECK(gps::engine::FoundBehind(ways) ==
-            (std::vector<std::string>{"kind", "b"}));
-  GPS_CHECK(gps::engine::FoundBehind(Plan{}).empty());
-
   auto desk = gps::engine::CameraDeskOf(shop);
   GPS_CHECK(desk && desk->element == "cams" && desk->now == 2 &&
             desk->room == 30 && desk->shown == 2);
@@ -251,11 +235,12 @@ int main() {
   GPS_CHECK(found.size() == 1 &&
             Contains(found[0].message, "second and first are both number 1"));
 
-  wrong = row;
-  wrong.links.erase(wrong.links.begin() + 1, wrong.links.end());
-  wrong.links.push_back({{"second", "src", -1}, {"count", "sink"}, "", {}});
-  found = CheckDeepStream(wrong);
-  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "Put nvtracker"));
+  const auto read = gps::engine::ReadingsAsSet(row);
+  GPS_CHECK(read.size() == 2 && read[0].element == "second" &&
+            read[0].mark == gps::engine::Mark::kFound &&
+            read[1].element == "count" &&
+            read[1].mark == gps::engine::Mark::kFollowed &&
+            read[1].what == "who crosses a line");
 
   wrong = row;
   write("lines.txt",
@@ -280,16 +265,15 @@ int main() {
                    {"change", "nvvideoconvert", {}, {}}};
   ends.links = {{{"cams", "src", -1}, {"find", "sink"}, "", {}},
                 {{"find", "src", -1}, {"change", "sink"}, "", {}}};
-  found = CheckDeepStream(ends, {{"nvinfer", "", "", "not installed", ""}});
+  found = CheckDeepStream(ends);
   GPS_CHECK(found.size() == 1 && !found[0].is_error &&
-            found[0].element == "find" && found[0].pad == "src" &&
+            found[0].element == "change" && found[0].behind == Behind("find") &&
             found[0].between ==
                 std::vector<std::string>{"nvmultistreamtiler"} &&
             Contains(found[0].message, "change gets the pictures"));
   ends.links[1].sink = {"grid", "sink"};
   ends.links.push_back({{"grid", "src", -1}, {"change", "sink"}, "", {}});
-  GPS_CHECK(CheckDeepStream(ends, {{"nvinfer", "", "", "not installed", ""}})
-                .empty());
+  GPS_CHECK(CheckDeepStream(ends).empty());
 
   std::puts("-- an mp4 behind the cameras is never finished");
   Plan kept;
@@ -306,7 +290,7 @@ int main() {
   }
   found = CheckDeepStream(kept);
   GPS_CHECK(found.size() == 1 && !found[0].is_error &&
-            found[0].element == "grid" && found[0].pad == "src" &&
+            found[0].element == "film" && found[0].behind == Behind("grid") &&
             found[0].between == std::vector<std::string>{"videorate"} &&
             Contains(found[0].message, "The recording of film cannot be"));
   for (const char* fine : {"matroskamux", "mpegtsmux"}) {
@@ -323,10 +307,6 @@ int main() {
   GPS_CHECK(CheckDeepStream(kept).empty());
   kept.elements[1].factory = "videorate";
   GPS_CHECK(CheckDeepStream(kept).empty());
-
-  std::puts("-- absent factories are skipped");
-  GPS_CHECK(
-      CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());
 
   return gps::testing::Finish("deepstream_check_test");
 }

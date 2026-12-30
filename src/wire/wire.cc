@@ -238,6 +238,7 @@ void Fields(V& v, engine::Diagnostic& d) {
   v("between", d.between);
   v("beforeCaps", d.before_caps);
   v.Unless(d.settings.empty(), "settings", d.settings);
+  v.Unless(!d.behind, "behind", d.behind);
 }
 template <class V, class Pads>
 void Fields(V& v, Report& r, Pads& pads) {
@@ -917,6 +918,11 @@ class Reader {
     if (auto split = SplitKey(v.text)) {
       if (auto key = model::SrcFromText(split->first, split->second)) k = *key;
     }
+  }
+  template <class T>
+  static void Get(const json::Value& v, std::optional<T>& maybe) {
+    if (v.type == json::Value::Type::kNull) return;
+    Get(v, maybe.emplace());
   }
   static void Get(const json::Value& v, model::SinkPadKey& k) {
     if (auto split = SplitKey(v.text)) k = {split->first, split->second};

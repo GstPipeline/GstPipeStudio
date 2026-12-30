@@ -3,6 +3,7 @@
 #include "model/plan/plan.h"
 
 #include <cstddef>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -107,6 +108,21 @@ int main() {
                      {{"a", "src"}, {"sink", "sink_%u"}, "", {}}};
     GPS_CHECK(FlowOrder(diamond) ==
               std::vector<std::string>({"src", "loose", "b", "a", "sink"}));
+
+    std::vector<std::string> before;
+    for (const Plan::Element* e : gps::model::Before(diamond, "sink")) {
+      before.push_back(e->name);
+    }
+    GPS_CHECK(before == std::vector<std::string>({"b", "a", "src"}));
+    GPS_CHECK(gps::model::Before(diamond, "src").empty());
+    GPS_CHECK(gps::model::Before(diamond, "sink", {"identity"}).empty());
+    using Names = std::set<std::string>;
+    GPS_CHECK(gps::model::Behind(diamond, {"src"}) ==
+              Names({"a", "b", "sink"}));
+    GPS_CHECK(gps::model::Behind(diamond, {"a", "loose"}) == Names({"sink"}));
+    GPS_CHECK(gps::model::Behind(diamond, {"src"}, {"identity"}) ==
+              Names({"a", "b"}));
+    GPS_CHECK(gps::model::Behind(diamond, {"a"}, {"identity"}).empty());
 
     Plan long_chain;
     for (int i = 0; i < 256; ++i) {

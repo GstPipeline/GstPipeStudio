@@ -226,6 +226,7 @@ int main() {
   r.diagnostics = {{"dm", "audio_%u#0", "dm.audio_%u#0", false, {"queue"}},
                    {"mux", "", "no size", true}};
   r.diagnostics[1].settings = {{"width", "1920"}, {"config", ""}};
+  r.diagnostics[1].behind = {"dm", "video_%u", 0};
   GPS_CHECK_EQ(
       wire::ToJson(r),
       std::string(
@@ -250,7 +251,8 @@ int main() {
           "\"pad\":\"\",\"message\":\"no size\",\"isError\":true,"
           "\"between\":[],\"beforeCaps\":false,\"settings\":[{"
           "\"property\":\"width\",\"value\":\"1920\"},{"
-          "\"property\":\"config\",\"value\":\"\"}]}],\"part\":false,"
+          "\"property\":\"config\",\"value\":\"\"}],"
+          "\"behind\":\"dm.video_%u#0\"}],\"part\":false,"
           "\"complete\":false}"));
   {  // the short form: a link that works is one line, an open pad says what it
      // could be

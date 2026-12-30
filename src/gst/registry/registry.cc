@@ -4,9 +4,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -192,6 +194,24 @@ std::vector<os::Absent> NotInstalled(
   }
   gst_plugin_feature_list_free(all);
   return os::NotInstalled(factories, installed);
+}
+
+bool IsGStreamers(const std::string& factory) {
+  static constexpr std::string_view kModules[] = {
+      "gstreamer",       "gst-plugins-base", "gst-plugins-good",
+      "gst-plugins-bad", "gst-plugins-ugly", "gst-libav",
+      "gst-rtsp-server", "gstreamer-vaapi",  "gst-editing-services",
+      "gst-plugins-gl"};
+  GstElementFactory* found = gst_element_factory_find(factory.c_str());
+  if (!found) return false;
+  GstPlugin* plugin = gst_plugin_feature_get_plugin(GST_PLUGIN_FEATURE(found));
+  const bool own =
+      plugin &&
+      std::ranges::find(kModules, Text(gst_plugin_get_source(plugin))) !=
+          std::end(kModules);
+  gst_clear_object(&plugin);
+  gst_object_unref(found);
+  return own;
 }
 
 std::variant<model::FactoryInfo, std::string> Factory(const std::string& name) {

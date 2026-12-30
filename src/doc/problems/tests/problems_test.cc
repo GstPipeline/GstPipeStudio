@@ -133,7 +133,7 @@ int main() {
   GPS_CHECK(p.size() == 1 && p[0].element == "d" && p[0].is_error);
   GPS_CHECK(p.size() == 1 && p[0].text == "d.src_1 never came." &&
             p[0].Line() == p[0].text && p[0].remedy &&
-            WordThere(*p[0].remedy) == "Remove the link");
+            WordBeside(*p[0].remedy, p[0].element) == "Remove the link");
 
   std::puts("-- out of time, with nobody to blame");
   v = {};

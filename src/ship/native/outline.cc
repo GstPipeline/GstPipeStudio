@@ -15,6 +15,7 @@
 #include "doc/filenaming/filenaming.h"
 #include "engine/api/api.h"
 #include "engine/deepstream/deepstream.h"
+#include "engine/metadata/metadata.h"
 #include "model/catalog/catalog.h"
 #include "model/change/change.h"
 #include "model/padkey/padkey.h"

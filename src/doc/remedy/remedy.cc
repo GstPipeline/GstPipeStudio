@@ -25,7 +25,9 @@ std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
     }
     return SetTo{diagnostic.element, diagnostic.settings};
   }
-  const auto pad = model::SrcFromText(diagnostic.element, diagnostic.pad);
+  const auto pad = diagnostic.behind
+                       ? diagnostic.behind
+                       : model::SrcFromText(diagnostic.element, diagnostic.pad);
   if (diagnostic.between.empty() || !pad) return std::nullopt;
   return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps};
 }
@@ -82,13 +84,15 @@ std::string WordOf(const Remedy& remedy) {
   return "Set " + engine::Say(std::get<SetTo>(remedy).settings);
 }
 
-std::string WordThere(const Remedy& remedy) {
+std::string WordBeside(const Remedy& remedy, const std::string& element) {
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
     return "Put a " + each->factory + " in each";
   }
   if (std::holds_alternative<RemoveLink>(remedy)) return "Remove the link";
   const auto* put = std::get_if<PutBehind>(&remedy);
-  return put != nullptr ? "Put " + put->factory + " there" : WordOf(remedy);
+  return put != nullptr && put->pad.element == element
+             ? "Put " + put->factory + " there"
+             : WordOf(remedy);
 }
 
 bool Fits(const Remedy& remedy, const model::Graph& graph) {

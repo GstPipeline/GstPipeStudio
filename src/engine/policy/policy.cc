@@ -89,33 +89,22 @@ Settled settled(const Settling& s) {
 }
 
 std::vector<model::SrcPadKey> UnqueuedBranches(const model::Plan& plan) {
-  auto links_from = [&](const std::string& element) {
-    std::vector<const model::Plan::Link*> out;
-    for (const model::Plan::Link& l : plan.links) {
-      if (l.src.element == element) out.push_back(&l);
-    }
-    return out;
+  const auto ends = [&plan](const std::string& element) {
+    const model::Plan::Element* e = plan.Find(element);
+    return e && e->factory != "queue" &&
+           std::ranges::none_of(plan.links, [&element](const auto& l) {
+             return l.src.element == element;
+           });
   };
   for (const model::Plan::Element& e : plan.elements) {
-    const auto out = links_from(e.name);
-    if (out.size() < 2) continue;
-    std::vector<model::SrcPadKey> unqueued;
-    for (const model::Plan::Link* first :
-         out) {  // does this branch reach a sink without passing a queue?
-      std::vector<std::string> todo{first->sink.element};
-      std::set<std::string> seen;
-      bool reaches = false;
-      while (!todo.empty() && !reaches) {
-        const std::string current = todo.back();
-        todo.pop_back();
-        if (!seen.insert(current).second) continue;
-        const model::Plan::Element* node = plan.Find(current);
-        if (!node || node->factory == "queue") continue;
-        const auto next = links_from(current);
-        reaches = next.empty();
-        for (const model::Plan::Link* l : next) todo.push_back(l->sink.element);
+    std::vector<model::SrcPadKey> unqueued;  // that come to an end without one
+    for (const model::Plan::Link& first : plan.links) {
+      if (first.src.element != e.name) continue;
+      if (ends(first.sink.element) ||
+          std::ranges::any_of(
+              model::Behind(plan, {first.sink.element}, {"queue"}), ends)) {
+        unqueued.push_back(first.src);
       }
-      if (reaches) unqueued.push_back(first->src);
     }
     if (unqueued.size() >= 2) return unqueued;
   }

@@ -39,7 +39,8 @@ int main() {
   const std::optional<Remedy> between = RemedyOf(d);
   GPS_CHECK(between == Remedy(PutBehind{"identity", {"v1", "src", -1}, true}));
   GPS_CHECK_EQ(WordOf(*between), "Put identity behind v1");
-  GPS_CHECK_EQ(WordThere(*between), "Put identity there");
+  GPS_CHECK_EQ(WordBeside(*between, "v1"), "Put identity there");
+  GPS_CHECK_EQ(WordBeside(*between, "sink"), "Put identity behind v1");
   GPS_CHECK(Fits(*between, g));
   Editor editor(g, engine);
   GPS_CHECK(!Do(editor, *between));
@@ -59,7 +60,7 @@ int main() {
   GPS_CHECK(Together(one, PutBehind{"queue", {"v2", "src", -1}}) == one);
   const Remedy both = *Together(one, two);
   GPS_CHECK_EQ(WordOf(both), "Put a queue in each branch of v1");
-  GPS_CHECK_EQ(WordThere(both), "Put a queue in each");
+  GPS_CHECK_EQ(WordBeside(both, "v1"), "Put a queue in each");
   GPS_CHECK(!Fits(both, f));  // v1 has no link at "other"
   GPS_CHECK_EQ(FactoriesOf(both).size(), 1u);
 
@@ -70,7 +71,7 @@ int main() {
   lost.Add(Graph::Link{{"v1", "sub_%u", 0}, {"queue", "sink"}, "", {}});
   const Remedy off = RemedyOfMissing({"v1", "sub_%u", 0});
   GPS_CHECK_EQ(WordOf(off), "Remove the link from v1.sub_0");
-  GPS_CHECK_EQ(WordThere(off), "Remove the link");
+  GPS_CHECK_EQ(WordBeside(off, "v1"), "Remove the link");
   GPS_CHECK(Fits(off, lost) && !Fits(off, f) && FactoriesOf(off).empty());
   Editor there(lost, engine);
   GPS_CHECK(!Do(there, off));

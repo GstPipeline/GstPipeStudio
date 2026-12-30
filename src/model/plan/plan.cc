@@ -146,4 +146,43 @@ std::vector<std::string> FlowOrder(const Plan& plan) {
   return order;
 }
 
+std::vector<const Plan::Element*> Before(const Plan& plan,
+                                         const std::string& element,
+                                         const std::set<std::string>& until) {
+  std::vector<const Plan::Element*> out;
+  std::set<std::string> seen{element};
+  std::vector<std::string> todo{element};
+  for (std::size_t i = 0; i < todo.size(); ++i) {
+    for (const Plan::Link& l : plan.links) {
+      if (l.sink.element != todo[i]) continue;
+      const Plan::Element* e = plan.Find(l.src.element);
+      if (!e || until.contains(e->factory) || !seen.insert(e->name).second) {
+        continue;
+      }
+      out.push_back(e);
+      todo.push_back(e->name);
+    }
+  }
+  return out;
+}
+
+std::set<std::string> Behind(const Plan& plan,
+                             const std::vector<std::string>& elements,
+                             const std::set<std::string>& until) {
+  std::set<std::string> out;
+  std::vector<std::string> todo = elements;
+  while (!todo.empty()) {
+    const std::string at = std::move(todo.back());
+    todo.pop_back();
+    const Plan::Element* from = plan.Find(at);
+    if (!from || until.contains(from->factory)) continue;
+    for (const Plan::Link& l : plan.links) {
+      if (l.src.element == at && out.insert(l.sink.element).second) {
+        todo.push_back(l.sink.element);
+      }
+    }
+  }
+  return out;
+}
+
 }  // namespace gps::model
