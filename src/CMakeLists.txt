@@ -9,14 +9,14 @@ gps_map_block(testing "${GPS_SRC_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 
 foreach(module
-        addresses colors commands layoutengine geometry utf8 spoken routing labels sight json calls cppliteral identifier fingerprint search
+        addresses base64 colors commands layoutengine geometry utf8 spoken routing labels sight json calls cppliteral identifier fingerprint search
         os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/store
         model/padkey model/caps model/capswords model/mismatch model/catalog model/change model/kind model/everyday model/factoryfilter model/stock model/plan model/planjson model/graph model/meter
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
-        engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/copies engine/deepstream engine/local engine/supervisor
+        engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/copies engine/deepstream engine/glimpse engine/local engine/supervisor
         doc/conffile doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops doc/remedy
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/answer doc/backups doc/known doc/versions doc/pace
         doc/timeline doc/hotexit doc/padrows doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice

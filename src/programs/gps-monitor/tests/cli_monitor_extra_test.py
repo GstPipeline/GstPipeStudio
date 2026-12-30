@@ -67,6 +67,20 @@ def main():
         code, lines = run(conf("none.conf", "[element:x]\nfactory=no_such_element_xyz\n"))
         check(code == 1 and [l.get("status") for l in lines] == ["error"], f"error: {code} {lines}")
 
+        # one picture, and the file the pipeline would write is not touched
+        kept, picture = os.path.join(tmp, "kept.raw"), os.path.join(tmp, "now.jpg")
+        writes = conf("writes.conf", src.format("") + sink.replace("fakesink", "filesink").format(f"prop.location={kept}\n") + link)
+        code, lines = run(writes, "--picture", picture, "--after-ms", "50")
+        check(code == 0 and lines == [{"status": "ok", "message": "", "file": picture, "element": "v", "width": 320, "height": 240,
+                                       "cameras": 1}], f"picture: {code} {lines}")
+        with open(picture, "rb") as f:
+            check(f.read(2) == b"\xff\xd8", "a JPEG")
+        check(not os.path.exists(kept), "nothing is written meanwhile")
+        code, lines = run(writes, "--picture", picture, "--at", "nobody")
+        check(code == 1 and lines == [{"status": "error", "message": "there is no element nobody"}], f"of whom: {code} {lines}")
+        code, lines = run(writes, "--picture")
+        check(code == 2 and "error" in lines[0], f"which file: {code} {lines}")
+
         # a bad file and bad usage are 2 with one {"error"} line; the message has no path in front
         missing = os.path.join(tmp, "missing.conf")
         code, lines = run(missing)

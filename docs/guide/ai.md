@@ -4,7 +4,8 @@ An AI helper can use GstPipeStudio as you do: find elements, build a pipeline, c
 pipeline in front of you, and you watch each change appear.
 
 It sees the real elements of your computer and gets GStreamer's own answer to each check. So it does not have to guess names from memory,
-which is where such helpers usually go wrong.
+which is where such helpers usually go wrong. And it can look at the picture that comes out: whether it is the right way up, whether the boxes
+are drawn, whether it is black.
 
 ## Connect a helper
 
@@ -26,6 +27,7 @@ Open a new session in it (one that was open before does not see the studio), and
 - "Look at the pipeline I have open, and put right what is wrong."
 - "Show my webcam and record it at the same time."
 - "Why is this pipeline slow?"
+- "Look at the picture: are the boxes on the people?"
 - "Put the time on the picture and make the camera's address a parameter."
 - "Make an element that hides faces."
 
@@ -37,7 +39,8 @@ You are.
 
 - Every change is one step. **Ctrl+Z** takes it back.
 - What you change is never written over: if you changed something meanwhile, it has to look again.
-- It cannot change a pipeline that runs, and it does not press Run in your window. It plays and measures in a process of its own.
+- It cannot change a pipeline that runs, and it does not press Run in your window. It plays and measures in a process of its own;
+  when it only looks at a picture, nothing is written or sent.
 - It saves `.conf` files and your own elements. When it plays a pipeline that records, that writes a file too. Before it goes over a file that
   is there, it has to say so and is told to ask you.
 - It can do with a pipeline what you could do with one. So connect only a helper you trust.

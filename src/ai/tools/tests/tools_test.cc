@@ -248,7 +248,8 @@ void Protocol() {
     const std::string& name = t.Find("name")->text;
     const bool reads =
         name.rfind("get_", 0) == 0 || name.rfind("list_", 0) == 0 ||
-        name.rfind("inspect_", 0) == 0 || name == "search_elements" ||
+        name.rfind("inspect_", 0) == 0 || name.rfind("see_", 0) == 0 ||
+        name == "search_elements" ||
         name == "generate_host_integration_prompt" ||
         name == "analyze_custom_plugin" || name == "try_custom_plugin";
     GPS_CHECK_EQ(t.Find("annotations") != nullptr, reads);

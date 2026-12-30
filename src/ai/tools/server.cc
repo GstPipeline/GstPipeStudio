@@ -9,6 +9,7 @@
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
 #include "ai/transport/transport.h"
+#include "base64/base64.h"
 #include "json/json.h"
 #include "os/clock/clock.h"
 
@@ -32,8 +33,18 @@ std::string ToolResult(const Answer& answer) {
       .String("text")
       .Key("text")
       .String(answer.text)
-      .End()
       .End();
+  if (!answer.jpeg.empty()) {
+    w.BeginObject()
+        .Key("type")
+        .String("image")
+        .Key("data")
+        .String(base64::ForText(answer.jpeg))
+        .Key("mimeType")
+        .String("image/jpeg")
+        .End();
+  }
+  w.End();
   return w.Key("isError").Boolean(!answer.ok).End().str();
 }
 

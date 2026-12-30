@@ -1,11 +1,14 @@
 // main.cc – gps-monitor: runs a .conf and tells what flows through it.
 //   gps-monitor <pipeline.conf> [--timeout-ms N] [--json] [--gst-*]
+//   gps-monitor <pipeline.conf> --picture <file> [--at <element>]
 // One JSON sample per line on stdout while it runs, the run's result as the
 // last line; for a person a table that is drawn anew. Logs on stderr. Exit: 0
 // eos/interrupted/timeout, 1 error/refused, 2 usage, a bad file, or GStreamer
 // cannot start. It reads arguments, wires the modules and turns their answer
 // into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -19,13 +22,16 @@
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
+#include "engine/glimpse/glimpse.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
+#include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/clock/clock.h"
+#include "os/files/files.h"
 #include "os/places/places.h"
 #include "programs/target/target.h"
 #include "wire/wire.h"
@@ -46,6 +52,8 @@ using gps::programs::Values;
 const char* const kHelp =
     R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>]
                    [--played | --only <elements>] [--json]
+       gps-monitor <pipeline.conf> --picture <file.jpg> [--at <element>]
+                   [--after-ms <N>]
 
 Plays a pipeline and measures every element while it plays: how long it takes,
 what waits, what is dropped. After a few seconds it says what sets the pace and
@@ -56,12 +64,18 @@ what would help. Ctrl+C ends it.
 --only <elements>  Monitor only these elements (comma-separated or repeated)
 --json             The answer for a program, in a terminal too
 
+--picture <file>   Writes one picture of what the pipeline shows into this file
+                   instead. Nothing is shown, written or sent meanwhile
+--at <element>     The picture that comes out of this element
+--after-ms <N>     This long after the first picture; 1000 when not given
+
 In a terminal the answer is a table; a program that reads it gets one line of
 JSON on stdout for each measurement, and one for how it ended, with what set the
 pace in "explanation". The log of what
 happens meanwhile is on stderr; in a terminal it is left out, and 2> log.txt
 keeps it.
-Exit: 0 ended or stopped, 1 failed, 2 wrong arguments or a bad file.
+Exit: 0 ended or stopped, 1 failed, 2 wrong arguments or a bad file. With
+--picture: 0 it is written, 1 there is none.
 )";
 
 const char* const kUsage =
@@ -138,6 +152,53 @@ struct Print : engine::RunObserver {
   }
 };
 
+// What stands behind name, taken out of the words; nullopt: it is not there.
+// "" stands for one that is there with nothing behind it.
+std::optional<std::string> Taken(std::vector<std::string>& words,
+                                 const std::string& name) {
+  const auto at = std::find(words.begin(), words.end(), name);
+  if (at == words.end()) return std::nullopt;
+  const auto value = at + 1;
+  const std::string text = value == words.end() ? "" : *value;
+  words.erase(at, value == words.end() ? value : value + 1);
+  return text;
+}
+
+struct Wanted {  // a picture
+  std::string file;
+  engine::Sight sight{"", 1000};
+};
+
+int Picture(os::JsonOut& out, const model::Plan& plan, const Wanted& wanted) {
+  // It plays twice, and an element that hangs at the end of the first time must
+  // not keep the second from coming: each has a process of its own.
+  const os::Places& own = os::places();
+  engine::SupervisorEngine engine(
+      engine::SupervisorOptions{own.worker, {forge::Binaries(own.plugins)}});
+  wire::Seen said;
+  const engine::Report report =
+      engine.Validate(plan, {}, engine::CancelToken(os::StopRequested));
+  auto seen =
+      engine::Look(engine, plan, report.pads, wanted.sight, os::StopRequested);
+  if (const auto* why = std::get_if<std::string>(&seen)) {
+    said.message = report.pads.empty() ? report.message : *why;
+  } else {
+    const auto& picture = std::get<engine::Glimpse>(seen);
+    said = {os::WriteFileAtomic(wanted.file, picture.jpeg).value_or(""),
+            wanted.file,
+            picture.element,
+            picture.width,
+            picture.height,
+            picture.cameras};
+  }
+  const bool ok = said.message.empty();
+  const std::string words = ok ? "The picture that comes out of " +
+                                     said.element + " is in " + said.file + "."
+                               : said.message;
+  return os::LastLine(out, out.ForPerson() ? words : wire::ToJson(said),
+                      ok ? 0 : 1, engine::policy::kStopForceKillMs);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -151,7 +212,21 @@ int main(int argc, char** argv) {
   gst::NameWindows("GstPipeStudio");
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
-  auto words = TargetOf({argv + 1, argv + argc}, Values::kNone, kUsage);
+  std::vector<std::string> given{argv + 1, argv + argc};
+  Wanted wanted;
+  if (const auto file = Taken(given, "--picture")) {
+    if (file->empty()) return Usage(out, "--picture needs a file to write");
+    wanted.file = *file;
+    wanted.sight.element = Taken(given, "--at").value_or("");
+    if (const auto after = Taken(given, "--after-ms")) {
+      const auto ms = engine::policy::TimeoutFromText(*after);
+      if (const auto* bad = std::get_if<std::string>(&ms)) {
+        return Usage(out, *bad);
+      }
+      wanted.sight.after_ms = static_cast<double>(std::get<std::int64_t>(ms));
+    }
+  }
+  auto words = TargetOf(given, Values::kNone, kUsage);
   if (const auto* bad = std::get_if<std::string>(&words)) {
     return Usage(out, *bad);
   }
@@ -174,6 +249,7 @@ int main(int argc, char** argv) {
       doc::SelectTarget(std::get<model::Plan>(planned), engine, played, only);
   if (auto* bad = std::get_if<std::string>(&picked)) return Usage(out, *bad);
   const model::Plan plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
+  if (!wanted.file.empty()) return Picture(out, plan, wanted);
   const auto print = std::make_shared<Print>(out, path, plan);
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =

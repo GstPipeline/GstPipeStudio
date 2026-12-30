@@ -1,4 +1,6 @@
 """gps-mcp: pipelines built by an AI client, on the machine's own GStreamer elements.   cli_mcp_pipeline_test.py <bin folder>"""
+import base64
+import json
 import os
 import shutil
 import signal
@@ -77,6 +79,15 @@ def measuring(m):
     probe = m.tool("probe_pipeline_metrics", durationMs=1200)
     check(probe["status"] == "interrupted" and [e["element"] for e in probe["elements"]][:1] == ["videotestsrc_0"], f"{str(probe)[:200]}")
     check(any(e["outputBuffers"] for e in probe["elements"]), "buffers went through")
+
+    print("-- a picture of it, to look at")
+    content = m.ask("tools/call", {"name": "see_pipeline_picture", "arguments": {"afterMs": 100}})["content"]
+    check(len(content) == 2, f"a text and a picture: {content[0]}")
+    text, image = content
+    seen = json.loads(text["text"])
+    check(seen["status"] == "ok" and seen["element"] == "videoconvert_1" and seen["width"] == 64, f"{seen}")
+    check(image["mimeType"] == "image/jpeg" and base64.b64decode(image["data"])[:2] == b"\xff\xd8", "a JPEG")
+    check("no element nobody" in m.no("see_pipeline_picture", element="nobody"), "of whom?")
 
     began = time.time()
     m.send("tools/call", {"name": "probe_pipeline_metrics", "arguments": {"durationMs": 15000}}, "long")

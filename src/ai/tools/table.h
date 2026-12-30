@@ -27,6 +27,7 @@ struct Answer {
   bool ok = true;
   std::string told = {};  // what was done, when more can be said than its deed
   bool tried = true;  // false: the client looks first; nothing to tell the user
+  std::string jpeg = {};  // a picture that belongs to the text
 };
 using Run = Answer(const Studio& studio, const json::Value& arguments,
                    const Stop& stop);
@@ -71,10 +72,10 @@ std::string FieldsFor(
 // ---- the tools
 
 Run GetStudioManual, GetPipelineState, EditPipeline, ValidatePipeline,
-    OpenPipeline, SavePipeline,                    // pipeline.cc
-    ProbePipelineMetrics, InspectMedia,            // playing.cc
-    SearchElements, InspectElement,                // catalog.cc
-    ListTemplates, InspectTemplate, SaveTemplate,  // library.cc
+    OpenPipeline, SavePipeline,                              // pipeline.cc
+    ProbePipelineMetrics, SeePipelinePicture, InspectMedia,  // playing.cc
+    SearchElements, InspectElement,                          // catalog.cc
+    ListTemplates, InspectTemplate, SaveTemplate,            // library.cc
     ListCustomPlugins, ScaffoldCustomPlugin, GetCustomPluginCode,
     UpdateCustomPluginCode, GetCustomPluginParts, SetCustomPluginHole,
     GetCustomPluginScript, SetCustomPluginScript, AnalyzeCustomPlugin,

@@ -266,6 +266,15 @@ struct Media {  // what is in a media file
   };
   std::vector<Stream> streams;
 };
+// One picture of it: {"status":"ok|error","message","file","element",
+// "width","height","cameras"}; of an error only the first two.
+struct Seen {
+  std::string message;  // "": it is there
+  std::string file;     // "": it is in no file
+  std::string element;  // the one it comes out of
+  int width = 0, height = 0, cameras = 1;
+};
+std::string ToJson(const Seen& seen);
 std::string ToJson(
     const Media&
         media);  // {"path","bytes","status","message","ms","streams":[{"caps","buffers"}]}

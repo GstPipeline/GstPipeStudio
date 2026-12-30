@@ -30,7 +30,7 @@ One document; `get_pipeline_state` tells `where` it is.
    You cannot search? Say so, and ask the user for a page or a file that tells it.
 2. **Ask what the user wants** when it is not clear and changes the result, and before you take away something they had or asked for.
 3. **Done is what you saw work.** After every edit, `validate_pipeline`: `complete` true means that it runs as it is. Then play it, and look at
-   what came out. Tell the user what you did not do or could not try.
+   what came out: `see_pipeline_picture` shows it to you. Tell the user what you did not do or could not try.
 
 ## Where to begin
 - **It does not work:** `validate_pipeline`. Give its `mend` to `edit_pipeline` as it is, and check again. That needs no guide.

@@ -672,6 +672,17 @@ void Fields(V& v, Media& m) {
   Fields(v, m.result);
   v("streams", m.streams);
 }
+template <class V>
+void Fields(V& v, Seen& s) {
+  const bool ok = s.message.empty();
+  v.Constant("status", ok ? "ok" : "error");
+  v("message", s.message);
+  v.Unless(s.file.empty(), "file", s.file);
+  v.Unless(!ok, "element", s.element);
+  v.Unless(!ok, "width", s.width);
+  v.Unless(!ok, "height", s.height);
+  v.Unless(!ok, "cameras", s.cameras);
+}
 // The remedy as an operation of doc.editops; "": there is none.
 std::string EditOf(const engine::Remedy& remedy) {
   json::Writer w;
@@ -968,6 +979,7 @@ std::string ToJson(const FoundElements& found) { return Written(found); }
 std::string ToJson(const Validation& validation) { return Written(validation); }
 std::string ToJson(const Probe& probe) { return Written(probe); }
 std::string ToJson(const RunSummary& summary) { return Written(summary); }
+std::string ToJson(const Seen& seen) { return Written(seen); }
 std::string ToJson(const Media& media) { return Written(media); }
 std::string ToJson(const std::variant<model::ParsedCaps, std::string>& caps) {
   CapsAnswer a;

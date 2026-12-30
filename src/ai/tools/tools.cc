@@ -192,6 +192,19 @@ const std::vector<Tool>& Tools() {
        {"played and measured", "play and measure", "it"},
        ProbePipelineMetrics,
        Use::kWorks},
+      {"see_pipeline_picture",
+       "Plays the pipeline and gives you one picture of it, to see with your "
+       "own eyes what it does: is it the right way up, are the boxes there, "
+       "is it black? Nothing is shown, written or sent meanwhile. Several "
+       "cameras in one buffer are laid side by side.",
+       {{"element", Type::kText,
+         "the picture that comes out of this element; what the pipeline shows "
+         "when not given"},
+        {"afterMs", Type::kNumber,
+         "how long after the first picture, 0 to 60000; 1000 when not given"}},
+       {},
+       SeePipelinePicture,
+       Use::kWorks},
       {"open_pipeline",
        "Opens a .conf file in place of the document, which must have no "
        "changes that are not saved.",

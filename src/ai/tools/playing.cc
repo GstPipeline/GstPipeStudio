@@ -8,6 +8,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "ai/tools/tools.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
+#include "engine/glimpse/glimpse.h"
 #include "engine/policy/policy.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -28,6 +30,7 @@ namespace gps::ai {
 namespace {
 
 constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 3000;
+constexpr double kSeeAfterMs = 1000;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
 
 Answer No(const std::string& why) { return {why, false}; }
@@ -167,6 +170,30 @@ Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
                                kMinProbeMs, kMaxProbeMs);
   return {wire::ToJson(
       Play(studio.engine, std::get<model::Plan>(planned), ms, stop))};
+}
+
+Answer SeePipelinePicture(const Studio& studio, const json::Value& arguments,
+                          const Stop& stop) {
+  const auto planned = studio.session.Plan();
+  if (auto* why = std::get_if<std::string>(&planned)) return No(*why);
+  const auto& plan = std::get<model::Plan>(planned);
+  if (plan.elements.empty()) return No("The pipeline is empty");
+  const auto& checked = studio.session.validation();
+  const engine::Report report =
+      checked && !checked->report.pads.empty()
+          ? checked->report
+          : studio.engine.Validate(plan, {}, engine::CancelToken(stop));
+  if (report.pads.empty()) return No(report.message);
+  const engine::Sight sight{
+      Text(arguments, "element"),
+      std::clamp(Number(arguments, "afterMs", kSeeAfterMs), 0.0, kMaxProbeMs)};
+  auto seen = engine::Look(studio.engine, plan, report.pads, sight, stop);
+  if (auto* why = std::get_if<std::string>(&seen)) return No(*why);
+  auto& picture = std::get<engine::Glimpse>(seen);
+  Answer answer{wire::ToJson(wire::Seen{"", "", picture.element, picture.width,
+                                        picture.height, picture.cameras})};
+  answer.jpeg = std::move(picture.jpeg);
+  return answer;
 }
 
 // The file is taken apart into its streams, and each is read to its end.

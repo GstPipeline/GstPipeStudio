@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "addresses/addresses.h"
+#include "base64/base64.h"
 #include "doc/conffile/conffile.h"
 #include "doc/privacy/privacy.h"
 #include "model/graph/graph.h"
@@ -141,40 +142,6 @@ std::optional<std::string> Unpacked(std::string_view packed) {
   return all.substr(kBefore.size());
 }
 
-// base64url (RFC 4648), without the "=" at the end.
-constexpr std::string_view kLetters =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-std::string Letters(std::string_view bytes) {
-  std::string out;
-  unsigned bits = 0;
-  int have = 0;
-  for (const char c : bytes) {
-    bits = (bits << 8U | Byte(c)) & 0xFFFFU;
-    for (have += 8; have >= 6; have -= 6) {
-      out += kLetters[bits >> static_cast<unsigned>(have - 6) & 63U];
-    }
-  }
-  if (have > 0) out += kLetters[bits << static_cast<unsigned>(6 - have) & 63U];
-  return out;
-}
-
-std::string Bytes(std::string_view letters) {
-  std::string out;
-  unsigned bits = 0;
-  int have = 0;
-  for (const char c : letters) {
-    const std::size_t value = kLetters.find(c);
-    if (value == std::string_view::npos) break;
-    bits = (bits << 6U | static_cast<unsigned>(value)) & 0xFFFFU;
-    have += 6;
-    if (have < 8) continue;
-    have -= 8;
-    out += static_cast<char>(bits >> static_cast<unsigned>(have) & 0xFFU);
-  }
-  return out;
-}
-
 // Without the spaces, line ends and "<" ">" that a mail or a page puts round.
 std::string_view Alone(std::string_view text) {
   constexpr std::string_view kRound = " \t\r\n<>\"'";
@@ -194,7 +161,7 @@ SharedLink LinkTo(const model::Graph& graph, const std::string& home) {
     shown.taken_out.emplace_back("the notes at the top of the file");
   }
   return {std::string(addresses::kSite) + "view/" + std::string(kMark) +
-              Letters(Packed(WriteConf(shown.graph))),
+              base64::ForLink(Packed(WriteConf(shown.graph))),
           std::move(shown.taken_out)};
 }
 
@@ -210,9 +177,11 @@ bool IsLink(const std::string& text) {
 std::variant<model::Graph, std::string> FromLink(const std::string& link) {
   const std::string_view alone = Alone(link);
   const std::size_t mark = alone.find(kMark);
-  const std::string packed = mark == std::string_view::npos
-                                 ? ""
-                                 : Bytes(alone.substr(mark + kMark.size()));
+  const std::string packed =
+      mark == std::string_view::npos
+          ? ""
+
+          : base64::FromLink(alone.substr(mark + kMark.size()));
   if (!packed.empty() && packed[0] > kWay) {
     return "This link was made by a newer GstPipeStudio: update yours to open "
            "it";

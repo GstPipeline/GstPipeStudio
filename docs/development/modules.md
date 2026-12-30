@@ -54,6 +54,7 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | [`engine.copies`](../../src/engine/copies) | 3 | Unnecessary GPU-to-CPU memory round-trips across a validated pipeline. | Which memory domains live on an accelerator (NVMM, CUDAMemory, GLMemory, DMABuf) versus host RAM (SystemMemory), and when a contiguous uncompressed video path downloads to host memory only to re-upload later. |
 | [`engine.deepstream`](../../src/engine/deepstream) | 3 | DeepStream element configuration problems caught before a run. | How DeepStream elements interpret their properties and INI config files (nvinfer paths relative to config-file-path, nvtracker library/config paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid capacity, which element lets cameras come and go and what limits them). |
 | [`engine.explain`](../../src/engine/explain) | 4 | What sets a running pipeline's pace, in a plain sentence. | Which measured numbers mean which trouble, how sure they must be before anything is said, and what helps against it. |
+| [`engine.glimpse`](../../src/engine/glimpse) | 4 | One picture of what goes through a playing pipeline. | How a picture is got out without disturbing it: a branch beside the place looked at that drops what it cannot take, whose memory the pictures are in, how several cameras in one buffer are laid side by side, and that nothing is shown, written or sent meanwhile: each end of the pipeline only counts the time. |
 | [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
 | [`engine.metrics`](../../src/engine/metrics) | 3 | What a run's samples say, and how often they come. | The definition of every measured number. |
 | [`engine.policy`](../../src/engine/policy) | 3 | How long things may take, when a validation has seen enough, and what a run that met a problem ends as. | The numbers and the verdicts. |
@@ -225,6 +226,7 @@ Small modules that belong to no group.
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`addresses`](../../src/addresses) | 0 | Where the project is on the web. | Whose account it is kept under. |
+| [`base64`](../../src/base64) | 0 | Bytes as letters that a text or a link carries unharmed. | The two alphabets of RFC 4648 and how six bits become a letter. |
 | [`calls`](../../src/calls) | 2 | The arguments a JSON call takes: what each is, the check of a call, and reading them. | The kinds of argument and which JSON values each takes (a text is also a number, true or false), what a call that is not right is told, and that null is as if the argument were not given unless it says something. |
 | [`colors`](../../src/colors) | 0 | The studio's colours by role. | The values of the two schemes, dark and light. |
 | [`commands`](../../src/commands) | 0 | The studio's commands: names, keys, and why one is off. | The set of commands and the rules that turn them off. |
