@@ -31,8 +31,8 @@ struct Joint {
   std::string from_variable, from, from_pad;
   int late = -1;  // the pad comes while it starts: as number `late` of from_pad
   std::string to_variable, to, to_pad;
-  std::string pad_variable;  // of the pad it leads to, when that has settings
-  std::vector<Value> settings;  // of that pad
+  std::vector<Value> settings;  // of the pad it leads to
+  std::string pad_variable{};   // of that pad, when it has settings
 };
 
 struct Setting {  // a run-time parameter

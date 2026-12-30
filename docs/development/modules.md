@@ -85,6 +85,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 | [`doc.library`](../../src/doc/library) | 3 | The factory catalog, asked once. | What is kept (every answer of the catalog but a plugin file's) and when it is forgotten (Refresh). |
 | [`doc.lookup`](../../src/doc/lookup) | 2 | The boxes of a document that fit what is typed. | What of a box is looked through: its name, its factory or its template, and every value that was set in it. |
 | [`doc.mending`](../../src/doc/mending) | 7 | Puts into a document what its links lack. | How it is known that an element put in has helped, and that what was put into a link in vain goes again. |
+| [`doc.ownsource`](../../src/doc/ownsource) | 3 | The pipeline's own element, not built yet, told as that. | How the source of an element is known beside a document (a folder of its name, as gps-element keeps one), and what a person types to build it. |
 | [`doc.pace`](../../src/doc/pace) | 4 | How each box of a running pipeline keeps up. | What is told of a box that several elements are drawn in (the one that works longest), and which share of the time between two pictures an element needs. |
 | [`doc.padrows`](../../src/doc/padrows) | 2 | Which rows of pads a box shows. | What is shown of a pad that is not there from the beginning. |
 | [`doc.panechoice`](../../src/doc/panechoice) | 0 | Which pane below the work is open. | What opens and closes by itself (what was asked for shows its answer), and that it gives way again to what the user had chosen. |

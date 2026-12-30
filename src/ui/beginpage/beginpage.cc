@@ -48,13 +48,15 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
                          "A moving picture and a window that shows it, to go "
                          "on from");
   auto* open = button("Second", "Open a pipeline…", "A .conf or .gpsproj file");
-  auto* own =
-      button("LinkButton", "Make an effect of your own…",
-             "A small script says what it does to each picture; you try "
-             "it on a test picture");
+  auto* example = button("LinkButton", "Look at an example…",
+                         "Pipelines that work, each with a few words on it");
+  auto* own = button("LinkButton", "Make an element of your own…",
+                     "Your code in the pipeline: a small script, or C++");
   connect(picture, &QToolButton::clicked, this,
           [this] { emit TestPictureWanted(); });
   connect(open, &QToolButton::clicked, this, [this] { emit OpenWanted(); });
+  connect(example, &QToolButton::clicked, this,
+          [this] { emit ExampleWanted(); });
   connect(own, &QToolButton::clicked, this, [this] { emit OwnWanted(); });
 
   auto* ways = new QHBoxLayout;
@@ -63,13 +65,19 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   ways->addWidget(picture);
   ways->addWidget(open);
   ways->addStretch(1);
+  auto* more = new QHBoxLayout;
+  more->setSpacing(16);
+  more->addStretch(1);
+  more->addWidget(example);
+  more->addWidget(own);
+  more->addStretch(1);
   auto* layout = new QVBoxLayout(this);
   layout->setSpacing(8);
   layout->addWidget(title);
   layout->addWidget(how);
   layout->addSpacing(8);
   layout->addLayout(ways);
-  layout->addWidget(own, 0, Qt::AlignCenter);
+  layout->addLayout(more);
 }
 
 }  // namespace gps::ui

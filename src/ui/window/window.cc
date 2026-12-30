@@ -657,6 +657,7 @@ Document* Window::AddDocument() {
     ++number;
   }
   d->set_number(number);
+  connect(d, &Document::ExampleWanted, this, [this] { Do(Command::kExample); });
   connect(d, &Document::OwnWanted, this, [this] { Do(Command::kNewElement); });
   connect(d, &Document::FileWanted, this, [this] { Do(Command::kOpen); });
   connect(d, &Document::Pasted, this,

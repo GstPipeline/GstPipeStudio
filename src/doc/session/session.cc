@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "doc/conffile/conffile.h"
+#include "doc/ownsource/ownsource.h"
 #include "doc/planning/planning.h"
 #include "doc/projectfile/projectfile.h"
 #include "doc/templates/templates.h"
@@ -343,7 +344,7 @@ std::optional<Validation> Session::FinishValidation(const ValidationJob& job,
   if (job.at != history_.at()) return std::nullopt;  // of another document
   if (!job.left.empty()) report.complete = false;    // they were not played
   if (!report.pads.empty()) last_seen_ = report;
-  validation_ = Validation{std::move(report), job.left};
+  validation_ = Validation{WithSources(std::move(report), folder()), job.left};
   Show();
   return validation_;
 }

@@ -239,6 +239,8 @@ void Document::Connect() {
   connect(&stage_->begin(), &BeginPage::TestPictureWanted, this, [this] {
     files_.Begin(forge::TestPicture() + " ! videoconvert ! autovideosink");
   });
+  connect(&stage_->begin(), &BeginPage::ExampleWanted, this,
+          [this] { emit ExampleWanted(); });
   connect(&stage_->begin(), &BeginPage::OwnWanted, this,
           [this] { emit OwnWanted(); });
   connect(&stage_->begin(), &BeginPage::OpenWanted, this,

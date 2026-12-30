@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "doc/answer/answer.h"
+#include "doc/ownsource/ownsource.h"
 #include "doc/planning/planning.h"
 #include "engine/api/api.h"
 #include "engine/local/local.h"
@@ -140,10 +141,12 @@ int main(int argc, char** argv) {
                  engine::policy::kStopForceKillMs);
   options.found = [&](engine::Report r) {
     if (!selected.left.empty()) r.complete = false;
+    r = doc::WithSources(std::move(r), os::FolderOf(path));
     os::AnswerFound(out, Words(out, r, plan, selected.left), 0,
                     engine::policy::kStopForceKillMs);
   };
-  engine::Report report = engine.Validate(plan, options, cancel);
+  engine::Report report = doc::WithSources(
+      engine.Validate(plan, options, cancel), os::FolderOf(path));
   if (!selected.left.empty()) report.complete = false;
   return os::LastLine(out, Words(out, report, plan, selected.left), 0,
                       engine::policy::kStopForceKillMs);

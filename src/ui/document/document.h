@@ -148,6 +148,7 @@ class Document : public QWidget {
   void TemplatesChanged();  // one may have been saved
   void OpenWanted(const std::string& path);  // a reference's template
   void FollowWanted(const std::string& box, const std::string& pad);
+  void ExampleWanted();                  // one that comes with the studio
   void OwnWanted();                      // an element of one's own
   void FileWanted();                     // a pipeline to open instead
   void Pasted(const std::string& text);  // a pipeline: a command or a link
