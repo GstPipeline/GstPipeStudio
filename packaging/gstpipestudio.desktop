@@ -2,7 +2,7 @@
 Type=Application
 Name=GstPipeStudio
 GenericName=Media pipeline designer
-Comment=Build, check, measure and ship GStreamer and DeepStream pipelines
+Comment=Draw vision pipelines with GStreamer and DeepStream, and drive them from your code
 Exec=gstpipestudio %f
 Icon=gstpipestudio
 Terminal=false

@@ -70,7 +70,7 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .bottom { border-top: 1px solid var(--line); margin-top: 96px; }
 .bottom p { max-width: var(--wide); margin: 0 auto; padding: 0 24px; color: var(--muted); font-size: .9375rem; }
 .bottom p:first-child { padding-top: 32px; }
-.bottom p:last-child { padding: 10px 24px 48px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.bottom p:last-child { padding-block: 10px 48px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 
 .button { display: inline-flex; align-items: center; min-height: 46px; padding: 10px 20px; border-radius: 8px; font: 600 1rem/1.2 var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--strong); background: none; color: var(--text); }
 .button:hover { border-color: var(--text); }

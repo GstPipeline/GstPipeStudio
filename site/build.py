@@ -251,7 +251,7 @@ class Site:
           f'</article>{self.guide_side(name, titles, root)}</div>')
     body = self.prose((folder / 'README.md').read_text(), '../')
     self.write('guide/', f'The guide · {TITLE}',
-               'How to build, check, measure and ship GStreamer pipelines.',
+               'How to draw a vision pipeline with GStreamer and DeepStream, and drive it from your code.',
                f'<div class="page"><article class="prose">{literal(body)}'
                f'</article>{self.guide_side("", titles, "../")}</div>')
 

@@ -51,13 +51,13 @@ Recommends: gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-pl
 Suggests: xdg-desktop-portal, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
 Conflicts: gstpipestudio-v3
 Replaces: gstpipestudio-v3
-Description: Build, check, measure and ship GStreamer pipelines
- A window for GStreamer and DeepStream pipelines: put elements together, see
- at once what does not fit and why, play the pipeline and see which element is
- slow, then export it as a library for other programs. Elements of one's own
- can be made from a small script or C++. AI clients can work in the
- open window over MCP. Everything can be done without the window too, with
- gps-check, gps-run, gps-monitor, gps-edit and others, each with --help.
+Description: Draw vision pipelines and drive them from your code
+ A window for GStreamer and NVIDIA DeepStream: put cameras, a model and a
+ tracker together, see at once what does not fit and why, watch it work, and
+ take it into your program as a Python or C++ class. Elements of one's own can
+ be made from a small script or C++. AI clients can work in the open window
+ over MCP. Everything can be done without the window too, with gps-check,
+ gps-run, gps-monitor, gps-edit and others, each with --help.
 CONTROL
 (cd "$STAGE" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$STAGE/DEBIAN/md5sums"
 # Suggests: only who makes elements or libraries needs a compiler; gps-doctor and the window say how to get it.
