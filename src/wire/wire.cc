@@ -301,12 +301,20 @@ void Fields(V& v, model::PadTemplateInfo& t) {
   v("padProperties", t.pad_properties);
 }
 template <class V>
+void Fields(V& v, model::SignalInfo& s) {
+  v("name", s.name);
+  v("action", s.is_action);
+  v("params", s.params);
+  v("returns", s.returns);
+}
+template <class V>
 void Fields(V& v, model::FactoryInfo& i) {
   Fields(v, i.entry);  // the factory's row, flat in the same object
   v("description", i.description);
   v("author", i.author);
   v("padTemplates", i.pad_templates);
   v("properties", i.properties);
+  v("signals", i.own_signals);
 }
 template <class V>
 void Fields(V& v, CompatibleFactories& c) {
@@ -504,6 +512,7 @@ void Fields(V& v, ShipReply& r) {
   v("ports", r.ports);
   v("diagnostics", r.diagnostics);
   v("readable", r.readable);
+  v("files", r.files);
 }
 
 // A document's link names its ends apart: what a person gives to change it.

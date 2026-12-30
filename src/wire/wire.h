@@ -212,6 +212,7 @@ struct ShipReply {
   std::vector<Port> ports;
   std::vector<BuildDiagnostic> diagnostics;
   std::vector<std::string> readable;  // what is private in the library
+  std::vector<std::string> files{};  // of the code (ship.native), its own first
 };
 // {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics","readable"}
 std::string ToJson(const ShipReply& reply);

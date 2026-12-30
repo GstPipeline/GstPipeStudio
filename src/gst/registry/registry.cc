@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -35,6 +36,36 @@ std::vector<model::PropertyInfo> ClassProperties(GObjectClass* klass) {
     if (!OwnedByBase(specs[i])) out.push_back(Describe(specs[i]));
   }
   g_free(specs);
+  std::sort(out.begin(), out.end(),
+            [](const auto& a, const auto& b) { return a.name < b.name; });
+  return out;
+}
+
+// Its own and its base classes', up to what every element and every bin has.
+std::vector<model::SignalInfo> SignalsOf(GType type) {
+  std::vector<model::SignalInfo> out;
+  for (; type && type != GST_TYPE_ELEMENT && type != GST_TYPE_BIN &&
+         type != GST_TYPE_PIPELINE;
+       type = g_type_parent(type)) {
+    guint n = 0;
+    guint* ids = g_signal_list_ids(type, &n);
+    for (guint i = 0; i < n; ++i) {
+      GSignalQuery query;
+      g_signal_query(ids[i], &query);
+      model::SignalInfo one{query.signal_name,
+                            (query.signal_flags & G_SIGNAL_ACTION) != 0,
+                            {},
+                            ""};
+      for (guint p = 0; p < query.n_params; ++p) {
+        one.params.push_back(
+            g_type_name(query.param_types[p] & ~G_SIGNAL_TYPE_STATIC_SCOPE));
+      }
+      const GType returned = query.return_type & ~G_SIGNAL_TYPE_STATIC_SCOPE;
+      if (returned != G_TYPE_NONE) one.returns = g_type_name(returned);
+      out.push_back(std::move(one));
+    }
+    g_free(ids);
+  }
   std::sort(out.begin(), out.end(),
             [](const auto& a, const auto& b) { return a.name < b.name; });
   return out;
@@ -153,6 +184,7 @@ std::variant<model::FactoryInfo, std::string> Factory(const std::string& name) {
                    GST_ELEMENT_CLASS(klass)));
   }
   info.properties = ClassProperties(G_OBJECT_CLASS(klass));
+  info.own_signals = SignalsOf(gst_element_factory_get_element_type(f));
   g_type_class_unref(klass);
   gst_object_unref(loaded);
   return info;

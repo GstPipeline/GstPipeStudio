@@ -44,6 +44,16 @@ struct PropertyInfo {
   bool mutable_ready = false, mutable_paused = false, mutable_playing = false;
 };
 
+// A signal of an element's own, not one every element has. An action is asked
+// for from outside, a command ("start-sr"); any other is told, an event
+// ("sr-done").
+struct SignalInfo {
+  std::string name;
+  bool is_action = false;
+  std::vector<std::string> params;  // type names, "gint", "GstSample"
+  std::string returns;              // a type name; "" = nothing
+};
+
 struct PadTemplateInfo {
   std::string name;
   bool is_src = false;
@@ -62,6 +72,7 @@ struct FactoryInfo {
   std::vector<PropertyInfo>
       properties;  // sorted by name; GObject's, GstObject's and GstPad's own
                    // left out
+  std::vector<SignalInfo> own_signals;  // sorted by name; "signals" is Qt's
 };
 
 // The registry at one look.
