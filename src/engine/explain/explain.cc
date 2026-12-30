@@ -21,6 +21,8 @@
 
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
+#include "model/capswords/capswords.h"
+#include "model/meter/meter.h"
 #include "model/plan/plan.h"
 #include "spoken/spoken.h"
 
@@ -36,8 +38,10 @@ constexpr double kPressed = 0.8;   // enough when pictures wait for it or are
                                    // lost before it
 constexpr double kFull = 0.9;      // of what a queue may hold
 constexpr double kLost = 0.01;     // of the pictures; less is not worth a word
-constexpr double kAlone = 0.7;     // one with this much of a thread's work is
-                                   // the slow one, not the company
+constexpr double kAllOfThem =
+    0.95;                       // of the promised: a second may cut one off
+constexpr double kAlone = 0.7;  // one with this much of a thread's work is
+                                // the slow one, not the company
 constexpr double kWorthwhile = 0.8;  // a queue is advised when what is left in
                                      // one thread is no more than this
 
@@ -135,6 +139,7 @@ struct Sum {
   double work_ms = 0;
   bool live = false;
   double full = -1;
+  double promised = 0;  // pictures a second, by what comes in; 0: not said
   int in_thread = 0;
   int out_thread = 0;
 };
@@ -168,6 +173,9 @@ class Look {
         sum.live = sum.live || m.age_ms >= 0;
         if (m.queue_full >= 0) {
           sum.full = std::max(sum.full, 0.0) + m.queue_full / samples.size();
+        }
+        for (const model::Passage& p : m.passages) {
+          if (!p.out) sum.promised = model::FrameRateOf(p.caps);
         }
         if (m.in_thread) sum.in_thread = m.in_thread;
         if (m.out_thread) sum.out_thread = m.out_thread;
@@ -240,6 +248,13 @@ class Look {
     return limits;
   }
 
+  // Nearly all its time is gone, and what comes after it is shown at its
+  // moment: whether it worked or stood there, its time does not tell.
+  bool MayOnlyWait(const Load& load) const {
+    return load.share >= kPressed && !live() &&
+           LeadsToTheClock(load.elements.front());
+  }
+
   static bool Loses(const Sum& s) {
     return s.in > 0 && static_cast<double>(s.lost) / s.in > kLost;
   }
@@ -279,21 +294,48 @@ class Look {
  private:
   bool AtItsLimit(const Load& load) const {
     if (load.elements.empty()) return false;
-    const std::string queue = QueueBefore(load.elements.front());
+    const std::string& first = load.elements.front();
+    const std::string queue = QueueBefore(first);
+    // One with threads of its own may only wait for the clock or for a GPU: a
+    // file's pictures that are shown at their moment fill every queue on the
+    // way, and nothing is slow.
+    const bool for_the_clock = load.own && !live() && LeadsToTheClock(first);
     const bool pressed =
-        !queue.empty() && (of(queue).full >= kFull || Loses(of(queue)));
+        !queue.empty() &&
+        ((of(queue).full >= kFull && !for_the_clock) || Loses(of(queue)));
+    // One that hands on into the graphics card's memory waits there for room,
+    // in the same thread: only what comes of it tells that from work.
+    if (AtItsOwnSpeed(first) && (queue.empty() || !Loses(of(queue)))) {
+      return false;
+    }
     if (load.share >= kPressed && (pressed || Late())) return true;
-    // One with threads of its own may only wait for the clock or for a GPU; so
-    // that is no proof while pictures come or are shown at a clock's pace.
     return load.share >= kAtLimit &&
-           (!load.own || (queue.empty() && !live() &&
-                          !LeadsToTheClock(load.elements.front())));
+           (!load.own || (queue.empty() && !live() && !for_the_clock));
   }
   bool LeadsToTheClock(const std::string& element) const {
+    return !ClocksAfter(element).empty();
+  }
+  // Every sink after it that shows pictures at their moment gets as many as
+  // there are: it cannot be quicker.
+  bool AtItsOwnSpeed(const std::string& element) const {
+    const std::vector<std::string> sinks = ClocksAfter(element);
+    return !sinks.empty() &&
+           std::ranges::all_of(sinks, [&](const std::string& sink) {
+             const Sum& s = of(sink);
+             return s.promised > 0 && LatePart(s) <= kLost &&
+                    PerSecond(static_cast<double>(s.in)) >=
+                        kAllOfThem * s.promised;
+           });
+  }
+  std::vector<std::string> ClocksAfter(const std::string& element) const {
     const std::set<std::string> after = After(element);
-    return std::ranges::any_of(plan_.elements, [&](const auto& e) {
-      return after.contains(e.name) && IsSink(e.name) && KeepsToTheClock(e);
-    });
+    std::vector<std::string> sinks;
+    for (const auto& e : plan_.elements) {
+      if (after.contains(e.name) && IsSink(e.name) && KeepsToTheClock(e)) {
+        sinks.push_back(e.name);
+      }
+    }
+    return sinks;
   }
   bool IsSink(const std::string& element) const {
     return std::ranges::none_of(
@@ -433,13 +475,15 @@ Explanation Limited(const model::Plan& plan, const Look& look,
   return said;
 }
 
-Explanation Fine(const model::Plan& plan, const std::vector<Load>& loads) {
+Explanation Fine(const model::Plan& plan, const Look& look,
+                 const std::vector<Load>& loads) {
   Explanation said;
   said.what = "It keeps up.";
   // One with threads of its own may only have waited.
   const auto busiest = std::ranges::find(loads, false, &Load::own);
   if (busiest == loads.end()) return said;
   const Load& load = *busiest;
+  if (look.MayOnlyWait(load)) return said;
   const auto most = std::ranges::max_element(load.work_ms);
   const std::string& name =
       load.elements[static_cast<std::size_t>(most - load.work_ms.begin())];
@@ -590,7 +634,7 @@ std::vector<Explanation> Explainer::AllNow() const {
       findings.push_back(std::move(said));
     }
   }
-  if (findings.empty()) findings.push_back(Fine(plan_, loads));
+  if (findings.empty()) findings.push_back(Fine(plan_, look, loads));
   return findings;
 }
 

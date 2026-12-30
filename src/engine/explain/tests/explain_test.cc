@@ -213,6 +213,35 @@ int main() {
   at_once.elements[3].props["sync"] = "false";
   GPS_CHECK(Says(After(at_once, 5, file), Kind::kPace, "dec", "sets the pace"));
 
+  std::puts("-- and the queue before it, which is full for the same reason");
+  const Plan wall = Chain({"src=filesrc", "q=queue", "wall=nvmultistreamtiler",
+                           "enc=nvv4l2h264enc", "out=ximagesink"});
+  const std::vector<ElementMetrics> paced = {
+      Source("src", 6), Queue("q", 6, 0, 1), own("wall", 39.7, 6, 2),
+      own("enc", 38.7, 6, 3), Sink("out", 6)};
+  GPS_CHECK(Says(After(wall, 5, paced), Kind::kFine, "", "It keeps up."));
+  Plan unpaced = wall;
+  unpaced.elements[4].props["sync"] = "false";
+  GPS_CHECK(After(unpaced, 5, paced)->kind == Kind::kPace);
+
+  std::puts("-- one that waits for room in the card's memory, in one thread:");
+  std::puts("   as many pictures are shown as there are, so none is slow");
+  const auto shows = [](std::uint64_t n) {
+    ElementMetrics m = Sink("out", n);
+    m.passages = {
+        {"sink", false, "enc", "video/x-h264, framerate=(fraction)25/1", n, 0}};
+    return m;
+  };
+  const std::vector<ElementMetrics> full = {
+      Source("src", 6), Queue("q", 6, 0, 1), Works("wall", 41.6, 6, 2),
+      own("enc", 38.7, 6, 3), shows(6)};
+  GPS_CHECK(Says(After(wall, 5, full), Kind::kFine, "", "It keeps up."));
+  GPS_CHECK_EQ(After(wall, 5, full)->what, std::string("It keeps up."));
+  const std::vector<ElementMetrics> slower = {
+      Source("src", 5), Queue("q", 5, 0, 1), Works("wall", 49.7, 5, 2),
+      own("enc", 48, 5, 3), shows(5)};
+  GPS_CHECK(Says(After(wall, 5, slower), Kind::kPace, "wall", "sets the pace"));
+
   std::puts("-- threads of its own, before one that works all the time");
   const Plan before =
       Chain({"src=filesrc", "dec=nvv4l2decoder", "infer=nvinfer", "q=queue",
