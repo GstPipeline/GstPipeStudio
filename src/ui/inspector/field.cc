@@ -25,6 +25,7 @@
 #include <Qt>
 
 #include "model/catalog/catalog.h"
+#include "model/change/change.h"
 #include "qtui/theme/icons.h"
 
 namespace gps::ui {
@@ -58,6 +59,22 @@ void Mark(QWidget& editor, bool changed) {  // the style sheet's
   editor.style()->polish(&editor);
 }
 
+// When it takes a new value, in one word; nothing when the element does not
+// tell.
+void AddTag(QHBoxLayout& top, model::Change change) {
+  const char* word = change == model::Change::kWhilePlaying  ? "live"
+                     : change == model::Change::kWhilePaused ? "paused only"
+                     : change == model::Change::kBeforeStart ? "restart"
+                                                             : nullptr;
+  if (word == nullptr) return;
+  auto* tag = new QLabel(word);
+  tag->setObjectName("Tag");
+  tag->setProperty("tone",
+                   change == model::Change::kWhilePlaying ? "live" : "");
+  tag->setToolTip(Q(model::Say(change)));
+  top.addWidget(tag);
+}
+
 }  // namespace
 
 Field::Field(const model::PropertyInfo& property, bool outside)
@@ -84,6 +101,9 @@ Field::Field(const model::PropertyInfo& property, bool outside)
     editor_->setAccessibleName(Q(name_));
     top->addWidget(label, 1);
   }
+  const model::Change change = model::ChangeOf(property);
+  change_ = Q(model::Say(change));
+  if (outside) AddTag(*top, change);
   is_changed_->setObjectName("Muted");
   reset_->setObjectName(Q("reset:" + name_));
   reset_->setProperty("class", "Reset");
@@ -221,7 +241,7 @@ void Field::ShowSigns() {
                               : "Let it be set from outside: when the pipeline "
                                 "is run, or used as a template");
   set_as_->setVisible(is_set);
-  set_as_->setText("Set from outside as " + Q(parameter_));
+  set_as_->setText("Set from outside as " + Q(parameter_) + ". " + change_);
 }
 
 }  // namespace gps::ui

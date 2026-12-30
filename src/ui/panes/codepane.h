@@ -1,6 +1,7 @@
 // codepane.h – the pipeline as code, to read, copy and take along.
-// Secret: how it is shown: a language to choose, the lit lines of what is
-// selected, and what stands there while there is no code.
+// Secret: how it is shown: what a program can do with it beside its text, a
+// language to choose, the lit lines of what is selected, and what stands there
+// while there is no code.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_PANES_CODEPANE_H_
 #define GPS_UI_PANES_CODEPANE_H_
@@ -11,13 +12,17 @@
 #include <QShowEvent>
 #include <QWidget>
 
+#include "ship/native/native.h"
+
 class QLabel;
+class QStackedLayout;
 class QStackedWidget;
 class QToolButton;
 
 namespace gps::ui {
 
 class CodeView;
+class DoorList;
 
 class CodePane : public QWidget {
   Q_OBJECT
@@ -30,11 +35,12 @@ class CodePane : public QWidget {
 
   bool IsPython() const { return python_; }  // or C++
   void Choose(bool python);
-  // file: its name, "shop.py".
-  void Show(const std::string& code, const std::string& file);
+  // code: its first file is shown, and its doors.
+  void Show(const ship::Code& code);
   void ShowWhyNot(const std::string& why);
   void Light(int first, int last);  // these lines, and goes there; 0: none
   std::string text() const;         // what is shown, code or why not
+  DoorList& Doors() const { return *doors_; }
 
  signals:
   void Wanted();  // it is looked at, or in the other language
@@ -52,6 +58,9 @@ class CodePane : public QWidget {
   QToolButton* copy_;
   QToolButton* export_;
   QLabel* file_;
+  DoorList* doors_;
+  QWidget* both_ = nullptr;  // the doors and the text
+  QStackedLayout* texts_ = nullptr;
   QStackedWidget* stack_;
   CodeView* python_view_;
   CodeView* cpp_view_;

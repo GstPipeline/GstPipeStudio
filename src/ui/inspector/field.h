@@ -57,6 +57,7 @@ class Field : public QWidget {
   bool changed_ = false;
   bool can_edit_ = true;
   std::string parameter_;
+  QString change_;  // when it takes a new value, in a sentence
   std::function<void(const std::string&, bool set)> put_;  // into the editor
   QWidget* editor_;
   QLabel* is_changed_;

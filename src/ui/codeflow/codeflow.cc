@@ -89,10 +89,10 @@ void CodeFlow::Write() {
           pane_.ShowWhyNot(*why);
           return;
         }
-        const ship::CodeFile& own = std::get<ship::Code>(*made).files.front();
-        code_ = own.text;
+        const ship::Code& code = std::get<ship::Code>(*made);
+        code_ = code.files.front().text;
         language_ = language;
-        pane_.Show(own.text, own.name);
+        pane_.Show(code);
         Lit();
       });
 }

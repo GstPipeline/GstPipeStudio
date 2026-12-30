@@ -176,15 +176,17 @@ int main(int argc, char** argv) {
     return gps::os::ReadFile(raw).value_or("");
   };
   const std::string now = frame("smoke_filter");
-  // As a new filter comes, with nothing said of formats: RGBA, 320 x 240.
+  // Nothing is said of formats: one of the filter's, as videotestsrc likes it,
+  // of four bytes; red is its first or its third.
   GPS_CHECK_EQ(now.size(), size_t{320 * 240 * 4});
   if (now.size() >= 4) {  // videotestsrc's first bar is grey or white
     const auto at = [&](size_t i) {
       return static_cast<unsigned char>(now[i]);
     };
     std::printf("first pixel: %d %d %d\n", at(0), at(1), at(2));
-    GPS_CHECK_EQ(at(0) + at(1), 255);
-    GPS_CHECK(at(0) != at(1) && at(1) == at(2));
+    const int red = at(0) != at(1) ? at(0) : at(2);
+    GPS_CHECK_EQ(red + at(1), 255);
+    GPS_CHECK((at(0) == at(1)) != (at(2) == at(1)));
   }
   return gps::testing::Finish("gui_smoke");
 }

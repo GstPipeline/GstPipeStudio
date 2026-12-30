@@ -89,6 +89,7 @@
 #include "ui/menus/menus.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/codepane.h"
+#include "ui/panes/doorlist.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
@@ -801,6 +802,16 @@ void AsCode(Window& w, Written& prompt, const std::string& folder) {
   GPS_CHECK(Contains(code.text(), "class ") &&
             Contains(code.text(), "\"videotestsrc_0\""));
   Click(w, Selection("videotestsrc_0"));
+  const auto door = [&code](const char* name) {
+    for (const auto* row : code.Doors().findChildren<QPushButton*>("Door")) {
+      if (row->accessibleName().startsWith(QString(name) + ":")) return true;
+    }
+    return false;
+  };
+  GPS_CHECK(!door("look"));
+  prompt.names.emplace_back("look");
+  emit w.document().inspector().ParameterWanted("pattern");
+  GPS_CHECK(Settled(w) && door("look"));
   Shoot(w, "window-code");
   code.Choose(false);
   GPS_CHECK(Settled(w));
@@ -808,6 +819,8 @@ void AsCode(Window& w, Written& prompt, const std::string& folder) {
             Contains(code.text(), "\"videotestsrc_0\""));
   Shoot(w, "window-code-cpp");
   code.Choose(true);
+  emit w.document().inspector().ParameterUnwanted("look");
+  GPS_CHECK(Settled(w) && !door("look"));
   using Make = gps::qtui::PackageAnswer::Make;
   prompt.packages.push_back({"demo", "", "", folder + "/code"});
   prompt.packages.back().make = Make::kPython;

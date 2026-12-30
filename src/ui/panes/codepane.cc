@@ -9,16 +9,23 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QShowEvent>
+#include <QStackedLayout>
 #include <QStackedWidget>
 #include <QString>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <Qt>
 
+#include "qtui/splitter/splitter.h"
+#include "ship/native/native.h"
 #include "ui/codeview/codeview.h"
+#include "ui/panes/doorlist.h"
 
 namespace gps::ui {
 namespace {
+
+constexpr int kDoors = 280;  // the list's width, to begin with
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
@@ -47,6 +54,7 @@ CodePane::CodePane(QWidget* parent)
       copy_(Button("Copy", "Copies all of it", false)),
       export_(Button("Export…", "Writes it into a folder (Ctrl+E)", false)),
       file_(new QLabel),
+      doors_(new DoorList),
       stack_(new QStackedWidget),
       python_view_(View(CodeView::Language::kPython)),
       cpp_view_(View(CodeView::Language::kCpp)),
@@ -65,8 +73,27 @@ CodePane::CodePane(QWidget* parent)
   why_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
   why_->setMargin(12);
   why_->setObjectName("Muted");
-  stack_->addWidget(python_view_);
-  stack_->addWidget(cpp_view_);
+  auto* left = new QWidget;
+  auto* column = new QVBoxLayout(left);
+  column->setContentsMargins(0, 0, 0, 0);
+  column->setSpacing(0);
+  auto* title = new QLabel("While it plays, your program can");
+  title->setObjectName("SideTitle");
+  title->setContentsMargins(14, 8, 8, 4);
+  column->addWidget(title);
+  column->addWidget(doors_, 1);
+  auto* both = new qtui::Splitter(Qt::Horizontal);
+  auto* texts = new QWidget;
+  texts_ = new QStackedLayout(texts);
+  texts_->addWidget(python_view_);
+  texts_->addWidget(cpp_view_);
+  both->addWidget(left);
+  both->addWidget(texts);
+  both->setStretchFactor(1, 1);
+  both->setChildrenCollapsible(false);
+  both->setSizes({kDoors, 3 * kDoors});
+  both_ = both;
+  stack_->addWidget(both_);
   stack_->addWidget(why_);
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
@@ -81,6 +108,9 @@ CodePane::CodePane(QWidget* parent)
   connect(cpp_button_, &QToolButton::clicked, this, [this] { Choose(false); });
   connect(copy_, &QToolButton::clicked, this,
           [this] { QApplication::clipboard()->setText(Q(Shown().Code())); });
+  connect(doors_, &DoorList::Clicked, this, [this](const ship::Door& door) {
+    Light(door.lines.first, door.lines.last);
+  });
   connect(export_, &QToolButton::clicked, this, &CodePane::ExportWanted);
 }
 
@@ -94,11 +124,14 @@ void CodePane::Choose(bool python) {
   emit Wanted();
 }
 
-void CodePane::Show(const std::string& code, const std::string& file) {
-  Shown().ShowCode(code);
-  file_->setText(Q(file) + " · it needs GStreamer and nothing else");
+void CodePane::Show(const ship::Code& code) {
+  const ship::CodeFile& own = code.files.front();
+  Shown().ShowCode(own.text);
+  doors_->Show(code.doors);
+  file_->setText(Q(own.name) + " · it needs GStreamer and nothing else");
   copy_->setEnabled(true);
-  stack_->setCurrentWidget(&Shown());
+  texts_->setCurrentWidget(&Shown());
+  stack_->setCurrentWidget(both_);
 }
 
 void CodePane::ShowWhyNot(const std::string& why) {

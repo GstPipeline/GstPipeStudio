@@ -153,6 +153,15 @@ QLabel#SetAs { color: @accent; font-size: @wordspt; }
 QFrame#Line { background: @line; border: 0; }
 QLabel#PaneTitle { color: @muted; font-size: @smallpt; font-weight: 600; }
 QLabel#ProjectName { font-weight: 600; }
+QLabel#Tag { color: @muted; background: @box; border-radius: 5px;
+  padding: 0 5px; font-size: @smallpt; }
+QLabel#Tag[tone="live"] { color: @live; }
+QLabel#Tag[tone="warning"] { color: @warning; }
+QLabel#Group { color: @muted; font-size: @smallpt; font-weight: 600; }
+QLabel#Limit { color: @warning; font-size: @wordspt; }
+QPushButton#Door { border: 0; border-radius: 7px; background: transparent;
+  text-align: left; padding: 0; min-height: 0; }
+QPushButton#Door:hover, QPushButton#Door:focus { background: @box; }
 QLabel#Hint, QLabel#PartWhat, QLabel#Muted { color: @muted;
   font-size: @wordspt; }
 
