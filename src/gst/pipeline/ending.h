@@ -48,8 +48,11 @@ class Ender {
   struct State;
 
  private:
+  void LetCamerasGo(bool sent) const;
+
   _GstElement* const& pipeline_;
   const Nodes& nodes_;
+  bool counts_ = false;           // the cameras that come and go
   std::shared_ptr<State> state_;  // the sources' threads hold it too
 };
 

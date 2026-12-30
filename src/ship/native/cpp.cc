@@ -246,6 +246,24 @@ const char* const kCameraMachinery = R"cpp(
       throw std::runtime_error("camera " + name + ": " + answer);
     }
   }
+
+  // At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
+  // its own. Stopped before the last one has gone, it never comes back.
+  void let_cameras_go() {
+    GstBus* bus = gst_element_get_bus(pipeline_.get());
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (cameras_ > 0 && error_.empty() && std::chrono::steady_clock::now() < until) {
+      if (GstMessage* m = gst_bus_timed_pop(bus, 100 * GST_MSECOND)) hear(m);
+    }
+    cameras_ = 0;
+    gst_object_unref(bus);
+  }
+)cpp";
+
+const char* const kCountCameras = R"cpp(
+    // DeepStream's own messages: what is said of each camera that comes and goes.
+    on_message("stream-add", [this](const GstStructure*) { ++cameras_; });
+    on_message("stream-remove", [this](const GstStructure*) { --cameras_; });
 )cpp";
 
 const char* const kFace = R"cpp(  // ---- playing
@@ -285,7 +303,7 @@ const char* const kFace = R"cpp(  // ---- playing
     }
     end();
     if (listener_.joinable()) listener_.join();
-    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
+@GO@    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
   }
 
   bool playing() const {
@@ -480,11 +498,12 @@ std::string HeaderText(const Outline& o) {
                    CppLiteral(j.from_pad) + ", " + std::to_string(j.late);
     t += ", " + j.to_variable + ", " + CppLiteral(j.to_pad) + ");\n";
   }
+  if (o.cameras) t += kCountCameras;
   t += "  }\n\n  ~" + o.class_name +
-       "() {\n    end();\n    if (listener_.joinable()) listener_.join();\n"
-       "  }\n  " +
-       o.class_name + "(const " + o.class_name + "&) = delete;\n  " +
-       o.class_name + "& operator=(const " + o.class_name + "&) = delete;\n\n";
+       "() {\n    end();\n    if (listener_.joinable()) listener_.join();\n" +
+       (o.cameras ? "    let_cameras_go();\n" : "") + "  }\n  " + o.class_name +
+       "(const " + o.class_name + "&) = delete;\n  " + o.class_name +
+       "& operator=(const " + o.class_name + "&) = delete;\n\n";
   if (!o.settings.empty()) {
     t += "  // ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
@@ -506,7 +525,7 @@ std::string HeaderText(const Outline& o) {
     t += "  // ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += kFace;
+  t += Replaced(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : "");
   if (late) t += Replaced(kLate, "@CLASS@", o.class_name);
   if (o.cameras) {
     t +=
@@ -514,6 +533,9 @@ std::string HeaderText(const Outline& o) {
   }
   t += kListening;
   if (late) t += "  std::list<Later> later_;\n";
+  if (o.cameras) {
+    t += "  int cameras_ = 0;  // on the listener's thread, then on stop()'s\n";
+  }
   return t + "};\n";
 }
 

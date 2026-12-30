@@ -205,6 +205,26 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
         reason = json.loads(said).get("reason", "")
         if "SUCCESS" not in reason:
             raise RuntimeError(f"camera {name}: {reason}")
+
+    def _count(self, cameras):
+        self._cameras += cameras
+
+    def _let_cameras_go(self):
+        # At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
+        # its own. Stopped before the last one has gone, it never comes back.
+        bus, until = self.pipeline.get_bus(), time.monotonic() + 3
+        while self._cameras > 0 and not self._error and time.monotonic() < until:
+            message = bus.timed_pop(100 * Gst.MSECOND)
+            if message:
+                self._hear(message)
+        self._cameras = 0
+)py";
+
+const char* const kCountCameras = R"py(
+        # DeepStream's own messages: what is said of each camera that comes and goes.
+        self._cameras = 0
+        self.on_message("stream-add", lambda camera: self._count(1))
+        self.on_message("stream-remove", lambda camera: self._count(-1))
 )py";
 
 const char* const kArray = R"py(
@@ -258,7 +278,7 @@ const char* const kFace = R"py(    # ---- playing
             self.pipeline.send_event(Gst.Event.new_eos())
             self._ended.wait(5)
         self._ended.set()
-        self.pipeline.set_state(Gst.State.NULL)
+@GO@        self.pipeline.set_state(Gst.State.NULL)
 
     @property
     def playing(self):
@@ -338,8 +358,11 @@ const char* const kListening = R"py(
 
 std::string Replaced(std::string text, const std::string& from,
                      const std::string& to) {
-  const std::size_t at = text.find(from);
-  return at == std::string::npos ? text : text.replace(at, from.size(), to);
+  for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos;
+       at += to.size()) {
+    text.replace(at, from.size(), to);
+  }
+  return text;
 }
 
 }  // namespace
@@ -363,6 +386,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   if (o.cameras) t += "import json\n";
   if (o.own_elements) t += "import os\n";
   t += "import threading\n";
+  if (o.cameras) t += "import time\n";
   if (o.cameras) t += "import urllib.request\n";
   t += "\nimport gi\n\ngi.require_version(\"Gst\", \"1.0\")\n"
        "from gi.repository import GObject, Gst  # noqa: E402\n\n"
@@ -382,6 +406,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   for (const Piece& p : o.pieces) t += AddLine(p);
   t += "\n";
   for (const Joint& j : o.joints) t += LinkLine(j);
+  if (o.cameras) t += kCountCameras;
   t += "\n";
   if (!o.settings.empty()) {
     t += "    # ---- settings\n\n";
@@ -406,8 +431,10 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += std::string(kFace) + "\n" + kMachinery + (late ? kLate : "") +
-       kListening + kWrite + (takes ? kArray : "");
+  t += Replaced(kFace, "@GO@",
+                o.cameras ? "        self._let_cameras_go()\n" : "") +
+       "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
+       (takes ? kArray : "");
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +
        "()\n    pipeline.start()\n    try:\n        pipeline.wait()\n"
        "    except KeyboardInterrupt:\n        pass\n    finally:\n"

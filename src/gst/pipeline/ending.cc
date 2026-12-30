@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/ending.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -34,6 +35,7 @@ struct Ender::State {
   std::set<std::string> silent;         // when it was sent
   std::set<std::string> not_begun;      // when it was refused for that
   std::atomic<std::uint64_t> moved{0};  // buffers on their way to a file
+  std::atomic<int> cameras{0};  // in DeepStream's elements that hold several
   std::mutex mixers;  // one repeating element at a time looks at its mixer
 };
 
@@ -45,6 +47,8 @@ constexpr std::chrono::milliseconds kEosTakenMs{
     3000};  // a pause waits so long for the sources at most
 constexpr std::chrono::milliseconds kEosGivenOnMs{500};  // and a stop
 constexpr std::chrono::milliseconds kEosHeldUpMs{100};   // then it frees them
+
+constexpr std::chrono::milliseconds kCamerasGoMs{3000};
 
 constexpr std::string_view kAppSrc = "GstAppSrc";
 // Of a mixer's pad: its last picture stays until the other inputs end.
@@ -172,6 +176,24 @@ gboolean HasGiven(GstElement*, GstPad* pad, gpointer given) {
   gst_event_unref(segment);
   *static_cast<bool*>(given) = true;
   return FALSE;
+}
+
+// At its end DeepStream's nvmultiurisrcbin takes its cameras out by itself, on
+// a thread of its own. Stopped before the last one has gone, it never comes
+// back (measured with DeepStream 6.4). It says of each one that it came or
+// went.
+void OnCamera(GstBus*, GstMessage* message, gpointer data) {
+  const GstStructure* said = gst_message_get_structure(message);
+  State& state = **static_cast<std::shared_ptr<State>*>(data);
+  if (!said) return;
+  if (gst_structure_has_name(said, "stream-add")) ++state.cameras;
+  if (gst_structure_has_name(said, "stream-remove")) --state.cameras;
+}
+
+bool HoldsCameras(GstElement* element) {
+  GstElementFactory* factory = gst_element_get_factory(element);
+  return factory &&
+         std::string_view(GST_OBJECT_NAME(factory)) == "nvmultiurisrcbin";
 }
 
 // These are for gst_iterator_foreach: one element, at any depth. Not only a
@@ -403,6 +425,21 @@ Ender::~Ender() = default;
 
 void Ender::Open() {
   const std::lock_guard<std::mutex> lock(state_->mutex);
+  if (!counts_ && std::any_of(nodes_.begin(), nodes_.end(), [](const auto& n) {
+        return HoldsCameras(n.second);
+      })) {
+    counts_ = true;
+    GstBus* bus = gst_element_get_bus(pipeline_);
+    gst_bus_enable_sync_message_emission(bus);
+    g_signal_connect_data(
+        bus, "sync-message::element", G_CALLBACK(OnCamera),
+        new std::shared_ptr<State>(state_),
+        [](gpointer data, GClosure*) {
+          delete static_cast<std::shared_ptr<State>*>(data);
+        },
+        static_cast<GConnectFlags>(0));
+    gst_object_unref(bus);
+  }
   state_->open = true;
 }
 
@@ -484,6 +521,20 @@ std::set<std::string> Ender::NotBegun() const {
   return state_->not_begun;
 }
 
+void Ender::LetCamerasGo(bool sent) const {
+  bool ended = sent;
+  for (const auto& [name, element] : nodes_) {
+    if (ended || !HoldsCameras(element)) continue;
+    ended = true;
+    gst_element_foreach_src_pad(element, NotEnded, &ended);
+  }
+  const auto until = std::chrono::steady_clock::now() + kCamerasGoMs;
+  while (ended && state_->cameras > 0 &&
+         std::chrono::steady_clock::now() < until) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+}
+
 // GStreamer aborts when a source is closed between taking an EOS and giving it
 // on, and waits for ever for one that is held up in a push.
 void Ender::Finish() {
@@ -495,7 +546,11 @@ void Ender::Finish() {
     ForEach(pipeline_, EndSink, nullptr);  // one may hold it up
     lock.lock();
   }
-  if (!state_->sent) return;
+  const bool sent = state_->sent;
+  lock.unlock();
+  LetCamerasGo(sent);
+  lock.lock();
+  if (!sent) return;
   const auto until = std::chrono::steady_clock::now() + kEosGivenOnMs;
   if (!state_->taken.wait_for(lock, kEosHeldUpMs, taken)) {
     lock.unlock();

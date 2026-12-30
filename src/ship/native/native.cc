@@ -100,12 +100,10 @@ std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
   auto outline = OutlineOf(catalog, order);
   if (auto* why = std::get_if<std::string>(&outline)) return *why;
   const Outline& o = std::get<Outline>(outline);
-  Code code{o.class_name,
-            language == Language::kPython ? PythonOf(o) : CppOf(o),
-            {},
-            PrivateIn(order.plan),
-            DoorsOf(o),
-            o.nvidia ? "GStreamer and NVIDIA DeepStream" : "GStreamer"};
+  Code code{
+      o.class_name, language == Language::kPython ? PythonOf(o) : CppOf(o),
+      {},           PrivateIn(order.plan),
+      DoorsOf(o),   o.nvidia ? "GStreamer and NVIDIA DeepStream" : "GStreamer"};
   for (Door& door : code.doors) {
     door.lines = MemberIn(code.files.front().text, language, door);
   }

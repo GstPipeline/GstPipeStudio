@@ -98,6 +98,9 @@ int main() {
       all += lines[i - 1] + "\n";
     }
     GPS_CHECK(Contains(all, "add_camera(") && Contains(all, "room for 2"));
+    // It never comes back when it is stopped while its cameras go.
+    GPS_CHECK(Contains(code.files.front().text, "stream-remove"));
+    GPS_CHECK(!Contains(code.files.front().text, "@GO@"));
   }
 
   std::puts("-- written again, but not over what a person changed");
