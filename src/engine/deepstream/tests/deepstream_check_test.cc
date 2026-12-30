@@ -100,7 +100,7 @@ int main() {
                         "nvmultiurisrcbin",
                         {{"uri-list", "file:///x/a.mp4, file:///x/b.mp4"}},
                         {}};
-  played.elements[0].props["port"] = "0";
+  played.elements[0].props["port"] = "127.0.0.1:0";
   played.elements[1].props["batch-size"] = "2";
   GPS_CHECK(CheckDeepStream(played).empty());
   played.elements[0].props["uri-list"] = "file:///x/a.mp4,rtsp://10.0.0.5/a";
@@ -139,19 +139,13 @@ int main() {
 
   auto desk = gps::engine::CameraDeskOf(shop);
   GPS_CHECK(desk && desk->element == "cams" && desk->now == 2 &&
-            desk->room == 30 && desk->shown == 2 && desk->open);
-  shop.elements[0].props["port"] = "0";
+            desk->room == 30 && desk->shown == 2);
   shop.elements[0].props["max-batch-size"] = "1";
   desk = gps::engine::CameraDeskOf(shop);
-  GPS_CHECK(desk && desk->room == 1 && !desk->open);
-
-  std::puts("-- more cameras than room: nothing would come, and why is told");
-  const auto held = gps::engine::HeldBack(shop);
-  GPS_CHECK(held && held->is_error && held->element == "cams" &&
-            Contains(held->message, "2 cameras and has room for 1") &&
-            held->property == "max-batch-size" && held->value == "2");
-  shop.elements[0].props["max-batch-size"] = "2";
-  GPS_CHECK(!gps::engine::HeldBack(shop) && !gps::engine::HeldBack(multi));
+  GPS_CHECK(desk && desk->room == 1 && desk->now == 2);
+  // More than that to begin with: it shows them all.
+  shop.elements[0].props["port"] = "127.0.0.1:0";
+  GPS_CHECK(CheckDeepStream(shop).empty());
 
   std::puts("-- a size that is not set is asked for by its name");
   const auto size = gps::engine::Plainly("Output width not set");
@@ -163,11 +157,24 @@ int main() {
   found = CheckDeepStream(shop);
   GPS_CHECK(found.size() == 1 && !found[0].is_error &&
             Contains(found[0].message, "no password") &&
-            found[0].property == "port" && found[0].value == "127.0.0.1:9000");
-  for (const char* port : {"127.0.0.1:9000", "0.0.0.0:9000", "0"}) {
+            found[0].property == "port" && found[0].value == "127.0.0.1:0");
+  shop.elements[0].props["port"] = "9000";  // the number stays
+  found = CheckDeepStream(shop);
+  GPS_CHECK(found.size() == 1 && found[0].value == "127.0.0.1:9000");
+  for (const char* port : {"127.0.0.1:9000", "0.0.0.0:9000", "127.0.0.1:0"}) {
     shop.elements[0].props["port"] = port;  // said on purpose
     GPS_CHECK(CheckDeepStream(shop).empty());
   }
+  std::puts("-- without its server it loses its start");
+  shop.elements[0].props["port"] = "0";
+  found = CheckDeepStream(shop);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "shows nothing") &&
+            found[0].value == "127.0.0.1:0");
+  std::puts("-- a check stays off the port of the program that plays");
+  shop.elements[0].props["port"] = "9000";
+  GPS_CHECK_EQ(gps::engine::WithFreeDoor(shop).elements[0].props.at("port"),
+               "127.0.0.1:0");
+  GPS_CHECK(gps::engine::WithFreeDoor(multi) == multi);
 
   std::puts("-- settings that speak of a model or a class that is not there");
   const auto write = [&dir](const char* name, const std::string& text) {
@@ -245,7 +252,7 @@ int main() {
 
   std::puts("-- a batch of cameras changed as it is crashes at the end");
   Plan ends;
-  ends.elements = {{"cams", "nvmultiurisrcbin", {{"port", "0"}}, {}},
+  ends.elements = {{"cams", "nvmultiurisrcbin", {{"port", "127.0.0.1:0"}}, {}},
                    {"find", "nvinfer", {}, {}},
                    {"grid", "nvmultistreamtiler", {}, {}},
                    {"change", "nvvideoconvert", {}, {}}};
@@ -264,7 +271,7 @@ int main() {
 
   std::puts("-- an mp4 behind the cameras is never finished");
   Plan kept;
-  kept.elements = {{"cams", "nvmultiurisrcbin", {{"port", "0"}}, {}},
+  kept.elements = {{"cams", "nvmultiurisrcbin", {{"port", "127.0.0.1:0"}}, {}},
                    {"grid", "nvmultistreamtiler", {}, {}},
                    {"compress", "nvv4l2h264enc", {}, {}},
                    {"parse", "h264parse", {}, {}},

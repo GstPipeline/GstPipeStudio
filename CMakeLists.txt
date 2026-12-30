@@ -79,7 +79,7 @@ add_test(NAME guide COMMAND python3 ${GPS_REPO_ROOT}/tests/guide/guide_test.py
          $<TARGET_FILE_DIR:gstgpsconf>)
 set_tests_properties(guide PROPERTIES LABELS guide TIMEOUT 180)
 # Use the samples from the same SDK as the metadata reader.
-foreach(group elements model)
+foreach(group elements cameras model)
     add_test(NAME deepstream.${group} COMMAND python3 ${GPS_REPO_ROOT}/tests/deepstream/deepstream_test.py
              ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} $<TARGET_FILE_DIR:gstgpsconf> ${CMAKE_BINARY_DIR}/ds-cache ${group}
              "${DS_ROOT}/samples")

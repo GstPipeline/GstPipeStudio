@@ -172,9 +172,6 @@ class LocalRun : public RunControl {
     }
     gst::LivePipeline& pipe = *created.pipeline;
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
-    if (auto held = HeldBack(model::WithValues(plan_, values_))) {
-      return {End::kError, held->message, held->element, 0};
-    }
 
     RunResult result;
     os::Moment last_sample = begin;
@@ -579,20 +576,16 @@ Report LocalEngine::Validate(const model::Plan& plan,
       unseen.Watch(pipeline);
       stand_ins.Watch(pipeline);
     };
-    auto created = gst::LivePipeline::Create(
-        plan, gopts, [&](const std::string& l) { lines.Push(l); });
+    auto created =
+        gst::LivePipeline::Create(WithFreeDoor(plan), gopts,
+                                  [&](const std::string& l) { lines.Push(l); });
     if (created.error) {
       SetProblem(r, Status::kError, created.error->message,
                  created.error->element);
       r.absent = created.error->absent;
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
-      if (auto held = HeldBack(plan)) {
-        SetProblem(r, Status::kError, held->message, held->element);
-        r.diagnostics.push_back(*std::move(held));
-      } else {
-        Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
-      }
+      Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
       if (r.status == Status::kOk && !r.part) pipe.CheckMissing();
       // What fails when an output did not come fails for want of it.
       if ((r.status == Status::kOk || r.status == Status::kError) &&

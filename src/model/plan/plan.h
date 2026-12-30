@@ -88,8 +88,6 @@ std::optional<PlanError> CheckInstalled(const Imported& imported);
 // is gst.value's to say.
 std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values);
-// The plan as it plays with these values.
-Plan WithValues(Plan plan, const ParamValues& values);
 // The elements in flow order: sources first, each element after all that lead
 // to it, keeping declaration order within each wave. Stops before a cycle.
 std::vector<std::string> FlowOrder(const Plan& plan);

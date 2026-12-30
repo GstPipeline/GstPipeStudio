@@ -181,19 +181,18 @@ class Drafter {
   }
 
   // The class is the one that asks the cameras' web server, so nobody else on
-  // the network needs to reach it.
+  // the network needs to reach it. A free door it finds when it starts, to know
+  // which it is.
   void KeepDoorHere(const engine::CameraDesk& desk) {
     const auto source =
         std::ranges::find(out_.pieces, desk.element, &Piece::name);
-    if (!desk.open || source == out_.pieces.end()) return;
+    if (source == out_.pieces.end()) return;
     std::vector<Value>& settings = source->settings;
-    const auto port =
-        std::ranges::lower_bound(settings, "port", {}, &Value::name);
-    if (port != settings.end() && port->name == "port") {
-      port->text = desk.door;
-    } else {
-      settings.insert(port, {"port", "string", desk.door});
-    }
+    std::erase_if(settings, [](const Value& v) { return v.name == "port"; });
+    if (desk.door == engine::kFreeDoor) return;
+    settings.insert(
+        std::ranges::lower_bound(settings, "port", {}, &Value::name),
+        {"port", "string", desk.door});
   }
 
   const model::PadTemplateInfo* TemplateOf(const std::string& element,
@@ -371,10 +370,6 @@ namespace {
 
 std::string WordsOf(const engine::CameraDesk& desk) {
   const std::string room = std::to_string(desk.room);
-  if (!desk.open) {
-    return "None can join: " + desk.element +
-           "'s port is 0, which closes it to orders.";
-  }
   if (desk.now >= desk.room) {
     return "No room for another: " + desk.element + "'s max-batch-size is " +
            room + ", and " + std::to_string(desk.now) + " are there.";
@@ -412,7 +407,7 @@ std::vector<Door> DoorsOf(const Outline& outline) {
                      "add_camera",
                      desk->element,
                      WordsOf(*desk),
-                     desk->open && desk->now < desk->room,
+                     desk->now < desk->room,
                      {}});
   }
   if (const auto& finding = outline.finding) {

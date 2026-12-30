@@ -5,6 +5,7 @@
 #include "ship/native/native.h"
 
 #include <cstdio>
+#include <map>
 #include <string>
 #include <variant>
 #include <vector>
@@ -101,21 +102,24 @@ int main() {
     // It never comes back when it is stopped while its cameras go.
     GPS_CHECK(Contains(code.files.front().text, "stream-remove"));
     GPS_CHECK(!Contains(code.files.front().text, "@GO@"));
-    // More than fit are refused at the start, where DeepStream says nothing.
-    GPS_CHECK(Contains(code.files.front().text, "check_room()"));
-    GPS_CHECK(!Contains(code.files.front().text, "@ROOM@"));
+    // No port is drawn: a free one, for DeepStream ends a second program that
+    // wants the same.
+    GPS_CHECK(Contains(code.files.front().text, "find_door()"));
+    GPS_CHECK(!Contains(code.files.front().text, "@DOOR@"));
   }
 
   std::puts("-- only this computer adds cameras, whatever port is drawn");
-  for (const char* port : {"", "8000", "0.0.0.0:8000"}) {
+  for (const auto& [port, door] :
+       std::map<std::string, std::string>{{"0", ""},
+                                          {"127.0.0.1:0", ""},
+                                          {"8000", "127.0.0.1:8000"},
+                                          {"0.0.0.0:8000", "0.0.0.0:8000"}}) {
     ship::Order cams = shop;
-    if (*port) cams.plan.elements.back().props["port"] = port;
+    cams.plan.elements.back().props["port"] = port;
     const auto made = ship::CodeOf(engine, cams, ship::Language::kPython);
     const std::string text = std::get<ship::Code>(made).files.front().text;
-    const std::string door =
-        Contains(port, ":") ? port
-                            : "127.0.0.1:" + std::string(*port ? port : "9000");
-    GPS_CHECK(Contains(text, "\"port\": \"" + door + "\""));
+    GPS_CHECK_EQ(Contains(text, "find_door()"), door.empty());
+    GPS_CHECK_EQ(Contains(text, "\"port\": \"" + door + "\""), !door.empty());
   }
 
   std::puts("-- what the models find is heard behind the last of them");

@@ -1,12 +1,13 @@
 """The programs with NVIDIA DeepStream on a real graphics card: pipelines are imported, checked (each pad's caps looked at)
 and played; a model finds cars in DeepStream's sample video, and an element written as a script reads what it found.
-Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|model <samples folder>
+Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|cameras|model <samples folder>
 Exit: 0 passed, 1 not, 77 skipped: no DeepStream here. The first start of a model takes minutes (TensorRT makes an engine
 for the card); the engine is kept in the cache folder."""
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -231,30 +232,111 @@ def heard(path):
         code, _, said = tool("gps-ship", path, "street", os.path.join(folder, language), "--code", language)
         check_eq(code, 0, f"the class in {language}: {said[-500:]}")
 
-    def says(*command, cwd=folder):
-        p = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=300)
-        check_eq(p.returncode, 0, f"{command[0]}: {(p.stdout + p.stderr)[-1500:]}")
-        return p.stdout.strip().split("\n")[-1]
-
     in_python = says(sys.executable, "-c", PYTHON_HEARS, cwd=os.path.join(folder, "python"))
     pictures, cars = map(int, in_python.split())
     print(f"   {pictures} pictures, {cars} cars")
     check(pictures > 1000 and cars > 500, "few cars in a street full of them")
     with open(os.path.join(folder, "cpp", "main.cpp"), "w") as f:
         f.write(CPP_HEARS)
-    says("cmake", "-S", "cpp", "-B", "build", "-DCMAKE_BUILD_TYPE=Release")
-    says("cmake", "--build", "build")
+    says("cmake", "-S", "cpp", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", cwd=folder)
+    says("cmake", "--build", "build", cwd=folder)
     program = next(os.path.join("build", f) for f in os.listdir(os.path.join(folder, "build")) if f.startswith("street"))
-    check_eq(says(program), in_python, "C++ heard something else than Python")
-    says("cmake", "-S", "cpp", "-B", "without", "-DDEEPSTREAM=/nowhere")
-    says("cmake", "--build", "without")
-    check("DeepStream" in says(program.replace("build", "without", 1)), "built without DeepStream's headers: nothing says so")
+    check_eq(says(program, cwd=folder), in_python, "C++ heard something else than Python")
+    says("cmake", "-S", "cpp", "-B", "without", "-DDEEPSTREAM=/nowhere", cwd=folder)
+    says("cmake", "--build", "without", cwd=folder)
+    without = says(program.replace("build", "without", 1), cwd=folder)
+    check("DeepStream" in without, f"built without DeepStream's headers: nothing says so: {without}")
 
     found = monitored(path)
     most = max((count for _, _, label, count in found if label == "car"), default=0)
     print(f"   gps-monitor: at most {most} cars at once")
     check_eq({factory for factory, *_ in found}, {"nvinfer"}, "who found it")
     check(0 < most < 100, "gps-monitor saw no car")
+
+
+def says(*command, cwd, begins=""):
+    """The last line a program printed that begins so; it has to end well. (DeepStream prints lines of its own.)"""
+    p = subprocess.run(command, cwd=cwd, env=ENV, capture_output=True, text=True, errors="replace", timeout=300)
+    check_eq(p.returncode, 0, f"{command[0]}: {(p.stdout + p.stderr)[-1500:]}")
+    return ([line for line in p.stdout.strip().split("\n") if line.startswith(begins)] or [""])[-1]
+
+
+PYTHON_SHOWS = """
+import sys, time
+from shop import Shop
+shop = Shop()
+shop.start()
+time.sleep(4)
+shown = [shop.element(f"shown{i}").get_property("stats").get_value("rendered") for i in range(3)]
+try:
+    shop.add_camera("door", sys.argv[1])
+    said = "joined"
+except RuntimeError as refused:
+    said = str(refused)
+shop.stop()
+print("shown:", sum(n > 9 for n in shown), said)
+"""
+CPP_SHOWS = """
+#include <chrono>
+#include <iostream>
+#include <thread>
+#include "shop.hpp"
+int main() {
+  Shop shop;
+  shop.start();
+  std::this_thread::sleep_for(std::chrono::seconds(4));
+  int shown = 0;
+  for (const char* name : {"shown0", "shown1", "shown2"}) {
+    GstStructure* stats = nullptr;
+    guint64 rendered = 0;
+    g_object_get(shop.element(name), "stats", &stats, nullptr);
+    gst_structure_get_uint64(stats, "rendered", &rendered);
+    gst_structure_free(stats);
+    shown += rendered > 9;
+  }
+  shop.stop();
+  std::cout << "shown: " << shown << std::endl;
+}
+"""
+
+
+def cameras():
+    """More cameras than max-batch-size at the start are all shown, and another program that has the usual port is no harm."""
+    print("-- three cameras with room for two, while another program has port 9000")
+    film = f"file://{SAMPLES}/streams/sample_720p.mp4"
+    line = (f"nvmultiurisrcbin name=cameras uri-list={film},{film},{film} max-batch-size=2 width=640 height=360 ! nvstreamdemux name=d "
+            + " ".join(f"d.src_{i} ! queue ! fakesink name=shown{i} sync=true" for i in range(3)))
+    with socket.create_server(("127.0.0.1", 9000)):
+        path = imported("shop", line)
+        checked("shop", path, {f"nvstreamdemux.src_{i}": [NVMM, "width=(int)640"] for i in range(3)})
+        folder = os.path.join(TMP, "shop")
+        for language in ("python", "cpp"):
+            code, _, said = tool("gps-ship", path, "shop", os.path.join(folder, language), "--code", language)
+            check_eq(code, 0, f"the class in {language}: {said[-500:]}")
+        shown = says(sys.executable, "-c", PYTHON_SHOWS, film, cwd=os.path.join(folder, "python"), begins="shown: ")
+        check(shown.startswith("shown: 3 camera door: ") and "max-batch-size" in shown, f"in Python: {shown!r}")
+        with open(os.path.join(folder, "cpp", "main.cpp"), "w") as f:
+            f.write(CPP_SHOWS)
+        says("cmake", "-S", "cpp", "-B", "build", cwd=folder)
+        says("cmake", "--build", "build", cwd=folder)
+        check_eq(says("./build/shop", cwd=folder, begins="shown: "), "shown: 3", "cameras shown in C++")
+
+    print("-- without its web server it mostly shows nothing: said, with the port that mends it")
+    code, answer, said = tool("gps-check", imported("closed", line.replace("max-batch", "port=0 max-batch")))
+    told = [(d.get("property"), d.get("value")) for d in answer["diagnostics"]]
+    check(answer["complete"] and told == [("port", "127.0.0.1:0")], f"port 0: {answer}")
+
+
+def apart():
+    """Two branches that take nothing in common. NVIDIA's elements say nothing of it, and the pipeline just ends."""
+    print("-- two branches that share no format: named, and mended in one step")
+    path = imported("apart", f"{RAW} ! {NVMM},format=NV12 ! nvvideoconvert name=lens ! tee name=t ! queue ! video/x-raw,format=BGRx ! "
+                    "fakesink t. ! queue ! video/x-raw,format=I420 ! fakesink")
+    code, answer, said = tool("gps-check", path)
+    check("t gives the same to all its branches" in answer["message"], f"not named: {answer['message']!r}")
+    code, answer, said = tool("gps-edit", "fix", path)
+    check_eq(len(answer.get("made", [])), 1, f"mended: {said[-500:]}")
+    checked("apart", path, {"nvvideoconvert2.src": ["BGRx", "!NVMM"], "videoconvert.src": ["I420"]})
 
 
 def recorded():
@@ -390,7 +472,7 @@ def main():
     if code != 0 or "padTemplates" not in answer:
         print("skipped: there is no nvstreammux here")
         return SKIPPED
-    for part in {"elements": (elements, recorded), "model": (model,)}[GROUP]:
+    for part in {"elements": (elements,), "cameras": (cameras, recorded, apart), "model": (model,)}[GROUP]:
         part()
     return finish("deepstream_test " + GROUP)
 

@@ -438,16 +438,19 @@ void CheckAnalytics(const model::Plan& plan, const model::Plan::Element& e,
 void CheckDoor(const model::Plan& plan, const model::Plan::Element& e,
                std::vector<Diagnostic>& out) {
   const auto desk = CameraDeskOf(plan);
-  if (!desk || desk->element != e.name || !desk->open ||
-      desk->door == Prop(e, "port")) {
-    return;
-  }
+  if (!desk || desk->element != e.name || desk->door == Prop(e, "port")) return;
   Diagnostic d;
   d.element = e.name;
-  d.message = "While " + e.name +
-              " plays, everyone on your network can add a camera to it: its "
-              "web server asks for no password. With port " +
-              desk->door + " only this computer can.";
+  d.message =
+      Prop(e, "port") == "0"
+          ? "With port 0, " + e.name +
+                " mostly shows nothing and gives no error (DeepStream 6.4). "
+                "With port " +
+                desk->door + " it plays, and nobody else reaches it."
+          : "While " + e.name +
+                " plays, everyone on your network can add a camera to it: its "
+                "web server asks for no password. With port " +
+                desk->door + " only this computer can.";
   d.is_error = false;
   d.property = "port";
   d.value = desk->door;
@@ -588,30 +591,20 @@ std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
   desk.room = PositiveInt(Prop(*e, "max-batch-size"));
   if (desk.room == 0) desk.room = kDeskRoom;
   const std::string port = Prop(*e, "port");
-  desk.open = port != "0";
-  desk.door = port.find(':') == std::string::npos
-                  ? kThisComputer + (port.empty() ? std::string("9000") : port)
-                  : port;
+  desk.door = port.empty() || port == "0"           ? kFreeDoor
+              : port.find(':') == std::string::npos ? kThisComputer + port
+                                                    : port;
   for (const model::Plan::Element& tiler : plan.elements) {
     if (tiler.factory == "nvmultistreamtiler") desk.shown = GridOf(tiler);
   }
   return desk;
 }
 
-std::optional<Diagnostic> HeldBack(const model::Plan& plan) {
-  const auto desk = CameraDeskOf(plan);
-  if (!desk || desk->now <= desk->room) return std::nullopt;
-  const std::string now = std::to_string(desk->now);
-  Diagnostic d;
-  d.element = desk->element;
-  d.message = desk->element + " begins with " + now +
-              " cameras and has room for " + std::to_string(desk->room) +
-              ". DeepStream would show none of them, and not say why. Set its "
-              "max-batch-size to " +
-              now + " or more.";
-  d.property = "max-batch-size";
-  d.value = now;
-  return d;
+model::Plan WithFreeDoor(model::Plan plan) {
+  for (model::Plan::Element& e : plan.elements) {
+    if (e.factory == kDesk) e.props["port"] = kFreeDoor;
+  }
+  return plan;
 }
 
 std::optional<std::string> Plainly(const std::string& said) {

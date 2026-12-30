@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/found.h"
 #include "ship/native/native.h"
@@ -208,16 +209,6 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
         if "SUCCESS" not in reason:
             raise RuntimeError(f"camera {name}: {reason}")
 
-    def _check_room(self):
-        # With more than there is room for it shows none of them, and says nothing.
-        source = self.element(@CAMERAS@)
-        cameras = [a for a in (source.get_property("uri-list") or "").split(",") if a.strip()]
-        room = source.get_property("max-batch-size")
-        if len(cameras) > room:
-            raise RuntimeError(
-                f"{len(cameras)} cameras, and room for {room}: max-batch-size of {source.get_name()}"
-            )
-
     def _count(self, cameras):
         self._cameras += cameras
 
@@ -230,6 +221,14 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
             if message:
                 self._hear(message)
         self._cameras = 0
+)py";
+
+const char* const kFindDoor = R"py(
+    def _find_door(self):
+        # A port nobody has: where another program has it, DeepStream ends this one.
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = free.getsockname()[1]
+        self.element(@CAMERAS@).set_property("port", f"127.0.0.1:{port}")
 )py";
 
 const char* const kCountCameras = R"py(
@@ -278,7 +277,7 @@ const char* const kFace = R"py(    # ---- playing
 
     def start(self):
         """Plays. It raises when an element cannot start."""
-@ROOM@        self._error, self._told = None, False
+@DOOR@        self._error, self._told = None, False
         self._ended.clear()
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             message = self.pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
@@ -439,8 +438,10 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
   const FoundText found = o.finding ? FoundInPython(*o.finding) : FoundText{};
   if (o.finding) t += "import collections\nimport ctypes\n";
+  const bool finds_door = o.cameras && o.cameras->door == engine::kFreeDoor;
   if (o.cameras) t += "import json\n";
   if (o.own_elements || o.files) t += "import os\n";
+  if (finds_door) t += "import socket\n";
   t += "import threading\n";
   if (o.cameras) t += "import time\n";
   t += "import traceback\n";
@@ -472,7 +473,8 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   }
   if (o.cameras) {
     t += "    # ---- cameras\n\n" +
-         Replaced(Replaced(kCameras, "@ROOM@", RoomText(*o.cameras)),
+         Replaced(Replaced(kCameras + std::string(finds_door ? kFindDoor : ""),
+                           "@ROOM@", RoomText(*o.cameras)),
                   "@CAMERAS@", Quoted(o.cameras->element)) +
          "\n";
   }
@@ -494,7 +496,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   }
   t += Replaced(Replaced(kFace, "@GO@",
                          o.cameras ? "        self._let_cameras_go()\n" : ""),
-                "@ROOM@", o.cameras ? "        self._check_room()\n" : "") +
+                "@DOOR@", finds_door ? "        self._find_door()\n" : "") +
        "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
        (takes ? kArray : "") + (o.files ? BesideText(o) : "") + found.reader;
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +

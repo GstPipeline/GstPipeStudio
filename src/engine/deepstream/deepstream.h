@@ -25,26 +25,29 @@ namespace gps::engine {
 std::vector<Diagnostic> CheckDeepStream(
     const model::Plan& plan, const std::vector<os::Absent>& absent = {});
 
-// What keeps every picture back while DeepStream reports nothing: more cameras
-// at the start than there is room for (measured with 6.4).
-std::optional<Diagnostic> HeldBack(const model::Plan& plan);
-
 // What an element of DeepStream asks for in words that do not name it; nullopt:
 // what it said is as clear.
 std::optional<std::string> Plainly(const std::string& said);
 
-// Where cameras come and go while it plays.
+// Where cameras come and go while it plays: nvmultiurisrcbin has a web server
+// of its own for that. (Measured with 6.4, and read in its source.)
 struct CameraDesk {
   std::string element;
-  int now = 0;       // the cameras it starts with
-  int room = 0;      // how many there may be; the element fixes it at the start
-  int shown = 0;     // how many the grid behind it shows; 0: there is no grid
-  bool open = true;  // false: it takes no orders while it plays
+  int now = 0;    // the cameras it starts with; it shows them all
+  int room = 0;   // another may join while there are fewer than this
+  int shown = 0;  // how many the grid behind it shows; 0: there is no grid
   // What its port is to be, so that only this computer can give it orders: it
-  // has no password. Its ip-address does not do that (measured with 6.4).
+  // has no password. Its ip-address does not do that.
   std::string door;
 };
+// A port of this computer that nobody else has. When another program has the
+// one it wants, DeepStream ends the whole program; and with port 0, no server,
+// it loses its start and shows nothing, in 68 of 74 runs.
+inline constexpr char kFreeDoor[] = "127.0.0.1:0";
 std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
+
+// The plan to look at while the program that plays it runs, and has its port.
+model::Plan WithFreeDoor(model::Plan plan);
 
 // Behind which elements everything the models find is on the picture: the last
 // nvinfer or nvtracker of each way through the plan. Empty: there is no model.
