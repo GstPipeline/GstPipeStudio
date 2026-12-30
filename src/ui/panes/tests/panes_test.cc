@@ -94,6 +94,26 @@ int main(int argc, char** argv) {
   log.Clear();
   GPS_CHECK(log.text().empty());
 
+  std::puts("-- live: what the models find now; nothing where there is none");
+  {
+    LivePane sees;
+    sees.show();
+    auto* found = sees.findChild<QLabel*>("Found");
+    gps::engine::ElementMetrics model;
+    model.element = "detector";
+    gps::doc::Trend now;
+    now.Add({500, {model}});
+    sees.Show(now);
+    GPS_CHECK(!found->isVisible());
+    model.found = {{0, "person", 3}};
+    now.Add({1000, {model}});
+    sees.Show(now);
+    GPS_CHECK(found->isVisible() &&
+              found->text().toStdString() == "detector finds 3 × person");
+    sees.resize(1000, 236);
+    Shoot(sees, "panes-live-found");
+  }
+
   std::puts("-- live: a row an element, only the numbers somebody knows");
   LivePane live;
   live.resize(1000, 236);

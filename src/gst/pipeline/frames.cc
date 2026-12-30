@@ -11,9 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include <gps_elem/objects.h>
-
 #include "gst/base/gst.h"
+#include "gst/found/found.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/plan/plan.h"
 
@@ -100,10 +99,11 @@ struct Frames::Port {
     }
     Frame frame;
     frame.request_id = RequestOf(buffer);
-    for (const auto& obj : elem::foundObjects(buffer)) {
-      frame.objects.push_back({obj.label, obj.confidence, obj.id, obj.source,
-                               obj.left, obj.top, obj.width, obj.height,
-                               obj.class_id});
+    for (const FoundPicture& picture : FoundIn(buffer)) {
+      for (const FoundObject& o : picture.objects) {
+        frame.objects.push_back({o.label, o.confidence, o.id, picture.camera,
+                                 o.left, o.top, o.width, o.height, o.class_id});
+      }
     }
     frame.data = map.data;
     frame.size = map.size;

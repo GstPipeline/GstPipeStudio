@@ -446,6 +446,19 @@ int main(int argc, char** argv) {
   GPS_CHECK(HeightOf(canvas, "v") == high &&
             *canvas.PadPoint("k", "sink") == before);
 
+  std::puts("-- a model's box says what it finds, and makes room once");
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04}}});
+  const double paced = HeightOf(canvas, "v");
+  const double other = HeightOf(canvas, "t");
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04, "3 × person"}}});
+  const double seeing = HeightOf(canvas, "v");
+  GPS_CHECK(seeing > paced && HeightOf(canvas, "t") == other);
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04, "nothing now"}}});
+  GPS_CHECK_EQ(HeightOf(canvas, "v"), seeing);
+  Shoot(canvas, "canvas-found");
+  canvas.ShowPaces({});
+  GPS_CHECK_EQ(HeightOf(canvas, "v"), high);
+
   std::puts("-- what does not change is not drawn again");
   canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04}}});
   QTest::qWait(kDrawnMs);

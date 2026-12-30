@@ -143,7 +143,7 @@ void Trend::Add(const engine::MetricsSample& sample) {
   if (seconds * 1000 < kShortestMs) return;
   rows_.clear();
   for (const engine::ElementMetrics& m : sample.elements) {
-    Row row{m.element, {}, m.qos_processed, m.qos_dropped};
+    Row row{m.element, {}, m.qos_processed, m.qos_dropped, m.found};
     row.point.ms = sample.elapsed_ms;
     const auto set = [&row](Metric metric, double value) {
       row.point.values[static_cast<std::size_t>(metric)] = value;

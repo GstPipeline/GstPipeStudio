@@ -184,11 +184,16 @@ class Drawing::Box : public QGraphicsItem {
     shape_ = ShapeOf(face_);
     update();
   }
-  // Only what it says of its pace: most of it stays as it is.
-  void Tell(const doc::Pace& pace) {
-    if (face_.pace == pace) return;
+  // Only what it says of its pace: most of it stays as it is. False: it has
+  // not the room for it, and is to Become() another.
+  bool Tell(const doc::Pace& pace) {
+    if (face_.pace == pace) return true;
+    if (!face_.pace || pace.found.empty() != face_.pace->found.empty()) {
+      return false;
+    }
     face_.pace = pace;
-    update(shape_.pace);
+    update(shape_.pace | shape_.found);
+    return true;
   }
 
  private:
@@ -364,20 +369,20 @@ void Drawing::PlaceWords() {
 }
 
 bool Drawing::ShowPaces(const Paces& paces) {
-  const bool same = paces.empty() == paces_.empty();
+  const bool none = paces.empty();
+  const bool same = none == paces_.empty();
   paces_ = paces;
+  bool resized = false;
   for (Box* box : boxes_) {
-    if (same && !paces.empty()) {
-      box->Tell(paces_[box->Name()]);
-    } else if (!same) {
-      BoxFace face = box->Face();
-      face.pace.reset();
-      if (!paces.empty()) face.pace = paces_[box->Name()];
-      box->Become(face);
-      sizes_[box->Name()] = box->Size();
-    }
+    if (same && (none || box->Tell(paces_[box->Name()]))) continue;
+    BoxFace face = box->Face();
+    face.pace.reset();
+    if (!none) face.pace = paces_[box->Name()];
+    box->Become(face);
+    sizes_[box->Name()] = box->Size();
+    resized = true;
   }
-  return !same;
+  return resized;
 }
 
 void Drawing::ShowMarks(const Marks& marks) {
@@ -576,8 +581,9 @@ std::string Drawing::TipAt(QPointF point) const {
   }
   if (const auto id = BoxAt(point)) {
     const Box* box = Find(*id);
-    if (box->Face().pace &&
-        box->Form().pace.translated(box->pos()).contains(point)) {
+    if (box->Face().pace && (box->Form().pace | box->Form().found)
+                                .translated(box->pos())
+                                .contains(point)) {
       return doc::PaceHelp();
     }
     return "<b>" + Q(*id).toHtmlEscaped().toStdString() + "</b><br>" +

@@ -50,6 +50,14 @@ int main() {
   GPS_CHECK((paces.at("cam") == Pace{"–", "20 /s", -1}));
   GPS_CHECK((paces.at("screen") == Pace{"–", "20 /s", -1}));
 
+  std::puts("-- what a model sees, all cameras together");
+  ElementMetrics model = Of("model", 3, 10, 10);
+  model.found = {{0, "person", 2}, {1, "person", 1}};
+  Trend sees;
+  sees.Add(MetricsSample{500, {Of("cam", -1, 0, 10), model}});
+  GPS_CHECK_EQ(PacesOf(sees, {}).at("model").found, std::string("3 × person"));
+  GPS_CHECK_EQ(PacesOf(sees, {}).at("cam").found, std::string());
+
   std::puts("-- a queue does not work: its pictures wait");
   GPS_CHECK((paces.at("queue") == Pace{"waits 210 ms", "20 /s", -1}));
 

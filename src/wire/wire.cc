@@ -24,6 +24,7 @@
 #include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "model/meter/meter.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "model/planjson/planjson.h"
@@ -132,6 +133,12 @@ void Fields(V& v, RunEnd& e) {
 }
 
 template <class V>
+void Fields(V& v, model::Tally& t) {
+  v("camera", t.camera);
+  v("label", t.label);
+  v("count", t.count);
+}
+template <class V>
 void Fields(V& v, engine::ElementMetrics& m) {
   v("element", m.element);
   v.Optional("ageMs", m.age_ms);
@@ -149,6 +156,7 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v("outputBuffers", m.output_buffers);
   v("inThread", m.in_thread);
   v("outThread", m.out_thread);
+  v.Unless(m.found.empty(), "found", m.found);
 }
 template <class V>
 void Fields(V& v, engine::Silence& s) {

@@ -17,6 +17,7 @@
 
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
+#include "model/meter/meter.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/packages/packages.h"
@@ -92,6 +93,9 @@ struct ElementMetrics {
   // The threads that bring its buffers in and take them out, a number for each.
   // Elements with the same number take turns; 0: not known.
   int in_thread = 0, out_thread = 0;
+  // What a model found in this element, on the last picture of each camera; one
+  // that was seen before and is gone has a count of 0. Empty: it finds nothing.
+  std::vector<model::Tally> found{};
 };
 // What the stream waits for, in the sentence a check says it in.
 struct Silence {

@@ -8,8 +8,17 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace gps::model {
+
+// So many of one label on the last picture of one camera.
+struct Tally {
+  std::int64_t camera = 0;
+  std::string label;
+  std::int64_t count = 0;
+  bool operator==(const Tally&) const = default;
+};
 
 struct MeterReading {
   std::string element;
@@ -33,6 +42,9 @@ struct MeterReading {
   // Which thread brought the last buffer in and took the last one out: a number
   // of its own for each thread, 0 when there was none.
   int in_thread = 0, out_thread = 0;
+  // What it found itself: labels that go out of it and never came in. One that
+  // is gone from the picture stays, with a count of 0.
+  std::vector<Tally> found{};
 };
 
 }  // namespace gps::model

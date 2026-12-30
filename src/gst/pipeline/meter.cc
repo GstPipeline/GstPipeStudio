@@ -18,6 +18,7 @@
 
 #include <gst/gst.h>
 
+#include "gst/found/found.h"
 #include "model/meter/meter.h"
 
 namespace gps::gst {
@@ -27,6 +28,9 @@ namespace {
 // How many arrivals a queue's node remembers: more than a queue holds. Beyond
 // that a waiting time is lost, no count.
 constexpr std::size_t kMostArrivals = 10'000;
+
+// A camera without a picture for so long is not counted on any more.
+constexpr std::int64_t kCameraGoneUs = 3'000'000;
 
 bool HasNumber(gpointer object, const char* name, GType type) {
   const GParamSpec* spec =
@@ -136,6 +140,15 @@ struct Meter::Impl {
     std::map<GstObject*, std::pair<std::uint64_t, std::uint64_t>>
         reporters;  // each one's counts so far
     std::uint64_t qos_processed = 0, qos_dropped = 0;
+
+    std::mutex found_mutex;
+    std::set<std::string> came;  // labels that were on what came in
+    struct Seen {
+      std::int64_t at_us = 0;
+      std::map<std::string, std::int64_t> counts;
+    };
+    std::map<std::int64_t, Seen> found;  // by camera: the others, on its last
+                                         // picture
   };
   struct Probe {
     Impl* owner;
@@ -265,15 +278,41 @@ struct Meter::Impl {
     if (p.is_src) {
       p.owner->Out(p, first, count, GST_PAD_PROBE_INFO_DATA(info));
     } else {
-      p.owner->In(p, count, GST_PAD_PROBE_INFO_DATA(info));
+      p.owner->In(p, first, count, GST_PAD_PROBE_INFO_DATA(info));
     }
     return GST_PAD_PROBE_OK;
   }
 
-  static void In(Probe& p, std::uint64_t count, const void* what) {
+  // What an element finds is what it adds. A queue adds nothing: what it gives
+  // out was found, behind a tee, on another way.
+  static void Came(Node& node, GstBuffer* buffer) {
+    const std::vector<FoundPicture> pictures = FoundIn(buffer);
+    if (pictures.empty()) return;
+    std::lock_guard<std::mutex> lock(node.found_mutex);
+    for (const FoundPicture& picture : pictures) {
+      for (const FoundObject& o : picture.objects) node.came.insert(o.label);
+    }
+  }
+  static void Went(Node& node, GstBuffer* buffer) {
+    const std::vector<FoundPicture> pictures = FoundIn(buffer);
+    if (pictures.empty()) return;
+    std::lock_guard<std::mutex> lock(node.found_mutex);
+    for (const FoundPicture& picture : pictures) {
+      auto& [at_us, counts] = node.found[picture.camera];
+      at_us = g_get_monotonic_time();
+      for (auto& [label, count] : counts) count = 0;
+      for (const FoundObject& o : picture.objects) {
+        if (!node.came.contains(o.label)) ++counts[o.label];
+      }
+    }
+  }
+
+  static void In(Probe& p, GstBuffer* first, std::uint64_t count,
+                 const void* what) {
     Node& node = *p.node;
     node.in_thread = ThisThread();
-    const std::int64_t now = g_get_monotonic_time();
+    if (!node.is_queue && node.has_src_pad) Came(node, first);
+    const std::int64_t now = g_get_monotonic_time();  // from here it works
     if (!node.is_queue) {
       node.in += count;
       std::int64_t none = 0;
@@ -313,6 +352,7 @@ struct Meter::Impl {
       node.processing_total_us += std::max<std::int64_t>(0, now - since);
       ++node.cycles;
     }
+    if (!node.is_queue) Went(node, first);  // behind the times: not measured
   }
 
   // What went into the queue, did not come out and is not in it. Its input
@@ -446,6 +486,18 @@ std::vector<model::MeterReading> Meter::Read() {
       std::lock_guard<std::mutex> lock(n.wait_mutex);
       std::swap(r.waited_count, n.waited_count);
       std::swap(r.waited_total_us, n.waited_total_us);
+    }
+    {
+      const std::int64_t now = g_get_monotonic_time();
+      std::lock_guard<std::mutex> lock(n.found_mutex);
+      std::erase_if(n.found, [now](const auto& camera) {
+        return now - camera.second.at_us > kCameraGoneUs;
+      });
+      for (const auto& [camera, seen] : n.found) {
+        for (const auto& [label, count] : seen.counts) {
+          r.found.push_back({camera, label, count});
+        }
+      }
     }
     std::lock_guard<std::mutex> lock(n.qos_mutex);
     std::swap(r.qos_processed, n.qos_processed);

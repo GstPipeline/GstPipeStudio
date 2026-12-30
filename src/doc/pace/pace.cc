@@ -6,8 +6,11 @@
 #include <cmath>
 #include <map>
 #include <string>
+#include <vector>
 
+#include "doc/found/found.h"
 #include "doc/trend/trend.h"
+#include "model/meter/meter.h"
 
 namespace gps::doc {
 namespace {
@@ -55,16 +58,21 @@ Pace Told(const Load& load) {
 std::map<std::string, Pace> PacesOf(
     const Trend& trend, const std::map<std::string, std::string>& owners) {
   std::map<std::string, Load> boxes;
+  std::map<std::string, std::vector<model::Tally>> found;
   for (const Row& row : trend.rows()) {
     const auto owner = owners.find(row.element);
     const std::string& box =
         owner == owners.end() ? row.element : owner->second;
+    found[box].insert(found[box].end(), row.found.begin(), row.found.end());
     const Load load = LoadOf(trend, row.element);
     const auto [it, first] = boxes.try_emplace(box, load);
     if (!first && Before(load, it->second)) it->second = load;
   }
   std::map<std::string, Pace> paces;
-  for (const auto& [box, load] : boxes) paces[box] = Told(load);
+  for (const auto& [box, load] : boxes) {
+    paces[box] = Told(load);
+    paces[box].found = Together(found[box]);
+  }
   return paces;
 }
 
@@ -73,7 +81,8 @@ std::string PaceHelp() {
          "Right: how many pass in a second.\n"
          "The bar: how much of the time between two pictures it needs. Full "
          "means it cannot keep up, and the others wait for it.\n"
-         "– means it is not known.";
+         "– means it is not known.\n"
+         "Below it, where a model works: what it finds on the picture now.";
 }
 
 }  // namespace gps::doc

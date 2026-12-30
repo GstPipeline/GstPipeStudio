@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "model/meter/meter.h"
 
 namespace gps::doc {
 
@@ -63,6 +64,7 @@ struct Row {
   std::string element;
   Point point;
   std::uint64_t qos_processed = 0, qos_dropped = 0;
+  std::vector<model::Tally> found{};  // as the sample had it
 };
 
 class Trend {

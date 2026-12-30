@@ -38,6 +38,7 @@ constexpr double kRow = 20;      // each other
 constexpr double kPadSide = 13;  // a pad's name, from the edge
 constexpr double kPadGap = 18;   // between a sink's and a src's name
 constexpr double kPace = 31;
+constexpr double kFound = 22;  // what a model finds, below it
 constexpr double kBar = 3;
 constexpr double kDot = 4;        // a pad's radius, without its line
 constexpr double kPlusAway = 16;  // the "+" of a pad, from its dot
@@ -172,6 +173,14 @@ void DrawPace(QPainter& p, const BoxFace& face, const QRectF& line) {
   p.drawRoundedRect(bar, kBar / 2, kBar / 2);
 }
 
+void DrawFound(QPainter& p, const BoxFace& face, const QRectF& line) {
+  const QFont font = SmallFont();
+  Write(p, font, qtui::Current().accent,
+        QPointF(line.left() + kSide, line.center().y()),
+        QFontMetricsF(font).elidedText(Q(face.pace->found), Qt::ElideRight,
+                                       line.width() - (2 * kSide)));
+}
+
 QString WordOf(Mark mark) {
   return mark == Mark::kSlowest ? "slowest" : "problem";
 }
@@ -238,6 +247,10 @@ BoxShape ShapeOf(const BoxFace& face) {
   if (face.pace) {
     shape.pace = QRectF(0, bottom, wide, kPace);
     bottom += kPace;
+    if (!face.pace->found.empty()) {
+      shape.found = QRectF(0, bottom, wide, kFound);
+      bottom += kFound;
+    }
   }
   shape.size = {wide, bottom};
   // The dots, the edge's own width and the shadow; a "+"; a word on the edge.
@@ -269,7 +282,7 @@ void DrawBox(QPainter& p, const BoxFace& face, const BoxShape& shape) {
 
   p.setRenderHint(QPainter::Antialiasing, false);
   p.setPen(QPen(c.line, 1));
-  for (const double y : {kHead, shape.pace.top()}) {
+  for (const double y : {kHead, shape.pace.top(), shape.found.top()}) {
     if (y < kHead || y >= box.bottom()) continue;
     p.drawLine(QPointF(2 * half, y), QPointF(box.right() - (2 * half) - 1, y));
   }
@@ -277,6 +290,7 @@ void DrawBox(QPainter& p, const BoxFace& face, const BoxShape& shape) {
 
   DrawHead(p, face, box);
   if (face.pace) DrawPace(p, face, shape.pace);
+  if (!shape.found.isEmpty()) DrawFound(p, face, shape.found);
   DrawPads(p, face, shape);
   if (face.mark != Mark::kNone) DrawPill(p, face.mark);
 }

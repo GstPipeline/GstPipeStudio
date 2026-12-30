@@ -36,7 +36,7 @@ camera → decoder → nvstreammux → nvinfer → nvtracker → nvdsosd → win
 | `nvmultistreamtiler` | puts all cameras into one picture |
 | `nvvideoconvert` | another format or size, and the way between the card's memory and the computer's |
 
-## Four things to know
+## Five things to know
 
 **The first check takes long.** `nvinfer` turns the model into one for your card (TensorRT) the first time: minutes, not seconds. A check
 gives it ten. Afterwards it is kept beside the model.
@@ -47,12 +47,47 @@ picture does not enter `nvinfer`. Put `nvvideoconvert` where one becomes the oth
 **The model sets the pace.** When it is too slow, `interval=1` on `nvinfer` looks at every second picture only, and the tracker fills the gaps.
 [Find what is slow](slow.md) shows whether that is where the time goes.
 
+**Bring the cameras of `nvmultiurisrcbin` apart or together before `nvvideoconvert`**, with `nvstreamdemux` or `nvmultistreamtiler`. Otherwise
+DeepStream 6.4 crashes when the pipeline stops, and your program with it. Check says so, and one button puts the element there.
+
 **Leave `src-crop` of `nvvideoconvert` alone unless you cut.** Set to `0:0:0:0`, its own default, it loses the place of everything
 `nvinfer` found (DeepStream 6.4): labels stay, boxes do not.
 
+## See what was found
+
+Press **Run**. The box of the model says what it finds now, such as `3 × person, 1 × bag`, and **Live** says it for each camera. *nothing now*
+means that the model works and nothing is on the picture. `gps-monitor` says the same in a terminal, and with `--json` it counts for a
+program: `"found":[{"camera":0,"label":"person","count":3}]`.
+
 ## Do something with what was found
 
-Behind `nvinfer`, an [element of your own](own-element.md) reads every object with a few lines:
+Your program hears it from [the class that is written for your pipeline](use-it.md#as-code). This one turns a robot to the nearest person:
+
+```python
+from robot import Robot
+
+robot = Robot()
+
+def look(picture):                                   # each picture of each camera
+    people = [thing for thing in picture.objects if thing.label == "person"]
+    if people:
+        nearest = max(people, key=lambda person: person.height)
+        middle = nearest.left + nearest.width / 2
+        turn(middle / picture.width - 0.5)           # yours: a motor, a ROS topic, a port
+
+robot.on_objects(look)
+robot.start()
+robot.wait()
+```
+
+Each thing has `label`, `id` (the same from picture to picture behind a tracker), `confidence`, `left`, `top`, `width`, `height`, `class_id`
+and `details`, what further models say of it. `picture.camera` and `picture.time` say where and when. The C++ class has the same. The pipeline
+waits until your function returns, so give long work to another thread.
+
+### In the pipeline itself
+
+What has to happen on the picture, before it goes on, belongs into an [element of your own](own-element.md). It reads every object with a few
+lines:
 
 ```python
 on frame(f):

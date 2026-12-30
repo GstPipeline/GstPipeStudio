@@ -18,6 +18,7 @@ struct Pace {
   std::string rate;         // "25 /s"; "": not known
   double share = -1;  // of the time between two pictures: 1 is all of it, it
                       // holds the others up; negative: not known
+  std::string found = "";  // "3 × person"; "": no model finds anything in it
   bool operator==(const Pace&) const = default;
 };
 

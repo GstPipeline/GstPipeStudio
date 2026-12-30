@@ -37,6 +37,7 @@
 #include <QWidget>
 #include <Qt>
 
+#include "doc/found/found.h"
 #include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
 #include "engine/explain/explain.h"
@@ -139,6 +140,7 @@ class LivePane::Box : public QFrame {
 LivePane::LivePane(QWidget* parent)
     : QWidget(parent),
       box_(new Box([this] { emit WayWanted(); })),
+      found_(new QLabel),
       none_(new QLabel("Press Run: how fast each element works, and which one "
                        "holds the others up, is told here.")),
       table_(new QTableWidget),
@@ -197,7 +199,12 @@ LivePane::LivePane(QWidget* parent)
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(16, 10, 16, 6);
   layout->setSpacing(8);
+  found_->setObjectName("Found");
+  found_->setTextFormat(Qt::PlainText);
+  found_->setWordWrap(true);
+  found_->setTextInteractionFlags(Qt::TextSelectableByMouse);
   layout->addWidget(box_);
+  layout->addWidget(found_);
   layout->addWidget(numbers_, 1);
   layout->addWidget(none_, 1);
   box_->hide();
@@ -283,6 +290,9 @@ void LivePane::Fill() {
   behind_ = false;
   none_->setVisible(trend_.empty());
   numbers_->setVisible(!trend_.empty());
+  const std::string found = doc::FoundNow(trend_);
+  found_->setText(Q(found));
+  found_->setVisible(!found.empty());
   FillTable();
   if (chart_->isVisible()) chart_->Show(trend_, watched_, highlighted_);
 }

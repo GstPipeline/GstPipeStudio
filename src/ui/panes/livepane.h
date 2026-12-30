@@ -1,5 +1,6 @@
 // livepane.h – what a run does, in numbers, while it plays and after.
-// Secret: how they are laid out: how it goes and why on top, then a row for
+// Secret: how they are laid out: how it goes and why on top, what the models
+// find now, then a row for
 // each element and a column for each number; the column chosen is drawn over
 // time beside them, the row chosen is the line picked out. What the numbers
 // are and mean is doc.trend's.
@@ -72,6 +73,7 @@ class LivePane : public QWidget {
   std::string highlighted_;
   bool behind_ = false;  // it was not looked at when the numbers came
   Box* box_;
+  QLabel* found_;  // what the models find now
   QLabel* none_;
   QTableWidget* table_;
   Chart* chart_;

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,7 @@
 
 #include "gst/pipeline/bin_host.h"
 #include "gst/pipeline/pipeline.h"
+#include "gst/pretend/pretend.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "testing/check.h"
@@ -96,6 +98,26 @@ int main(int argc, char** argv) {
     GPS_CHECK(sum[1].queue_ms < 0 && sum[1].age_count == 0);
     GPS_CHECK(sum[2].pending_ms <
               0);  // no src pad: nothing it takes in waits for an output
+  }
+
+  std::puts("-- what a model finds is its own, not of those behind it");
+  {
+    gst::AddPretendDetector();
+    auto p = Make(Chain({{"v", "videotestsrc", {{"num-buffers", "20"}}, {}},
+                         {"d", "pretenddetector", {}, {}},
+                         {"q", "queue", {}, {}},
+                         {"i", "identity", {}, {}},
+                         {"k", "fakesink", {}, {}}}));
+    std::vector<MeterReading> sum;
+    GPS_CHECK(Play(*p, sum, 5000, Never));
+    const auto last = p->ReadMeter();
+    const std::vector<model::Tally> wanted{{0, "car", 1}, {0, "person", 2}};
+    for (const MeterReading& r : last) {
+      GPS_CHECK(r.found ==
+                (r.element == "d" ? wanted : std::vector<model::Tally>{}));
+    }
+    g_usleep(3'100'000);  // a camera that has gone
+    GPS_CHECK(p->ReadMeter()[1].found.empty());
   }
 
   std::puts("-- a queue's level; a live source's buffers have an age");

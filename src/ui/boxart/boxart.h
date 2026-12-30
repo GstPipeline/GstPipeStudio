@@ -48,7 +48,8 @@ struct BoxFace {
 struct BoxShape {  // from its upper left corner
   QSizeF size;
   std::vector<QPointF> dots;  // one for each of its pads
-  QRectF pace;                // what changes while it runs
+  QRectF pace;                // what changes while it runs, and
+  QRectF found;               // what a model finds, below it
   QRectF reach;               // all that is drawn, round the box too
 };
 BoxShape ShapeOf(const BoxFace& face);

@@ -25,7 +25,7 @@ std::string Said(const engine::Report& report, const model::Plan& plan,
 // How a run ended.
 std::string Said(const engine::RunResult& result);
 // A row an element: what the last second was like. Only the columns that some
-// element knows a number for.
+// element knows a number for. Below them what the models find now.
 std::string Said(const Trend& trend);
 // What sets the pace, then what helps.
 std::string Said(const engine::Explanation& explanation);

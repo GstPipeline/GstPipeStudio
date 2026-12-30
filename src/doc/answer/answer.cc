@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "doc/found/found.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
@@ -254,7 +255,8 @@ std::string Said(const Trend& trend) {
           c == 0 ? cell + Room(width, cell) : "  " + Room(width, cell) + cell;
     }
   }
-  return text;
+  const std::string found = FoundNow(trend);
+  return found.empty() ? text : text + "\n\n" + found;
 }
 
 }  // namespace gps::doc

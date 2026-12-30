@@ -115,6 +115,14 @@ int main() {
     GPS_CHECK(frame && frame->kind() == gps::wire::Frame::Kind::kSample &&
               frame->Read(back));
     GPS_CHECK_EQ(gps::wire::ToJson(back), gps::wire::ToJson(s));
+    gps::engine::MetricsSample sees = s;
+    sees.elements[0].found = {{1, "person", 3}};
+    GPS_CHECK(gps::testing::Contains(
+        gps::wire::ToJson(sees),
+        "\"found\":[{\"camera\":1,\"label\":\"person\",\"count\":3}]"));
+    const auto seen = gps::wire::Frame::Of(gps::wire::SampleLine(sees));
+    GPS_CHECK(seen && seen->Read(back) &&
+              back.elements[0].found == sees.elements[0].found);
     const gps::engine::MetricsSample waits{5250, {}, {"q", "A queue"}};
     GPS_CHECK_EQ(gps::wire::ToJson(waits),
                  std::string("{\"type\":\"sample\",\"elapsedMs\":5250,"
