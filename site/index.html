@@ -49,9 +49,17 @@
   <img class="window light" src="{{root}}media/window-light.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. Above, the pipeline with its eight elements; below, a list of what a program can do while it plays, beside the Python class.">
   <img class="window dark" src="{{root}}media/window-dark.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. Above, the pipeline with its eight elements; below, a list of what a program can do while it plays, beside the Python class.">
   </div>
-  <p><strong>You see the limits while you draw, not after you ship.</strong> Room for five cameras? The list beside the code says so, and
-  changes when you change the pipeline.</p>
   <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
+</section>
+
+<section class="step">
+  <h2>Meet the limits while you draw</h2>
+  <p>What a pipeline will allow your program is decided while it is drawn. So it is said there. The list beside the code tells what can
+  change while it plays, what needs a new start, and how many cameras there is room for. <strong>Here four cameras get room for three:
+  DeepStream alone would show an empty screen and no error.</strong></p>
+  <figure class="exhibit film">
+    <video src="{{root}}media/limits.mp4" poster="{{root}}media/limits.webp" width="1280" height="800" muted loop playsinline controls preload="none" aria-label="In the window of GstPipeStudio the room for cameras is set from five to three. The code follows, the list beside it says there is no room for another camera, and the check marks the source. One click sets the room to four, and the check turns green."></video>
+  </figure>
 </section>
 
 <section class="step">
