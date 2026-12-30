@@ -277,8 +277,8 @@ std::optional<std::string> WriteSources(const std::string& folder,
 
 bool IsExternalFileProp(std::string_view prop) {
   for (const std::string_view name :
-       {"config-file-path", "model-engine-file", "onnx-file", "model-file",
-        "ll-lib-file", "ll-config-file", "msg-broker-config",
+       {"config-file", "config-file-path", "model-engine-file", "onnx-file",
+        "model-file", "ll-lib-file", "ll-config-file", "msg-broker-config",
         "msg-broker-proto-lib", "msg-conv-config", "msg-conv-msg2p-lib",
         "postprocesslib-config-file"}) {
     if (prop == name) return true;

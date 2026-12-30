@@ -117,7 +117,11 @@ Reply answer(const std::vector<std::string>& arguments) {
   }
 
   const os::Places own = os::places();
-  auto planned = doc::PlanOfFile(words[0], own.template_path);
+  // Not PlanOfFile: a package names its files as the pipeline does.
+  const std::string folder = os::FolderOf(os::AbsolutePath(words[0]));
+  const auto text = os::ReadFile(words[0]);
+  auto planned = text ? doc::PlanOfConf(*text, folder, own.template_path)
+                      : std::string("cannot read the file");
   if (auto* why = std::get_if<std::string>(&planned)) {
     return Said({std::nullopt, words[0] + ": " + *why, {}});
   }
@@ -141,6 +145,7 @@ Reply answer(const std::vector<std::string>& arguments) {
   const engine::SupervisorOptions engine_options{own.worker,
                                                  {forge::Binaries(root)}};
   order.port_names = std::move(ports);
+  order.folder = folder;
   order.modules = forge::Store(root).InstalledModules();
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);

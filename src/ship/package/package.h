@@ -33,6 +33,7 @@ struct Order {
       modules;  // factory -> its plugin file, to go into the package if the
                 // plan uses it
   std::map<std::string, std::string> port_names{};  // element.pad -> host name
+  std::string folder{};  // the pipeline's file lies here; "": it is not saved
 };
 
 // Public port and parameter names before the package has a name.

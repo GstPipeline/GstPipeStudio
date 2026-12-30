@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -69,7 +70,41 @@ std::variant<model::Plan, std::string> PlanOfFile(
     const std::string& path, const std::vector<std::string>& libraries) {
   const auto text = os::ReadFile(path);
   if (!text) return "cannot read " + path;
-  return PlanOfConf(*text, os::FolderOf(path), libraries);
+  auto planned = PlanOfConf(*text, os::FolderOf(path), libraries);
+  if (auto* plan = std::get_if<model::Plan>(&planned)) {
+    return Placed(std::move(*plan), os::FolderOf(path));
+  }
+  return planned;
+}
+
+std::optional<std::string> FileBeside(const model::Plan& plan,
+                                      const std::string& element,
+                                      const std::string& property,
+                                      const std::string& value,
+                                      const std::string& folder) {
+  if (folder.empty() || value.empty() || value[0] == '/') return std::nullopt;
+  if (property.ends_with("location")) {
+    bool begins = true, ends = true;
+    for (const model::Plan::Link& l : plan.links) {
+      if (l.sink.element == element) begins = false;
+      if (l.src.element == element) ends = false;
+    }
+    if (ends && !begins) return std::nullopt;
+  }
+  const std::string path = os::AbsolutePath(folder) + "/" + value;
+  if (!os::Exists(path) || os::IsFolder(path)) return std::nullopt;
+  return path;
+}
+
+model::Plan Placed(model::Plan plan, const std::string& folder) {
+  for (model::Plan::Element& e : plan.elements) {
+    for (auto& [property, value] : e.props) {
+      if (auto path = FileBeside(plan, e.name, property, value, folder)) {
+        value = std::move(*path);
+      }
+    }
+  }
+  return plan;
 }
 
 model::Plan Reached(

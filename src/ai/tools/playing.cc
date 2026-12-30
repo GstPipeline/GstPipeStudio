@@ -155,7 +155,7 @@ Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
   if (g.elements().empty() && g.templates().empty()) {
     return No("Cannot probe empty pipeline");
   }
-  const auto planned = studio.session.Plan();
+  const auto planned = studio.session.PlanToPlay();
   if (auto* why = std::get_if<std::string>(&planned)) return No(*why);
   if (!Flag(arguments, "overwrite", false)) {
     const std::string there =
@@ -174,7 +174,7 @@ Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
 
 Answer SeePipelinePicture(const Studio& studio, const json::Value& arguments,
                           const Stop& stop) {
-  const auto planned = studio.session.Plan();
+  const auto planned = studio.session.PlanToPlay();
   if (auto* why = std::get_if<std::string>(&planned)) return No(*why);
   const auto& plan = std::get<model::Plan>(planned);
   if (plan.elements.empty()) return No("The pipeline is empty");

@@ -10,6 +10,7 @@
 #include "engine/api/tests/fake.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
+#include "os/files/files.h"
 #include "testing/check.h"
 
 namespace doc = gps::doc;
@@ -74,6 +75,33 @@ int main() {
                      "template Blur: not found in /nowhere"));
   GPS_CHECK(std::holds_alternative<model::Plan>(
       doc::PlanOfDocument(Document(), "", {})));
+
+  // A file named without its folder is the one beside the document; what is
+  // written, a folder and any other text stay as they are.
+  const gps::os::TempFolder dir("gps-planning");
+  for (const char* name : {"model.txt", "in.mp4", "out.mp4"}) {
+    GPS_CHECK(!gps::os::WriteFileAtomic(dir.path() + "/" + name, "x"));
+  }
+  GPS_CHECK(!gps::os::MakeFolder(dir.path() + "/labels"));
+  model::Plan files;
+  files.elements = {{"in", "filesrc", {{"location", "in.mp4"}}, {}},
+                    {"find",
+                     "nvinfer",
+                     {{"config-file-path", "model.txt"},
+                      {"labels", "labels"},
+                      {"other", "/x/model.txt"}},
+                     {}},
+                    {"out", "filesink", {{"location", "out.mp4"}}, {}}};
+  files.links = {{{"in", "src"}, {"find", "sink"}, "", {}},
+                 {{"find", "src"}, {"out", "sink"}, "", {}}};
+  model::Plan placed = doc::Placed(files, dir.path());
+  GPS_CHECK_EQ(placed.elements[0].props.at("location"), dir.path() + "/in.mp4");
+  GPS_CHECK_EQ(placed.elements[1].props.at("config-file-path"),
+               dir.path() + "/model.txt");
+  placed.elements[0].props = files.elements[0].props;
+  placed.elements[1].props["config-file-path"] = "model.txt";
+  GPS_CHECK(placed == files);
+  GPS_CHECK(doc::Placed(files, "") == files);
 
   // What a source leads to: the rest goes, with its links and parameters.
   model::Graph loose = Document();

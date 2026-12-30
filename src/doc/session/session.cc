@@ -272,6 +272,14 @@ std::variant<model::Plan, std::string> Session::Plan() const {
   return PlanOfDocument(graph_, folder(), libraries_);
 }
 
+std::variant<model::Plan, std::string> Session::PlanToPlay() const {
+  auto planned = Plan();
+  if (auto* plan = std::get_if<model::Plan>(&planned)) {
+    return Placed(std::move(*plan), folder());
+  }
+  return planned;
+}
+
 std::string Session::folder() const {
   return path_.empty() ? "" : os::FolderOf(path_);
 }
@@ -302,14 +310,14 @@ std::map<std::string, std::string> Session::Owners() const {
 }
 
 std::variant<model::Plan, std::string> Session::PlayedPlan() const {
-  const auto planned = Plan();
+  const auto planned = PlanToPlay();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
   return SelectPlayed(std::get<model::Plan>(planned), engine_).plan;
 }
 
 std::variant<ValidationJob, std::string> Session::StartValidation(
     bool fresh) const {
-  const auto planned = Plan();
+  const auto planned = PlanToPlay();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
   const model::Plan& whole = std::get<model::Plan>(planned);
   SelectedPlan selected = SelectPlayed(whole, engine_);

@@ -55,13 +55,14 @@ void Load(gst::PluginLoad& plugin) {
     const std::string long_name = std::get<model::Graph>(doc::ReadConf(*text))
                                       .header()
                                       .name;  // read once already
-    auto why = plugin.Define({name,
-                              "GstGpsConf_" + name,
-                              long_name,
-                              "GstPipeStudio pipeline from " + file,
-                              std::get<model::Plan>(planned),
-                              {},
-                              nullptr});
+    auto why = plugin.Define(
+        {name,
+         "GstGpsConf_" + name,
+         long_name,
+         "GstPipeStudio pipeline from " + file,
+         doc::Placed(std::get<model::Plan>(planned), os::FolderOf(file)),
+         {},
+         nullptr});
     if (why) plugin.Warn(file + " skipped: " + *why);
   }
 }

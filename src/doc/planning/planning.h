@@ -2,12 +2,14 @@
 // Secret: which part of a document runs. Presentation (group, name, complete,
 // revision, template copy bookkeeping) is dropped; run-time parameters become
 // Plan::Param. Run-time values are gst.pipeline's to apply; template references
-// are opened by doc.templates before planning.
+// are opened by doc.templates before planning. And where a file is that a
+// document names without its folder.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_PLANNING_PLANNING_H_
 #define GPS_DOC_PLANNING_PLANNING_H_
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -32,8 +34,20 @@ std::variant<model::Plan, std::string> PlanOfDocument(
 std::variant<model::Plan, std::string> PlanOfConf(
     std::string_view conf_text, const std::string& folder,
     const std::vector<std::string>& libraries);
-// PlanOfConf for a file, whose own folder holds its templates/; "cannot read
-// <path>" when it cannot be read.
+// A file named without its folder is the one beside the document, wherever the
+// program that plays it was started. nullopt: value names none there, or names
+// what is written: the location of an element the pipeline ends in.
+std::optional<std::string> FileBeside(const model::Plan& plan,
+                                      const std::string& element,
+                                      const std::string& property,
+                                      const std::string& value,
+                                      const std::string& folder);
+// The plan to play: with the full paths of those files. What is saved, shown
+// or packaged keeps the names as they were written.
+model::Plan Placed(model::Plan plan, const std::string& folder);
+
+// PlanOfConf for a file, Placed: its own folder holds its templates/ and its
+// files; "cannot read <path>" when it cannot be read.
 std::variant<model::Plan, std::string> PlanOfFile(
     const std::string& path, const std::vector<std::string>& libraries);
 
