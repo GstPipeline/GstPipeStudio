@@ -221,18 +221,19 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
   const bool engine_exists = !engine_path.empty() && os::Exists(engine_path) &&
                              !os::IsFolder(engine_path);
 
-  bool any_source = false, source_exists = false;
+  std::string source;  // what is said of the last that is not there
+  bool source_exists = false;
   for (const char* key :
        {"onnx-file", "model-file", "uff-file", "tlt-encoded-model"}) {
     const std::string raw = get(key);
     if (raw.empty()) continue;
-    any_source = true;
+    source = std::string(key) + " \"" + raw + "\" was not found.";
     const std::string resolved = ResolveRelative(base, raw);
     source_exists =
         source_exists || (os::Exists(resolved) && !os::IsFolder(resolved));
   }
   if (engine_exists) return;
-  if (any_source) {
+  if (!source.empty()) {
     if (source_exists) {
       if (!engine_raw.empty()) {
         out.push_back({e.name, "",
@@ -242,10 +243,7 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
                        false});
       }
     } else {
-      out.push_back({e.name, "",
-                     "Neither model-engine-file nor a configured source model "
-                     "file exists on disk.",
-                     true});
+      out.push_back({e.name, "", source, true});
     }
   } else if (!engine_raw.empty()) {
     out.push_back({e.name, "",

@@ -121,10 +121,18 @@ std::vector<Diagnostic> UnwrittenIn(const model::Plan& plan) {
   return Unwritten(plan, ReadingsAsSet(plan), strangers);
 }
 
-// Played, it would end the whole program: DeepStream without a batch does.
-std::optional<Diagnostic> Fatal(const std::vector<Diagnostic>& unwritten) {
-  const auto it = std::ranges::find(unwritten, true, &Diagnostic::is_error);
-  return it == unwritten.end() ? std::nullopt : std::optional(*it);
+// What is known of it before it is started.
+std::vector<Diagnostic> KnownOf(const model::Plan& plan) {
+  std::vector<Diagnostic> known = UnwrittenIn(plan);
+  std::ranges::move(CheckDeepStream(plan), std::back_inserter(known));
+  return known;
+}
+
+// Why it is not started at all: DeepStream says nothing one understands of a
+// model whose file is not there, and ends the whole program without a batch.
+std::optional<Diagnostic> WhyNotStarted(const std::vector<Diagnostic>& known) {
+  const auto it = std::ranges::find(known, true, &Diagnostic::is_error);
+  return it == known.end() ? std::nullopt : std::optional(*it);
 }
 
 std::vector<std::string> NamesIn(const model::Plan& plan) {
@@ -215,11 +223,11 @@ class LocalRun : public RunControl {
     if (auto e = model::CheckValues(plan_, values_)) {
       return {End::kError, e->message, "", 0};
     }
-    if (const auto fatal = Fatal(UnwrittenIn(plan_))) {
-      return {End::kError, fatal->message, fatal->element, 0};
+    plan_ = model::With(std::move(plan_), values_);
+    if (const auto why = WhyNotStarted(KnownOf(plan_))) {
+      return {End::kError, why->element + ": " + why->message, why->element, 0};
     }
     gst::Options gopts;
-    gopts.param_values = values_;
     gopts.meter = options_.measure;
     auto created = gst::LivePipeline::Create(
         plan_, gopts, [this](const std::string& l) { lines_.Push(l); });
@@ -492,12 +500,13 @@ std::vector<gst::Refusal> AllThatRefuse(gst::LivePipeline& pipe,
 
 // Without being played: the elements only say what they are waiting for.
 void AskOnly(gst::LivePipeline& pipe, const model::Plan& plan,
-             const Diagnostic& why, Report& r) {
+             const std::vector<Diagnostic>& known, Report& r) {
   std::vector<std::string> waiting;
   for (const std::string& name : NamesIn(plan)) {
     if (Unset(plan, name)) waiting.push_back(name);
   }
-  r.diagnostics = {why};
+  std::ranges::copy_if(known, std::back_inserter(r.diagnostics),
+                       &Diagnostic::is_error);
   for (const gst::Refusal& refusal : pipe.Refusing(waiting)) {
     r.diagnostics.push_back(WhyNot(plan, refusal));
   }
@@ -699,9 +708,9 @@ Report LocalEngine::Validate(const model::Plan& plan,
       r.absent = created.error->absent;
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
-      std::vector<Diagnostic> known = UnwrittenIn(plan);
-      if (const auto fatal = Fatal(known)) {
-        AskOnly(pipe, plan, *fatal, r);
+      std::vector<Diagnostic> known = KnownOf(plan);
+      if (WhyNotStarted(known)) {
+        AskOnly(pipe, plan, known, r);
       } else {
         Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
       }
@@ -761,7 +770,6 @@ Report LocalEngine::Validate(const model::Plan& plan,
           r.diagnostics.push_back(std::move(d));
         }
       }
-      std::ranges::move(CheckDeepStream(plan), std::back_inserter(known));
       for (Diagnostic& d : known) {
         const bool dup = std::ranges::any_of(
             r.diagnostics, [&d](const Diagnostic& existing) {
@@ -826,7 +834,7 @@ std::variant<model::Imported, std::string> LocalEngine::Import(
   if (auto why = policy::CheckProbe(probe_ms)) return *why;
   auto imported = gst::ParseLaunch(launch_text, 0);
   const auto* read = std::get_if<model::Imported>(&imported);
-  if (probe_ms > 0 && read && !Fatal(UnwrittenIn(read->plan))) {
+  if (probe_ms > 0 && read && !WhyNotStarted(KnownOf(read->plan))) {
     imported = gst::ParseLaunch(launch_text, probe_ms,
                                 [&cancel] { return cancel.cancelled(); });
   }

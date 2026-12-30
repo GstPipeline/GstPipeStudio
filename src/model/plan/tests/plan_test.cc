@@ -13,6 +13,7 @@ using gps::model::Check;
 using gps::model::CheckValues;
 using gps::model::FlowOrder;
 using gps::model::Plan;
+using gps::model::With;
 using gps::testing::Contains;
 
 namespace {
@@ -92,6 +93,13 @@ int main() {
   p.params.clear();
   const auto none = CheckValues(p, {{"nope", "1"}});
   GPS_CHECK(none && Contains(none->message, "This pipeline has none"));
+
+  // With: written where the parameter says, over the plan's own value.
+  const Plan longer = With(Chain(), {{"frames", "9"}, {"nope", "1"}});
+  GPS_CHECK_EQ(longer.elements[0].props.at("num-buffers"), "9");
+  p = Chain();
+  p.elements[0].props["num-buffers"] = "9";
+  GPS_CHECK(longer == p);
 
   // FlowOrder: wave-by-wave preserving declaration order, including diamond
   // DAGs, unlinked elements, and long chains.

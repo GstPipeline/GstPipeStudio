@@ -64,8 +64,6 @@ struct Frame {  // the data is valid during the call only
 using FrameFn = std::function<void(const Frame&)>;
 
 struct Options {
-  model::ParamValues param_values;  // run-time parameter -> text, written over
-                                    // the plan's own values
   FreePadMode free_pads = FreePadMode::kFree;
   std::vector<HostPort> host_ports{};
   // Given the pipeline while it is still empty: what must see every element

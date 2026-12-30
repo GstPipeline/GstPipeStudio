@@ -56,7 +56,8 @@ int main() {
                                       "model-engine-file=missing.engine\n"));
   found = CheckDeepStream(p);
   GPS_CHECK_EQ(found.size(), 1U);
-  GPS_CHECK(found[0].is_error && Contains(found[0].message, "source model"));
+  GPS_CHECK(found[0].is_error);
+  GPS_CHECK_EQ(found[0].message, "onnx-file \"missing.onnx\" was not found.");
 
   std::puts("-- nvtracker missing ll-lib-file and ll-config-file");
   Plan trk;

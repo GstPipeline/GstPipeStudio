@@ -159,20 +159,19 @@ int main(int argc, char** argv) {
         Contains(build_error(p), "q|q.max-size-buffers: '-1' is not valid"));
   }
 
-  // param_override (run-time values win over the plan's, and are checked the
-  // same way)
+  // Run-time values: of a parameter, checked as the plan's own are.
   {
     Plan p;
     p.elements = {El("v", "videotestsrc", {{"num-buffers", "1000000"}}),
                   El("k", "fakesink")};
     p.links = {Ln("v", "src", "k", "sink")};
     p.params = {{"frames", "v", "num-buffers"}};
-    auto pipe = Make(p, {{{"frames", "3"}}});
+    auto pipe = Make(gps::model::With(p, {{"frames", "3"}}));
     GPS_CHECK(pipe && PlayToEnd(*pipe, 5000) == "eos");
-    GPS_CHECK(Contains(build_error(p, {{{"frames", "abc"}}}),
+    GPS_CHECK(Contains(build_error(gps::model::With(p, {{"frames", "abc"}})),
                        "v|v.num-buffers: 'abc' is not valid"));
-    GPS_CHECK(
-        Contains(build_error(p, {{{"nope", "1"}}}), "unknown parameter: nope"));
+    GPS_CHECK(Contains(pipe ? pipe->SetParam("nope", "1").value_or("") : "",
+                       "unknown parameter: nope"));
   }
 
   // request_src: tee with two planned branches, each a different pad

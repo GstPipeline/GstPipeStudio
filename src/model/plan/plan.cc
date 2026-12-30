@@ -113,6 +113,17 @@ std::optional<PlanError> CheckValues(const Plan& plan,
   return std::nullopt;
 }
 
+Plan With(Plan plan, const ParamValues& values) {
+  for (const auto& [name, text] : values) {
+    const Plan::Param* p = plan.param(name);
+    if (p == nullptr) continue;
+    for (Plan::Element& e : plan.elements) {
+      if (e.name == p->element) e.props[p->property] = text;
+    }
+  }
+  return plan;
+}
+
 std::vector<std::string> FlowOrder(const Plan& plan) {
   const std::size_t n = plan.elements.size();
   std::map<std::string, std::size_t> index;

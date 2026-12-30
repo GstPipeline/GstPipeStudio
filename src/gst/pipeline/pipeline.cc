@@ -307,12 +307,7 @@ struct LivePipeline::Impl {
       nodes.emplace_back(pe.name, GST_ELEMENT(gst_object_ref(element)));
     }
 
-    // 2. Run-time parameters are written over the plan's own values.
-    for (const auto& value : options.param_values) {
-      if (auto error = WriteParam(value.first, value.second)) return error;
-    }
-
-    // 3. One handler serves every kind of src pad.
+    // 2. One handler serves every kind of src pad.
     if (options.meter) meter = std::make_unique<Meter>(pipeline);
     for (auto& node : nodes) {
       if (meter && !frames->Owns(node.first)) {
@@ -323,7 +318,7 @@ struct LivePipeline::Impl {
                        this);
     }
 
-    // 4. The pads that exist now: Always ones in the element's own order
+    // 3. The pads that exist now: Always ones in the element's own order
     // (creation order, measured on 1.20), then the Request ones the plan asks
     // for.
     for (auto& node : nodes) {

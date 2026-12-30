@@ -137,6 +137,15 @@ def elements():
     code, answer, said = tool("gps-edit", "fix", os.path.join(TMP, "no-batch.conf"))
     check(code == 0 and any(made.startswith("Put nvstreammux behind ") for made in answer.get("made", [])), f"not mended: {said[-500:]}")
 
+    print("-- a model whose file is not there: named, by a check and by a run, where DeepStream says NVDSINFER_CONFIG_FAILED")
+    config = os.path.join(TMP, "detector.txt")
+    with open(config, "w") as f:
+        f.write("[property]\nonnx-file=not-there.onnx\n")
+    path = imported("no file", f"{RAW} ! {MUX} batch-size=1 ! nvinfer config-file-path={config} ! fakesink")
+    for name in "gps-check", "gps-run":
+        code, answer, said = tool(name, path)
+        check(answer["status"] == "error" and 'onnx-file "not-there.onnx" was not found.' in answer["message"], f"{name}: {said[-500:]}")
+
     print("-- parameters: from the command line, and as properties of an element")
     path = imported("sized", f"{RAW} ! {MUX} batch-size=1 ! nvvideoconvert ! {ENCODER} ! filesink location=none.h264")
     element = {called: name for name, called in factories(path).items()}
