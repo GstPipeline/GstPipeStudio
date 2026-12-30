@@ -34,6 +34,7 @@
 #include "qtui/background/background.h"
 #include "qtui/prompt/prompt.h"
 #include "ui/canvas/canvas.h"
+#include "ui/codeflow/codeflow.h"
 #include "ui/editflow/editflow.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
@@ -42,6 +43,7 @@
 
 namespace gps::ui {
 
+class CodePane;
 class DiskNotice;
 class Dock;
 class Inspector;
@@ -135,6 +137,7 @@ class Document : public QWidget {
   ProblemsPane& problems() const { return *problems_; }
   LivePane& live() const { return *live_; }
   LogPane& log() const { return *log_; }
+  CodePane& CodeUnder() const { return *code_; }
 
  signals:
   void StateChanged();  // its name, its commands' state
@@ -193,10 +196,12 @@ class Document : public QWidget {
   ProblemsPane* problems_;
   LivePane* live_;
   LogPane* log_;
+  CodePane* code_;
   FileFlow files_;
   EditFlow edits_;
   RunFlow runs_;
   ExportFlow exports_;
+  CodeFlow codes_;
   ShareFlow shares_;
   qtui::Background background_;  // last: gone first, its work waited for
 };

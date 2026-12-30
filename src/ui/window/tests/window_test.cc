@@ -88,6 +88,7 @@
 #include "ui/inspector/inspector.h"
 #include "ui/menus/menus.h"
 #include "ui/palette/palette.h"
+#include "ui/panes/codepane.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
@@ -788,6 +789,34 @@ void GivenToOthers(Window& w, Written& prompt, const std::string& folder) {
   QApplication::clipboard()->setText("gst-launch-1.0 videotestsrc ! fakesink");
   w.action(Command::kPaste)->trigger();
   in_a_tab();
+}
+
+// The same pipeline, as a class: what is selected is lit in it, another
+// setting is in it at once, and Export writes the file.
+void AsCode(Window& w, Written& prompt, const std::string& folder) {
+  gps::ui::CodePane& code = w.document().CodeUnder();
+  emit w.dock().Pressed(gps::doc::Pane::kCode);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(code.isVisible());
+  GPS_CHECK(Contains(code.text(), "class ") &&
+            Contains(code.text(), "\"videotestsrc_0\""));
+  Click(w, Selection("videotestsrc_0"));
+  Shoot(w, "window-code");
+  code.Choose(false);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Contains(code.text(), "#include <gst/gst.h>") &&
+            Contains(code.text(), "\"videotestsrc_0\""));
+  Shoot(w, "window-code-cpp");
+  code.Choose(true);
+  using Make = gps::qtui::PackageAnswer::Make;
+  prompt.packages.push_back({"demo", "", "", folder + "/code"});
+  prompt.packages.back().make = Make::kPython;
+  w.action(Command::kExport)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(gps::os::Exists(folder + "/code/demo.py"));
+  GPS_CHECK(Contains(w.document().log().text(), "Wrote " + folder));
+  emit w.dock().Pressed(gps::doc::Pane::kCode);  // closed again
+  GPS_CHECK(!code.isVisible());
 }
 
 }  // namespace
@@ -1542,6 +1571,9 @@ int main(int argc, char** argv) {
   GPS_CHECK(w.document().live().isVisible());  // the numbers stay
 
   CustomElements(w, prompt);
+
+  std::puts("-- the pipeline as code: beside the canvas, kept up, lit");
+  AsCode(w, prompt, folder.path());
 
   std::puts("-- export: no kit, so why; the folder stays as it was");
   GPS_CHECK(w.action(Command::kExport)->isEnabled());

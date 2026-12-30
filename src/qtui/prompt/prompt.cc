@@ -216,7 +216,14 @@ std::optional<std::string> DialogPrompt::AskProject(
 std::optional<PackageAnswer> DialogPrompt::AskPackage(
     const PackageAnswer& proposed) {
   QDialog dialog(parent_);
-  dialog.setWindowTitle("Export Shared Library");
+  dialog.setWindowTitle("Export to Your Program");
+  using Make = PackageAnswer::Make;
+  auto* make = new QComboBox;
+  make->addItem("Python class", static_cast<int>(Make::kPython));
+  make->addItem("C++ class", static_cast<int>(Make::kCpp));
+  make->addItem("Shared library (.so)", static_cast<int>(Make::kLibrary));
+  make->setCurrentIndex(make->findData(static_cast<int>(proposed.make)));
+  auto* about = new QLabel;
   auto* name = new QLineEdit(Q(proposed.name));
   auto* version = new QLineEdit(Q(proposed.version));
   version->setPlaceholderText("0.1.0");
@@ -228,9 +235,8 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   buttons->button(QDialogButtonBox::Ok)->setText("Export");
   auto* form = new QFormLayout(&dialog);
-  form->addRow(new QLabel(
-      "Choose a dedicated folder for the library and Python and C++ examples.\n"
-      "Your program can send or receive frames on open pads."));
+  form->addRow("Make", make);
+  form->addRow(about);
   form->addRow("Name", name);
   form->addRow("Version", version);
   form->addRow("Description", description);
@@ -267,15 +273,29 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   }
   form->addRow(makes);
   form->addRow(buttons);
+  const auto wanted = [make] {
+    return static_cast<Make>(make->currentData().toInt());
+  };
   const auto show = [&, folder = folder] {
     const QString n = name->text().trimmed(), f = folder->text().trimmed();
+    const bool library = wanted() == Make::kLibrary;
+    form->setRowVisible(version, library);
+    form->setRowVisible(description, library);
+    about->setText(
+        library ? "One file that Python and C++ programs load, with examples "
+                  "and a guide beside it."
+                : "Readable code that calls GStreamer and nothing of ours: "
+                  "yours to change and keep.");
     buttons->button(QDialogButtonBox::Ok)
         ->setEnabled(!n.isEmpty() && QFileInfo(f).isAbsolute());
-    makes->setText(n.isEmpty() || f.isEmpty()
-                       ? ""
-                       : "Makes " + f + "/lib" + n + ".so and " + f +
-                             "/INTEGRATION.md");
+    const QString made = library
+                             ? "/lib" + n + ".so and " + f + "/INTEGRATION.md"
+                         : wanted() == Make::kPython
+                             ? "/" + n + ".py"
+                             : "/" + n + ".hpp, main.cpp and CMakeLists.txt";
+    makes->setText(n.isEmpty() || f.isEmpty() ? "" : "Makes " + f + made);
   };
+  QObject::connect(make, &QComboBox::currentIndexChanged, &dialog, show);
   QObject::connect(name, &QLineEdit::textChanged, &dialog, show);
   QObject::connect(folder, &QLineEdit::textChanged, &dialog, show);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
@@ -289,6 +309,7 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
                        description->text().trimmed().toStdString(),
                        folder->text().trimmed().toStdString()};
   result.ports = proposed.ports;
+  result.make = wanted();
   for (int i = 0; i < ports->rowCount(); ++i) {
     result.ports[i].name = ports->item(i, 2)->text().trimmed().toStdString();
   }

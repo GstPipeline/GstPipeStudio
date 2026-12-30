@@ -129,6 +129,10 @@ QPushButton:default:disabled, QToolButton#Primary:disabled {
   background: @box; border-color: @box; color: @disabled; }
 QToolButton#LinkButton { border: 0; color: @accent; padding: 2px 4px; }
 QToolButton#LinkButton:hover { text-decoration: underline; }
+QToolButton#Choice { border: 0; border-radius: 6px; color: @muted;
+  padding: 3px 9px; }
+QToolButton#Choice:hover { background: @box; color: @text; }
+QToolButton#Choice:checked { background: @accent_soft; color: @text; }
 QToolButton#LockedPart { border: 0; color: @muted; padding: 2px 4px; }
 
 QWidget#Rail { background: @panel; border-right: 1px solid @line; }

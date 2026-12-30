@@ -29,7 +29,7 @@ class CodeView : public QPlainTextEdit {
   Q_OBJECT
 
  public:
-  enum class Language { kScript, kCpp };
+  enum class Language { kScript, kPython, kCpp };
   struct Mark {                // a problem, in the view's own lines from 1
     int line = 0, column = 0;  // column 0: the whole line
     bool error = true;

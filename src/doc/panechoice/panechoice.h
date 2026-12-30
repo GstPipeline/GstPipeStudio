@@ -8,8 +8,8 @@
 namespace gps::doc {
 
 // kLive: a pipeline's numbers, or what an element of one's own did when it was
-// tried. kLog: what a run, or a build, wrote.
-enum class Pane { kNone, kProblems, kLive, kLog };
+// tried. kCode: the pipeline as a class. kLog: what a run, or a build, wrote.
+enum class Pane { kNone, kProblems, kLive, kCode, kLog };
 
 class PaneChoice {
  public:

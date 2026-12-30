@@ -116,8 +116,8 @@ CommandText TextOf(Command command) {
       return {"New from &gst-launch…", "Ctrl+Shift+I",
               "Draws the pipeline of a gst-launch-1.0 command"};
     case Command::kExport:
-      return {"&Export Shared Library…", "Ctrl+E",
-              "Makes the pipeline a library that other programs load"};
+      return {"&Export to Your Program…", "Ctrl+E",
+              "Writes the pipeline as Python or C++, or makes a library"};
     case Command::kSavePicture:
       return {"Save as Pi&cture…", "",
               "Draws the pipeline into a file, for a page or a message"};

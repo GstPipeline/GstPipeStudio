@@ -66,7 +66,21 @@ const std::set<std::string_view>& Keywords(CodeView::Language language) {
       "static",   "static_cast", "struct",    "switch",    "template",
       "this",     "true",        "try",       "uint32_t",  "uint64_t",
       "uint8_t",  "unsigned",    "using",     "void",      "while"};
-  return language == CodeView::Language::kScript ? kScript : kCpp;
+  static const std::set<std::string_view> kPython{
+      "and",    "as",   "assert", "break",  "class",    "continue", "def",
+      "del",    "elif", "else",   "except", "finally",  "for",      "from",
+      "global", "if",   "import", "in",     "is",       "lambda",   "not",
+      "or",     "pass", "raise",  "return", "try",      "while",    "with",
+      "yield",  "None", "True",   "False",  "nonlocal", "self"};
+  switch (language) {
+    case CodeView::Language::kScript:
+      return kScript;
+    case CodeView::Language::kPython:
+      return kPython;
+    case CodeView::Language::kCpp:
+      return kCpp;
+  }
+  return kCpp;
 }
 
 }  // namespace
@@ -91,14 +105,19 @@ class CodeColors : public QSyntaxHighlighter {
  protected:
   void highlightBlock(const QString& text) override {
     const qtui::Colors& c = qtui::Current();
-    const bool script = language_ == CodeView::Language::kScript;
+    const bool script = language_ != CodeView::Language::kCpp;
     if (dim_) {
       setFormat(0, static_cast<int>(text.size()), c.muted);
       return;
     }
-    int i = 0;
+    int i = InLongText(text);
     while (i < text.size()) {
       const int from = i;
+      if (language_ == CodeView::Language::kPython &&
+          text.mid(i, 3) == "\"\"\"") {
+        i = EndLongText(text, i, i + 3);
+        continue;
+      }
       if (script ? text[i] == '#' : text.mid(i, 2) == "//") {
         setFormat(i, static_cast<int>(text.size()) - i, c.muted);
         return;
@@ -127,6 +146,23 @@ class CodeColors : public QSyntaxHighlighter {
   }
 
  private:
+  static constexpr int kInside = 1;  // the line ends in a """ text
+
+  // A """ text that a line before began: coloured; where it ends here.
+  int InLongText(const QString& text) {
+    const bool inside = previousBlockState() == kInside;
+    setCurrentBlockState(0);
+    return inside ? EndLongText(text, 0, 0) : 0;
+  }
+  int EndLongText(const QString& text, int from, int search) {
+    const auto at = text.indexOf("\"\"\"", search);
+    const int end =
+        at < 0 ? static_cast<int>(text.size()) : static_cast<int>(at) + 3;
+    if (at < 0) setCurrentBlockState(kInside);
+    setFormat(from, end - from, qtui::Current().muted);
+    return end;
+  }
+
   CodeView::Language language_;
   std::set<std::string> names_;
   bool dim_ = false;

@@ -45,6 +45,7 @@
 #include "ui/fileflow/fileflow.h"
 #include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
+#include "ui/panes/codepane.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
@@ -78,6 +79,7 @@ Document::Document(Shared shared)
       problems_(new ProblemsPane),
       live_(new LivePane),
       log_(new LogPane),
+      code_(new CodePane),
       files_(
           session_, library_, prompt_, background_,
           {.opened =
@@ -124,9 +126,11 @@ Document::Document(Shared shared)
             {*problems_, *log_, *live_, *canvas_},
             std::move(shared.engine_ready), [this] { return busy_ > 0; }),
       exports_(session_, library_, prompt_, background_, *log_,
-               std::move(shared.packaging),
+               shared.packaging,
                {.busy = [this](int change) { Busy(change); },
                 .say = [this](const std::string& text) { emit Said(text); }}),
+      codes_(session_, library_, background_, *code_,
+             std::move(shared.packaging.plugins)),
       shares_(session_, prompt_, std::move(shared.home),
               {.drawn = [this] { return canvas_->Picture(); },
                .name = [this] { return name(); },
@@ -161,6 +165,8 @@ void Document::Lay() {
              problems_);
   dock_->Add(Pane::kLive, "Live", "How fast each element works, while it runs",
              live_);
+  dock_->Add(Pane::kCode, "Code",
+             "The pipeline as a Python or C++ class, while you draw it", code_);
   dock_->Add(Pane::kLog, "Log", "What the last run said", log_);
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
@@ -254,6 +260,9 @@ void Document::Connect() {
   connect(live_, &LivePane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
   connect(live_, &LivePane::WayWanted, this, [this] { MendAndRun(); });
+  connect(code_, &CodePane::Wanted, this, [this] { codes_.Changed(); });
+  connect(code_, &CodePane::ExportWanted, this,
+          [this] { Do(Command::kExport); });
   connect(&runs_, &RunFlow::RunEnded, this, &Document::RunEnded);
   connect(&runs_, &RunFlow::RunEnded, this, [this] {
     if (const auto remedy = std::exchange(mending_, std::nullopt)) {
@@ -525,7 +534,9 @@ bool Document::untouched() const {
   return session_.path().empty() && !session_.modified() && IsEmpty();
 }
 
-bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
+bool Document::idle() const {
+  return busy_ == 0 && runs_.idle() && !codes_.IsWriting();
+}
 
 void Document::MendAndRun() {
   const auto remedy = runs_.Help();
@@ -547,6 +558,7 @@ void Document::Changed() {
 void Document::ShowDocument() {
   runs_.Forget();  // a run's numbers are of the document it ran
   Draw();
+  codes_.Changed();
   ShowSelection();
   emit StateChanged();
 }
@@ -573,6 +585,8 @@ void Document::ShowSelection() {
     shown = doc::LinkShows(session_, library_, *link);
   }
   stage_->Show(shown, doc::ParametersOf(session_));
+  const auto* box = std::get_if<std::string>(&s);
+  codes_.Light(box ? *box : "");
 }
 
 void Document::Busy(int change) {

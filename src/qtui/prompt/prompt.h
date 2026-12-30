@@ -26,13 +26,15 @@ struct ElementAnswer {
 // folder).
 struct PackageAnswer {
   std::string name, version, description;
-  std::string folder;  // absolute
+  std::string folder;                           // absolute
+  enum class Make { kLibrary, kPython, kCpp };  // a library, or a class
   struct Port {
     std::string target, name, caps;
     bool output;
   };
   std::vector<Port> ports{};
   std::vector<std::string> parameters{};
+  Make make = Make::kLibrary;
 };
 
 class Prompt {

@@ -19,8 +19,10 @@
 #include "qtui/background/background.h"
 #include "qtui/prompt/prompt.h"
 #include "ship/manifest/manifest.h"
+#include "ship/native/native.h"
 #include "ship/package/package.h"
 #include "ui/panes/logpane.h"
+#include "wire/wire.h"
 
 namespace gps::ui {
 
@@ -43,6 +45,7 @@ void ExportFlow::Export() {
   }
   const ship::Suggestion offered = ship::SuggestFor(session_.path());
   qtui::PackageAnswer proposed{offered.name, "", "", offered.folder};
+  proposed.make = last_;
   const auto face = ship::InterfaceOf(catalog_, std::get<model::Plan>(plan));
   if (const auto* manifest = std::get_if<ship::Manifest>(&face)) {
     for (const auto& port : manifest->ports) {
@@ -59,6 +62,7 @@ void ExportFlow::Export() {
   const std::optional<qtui::PackageAnswer> answer =
       prompt_.AskPackage(proposed);
   if (!answer) return;
+  last_ = answer->make;
   auto order = std::make_shared<ship::Order>(
       ship::Order{answer->name,
                   answer->version,
@@ -71,6 +75,14 @@ void ExportFlow::Export() {
         order->port_names[port.target] = port.name;
       }
     }
+  }
+  using Make = qtui::PackageAnswer::Make;
+  if (answer->make != Make::kLibrary) {
+    WriteCode(order,
+              answer->make == Make::kPython ? ship::Language::kPython
+                                            : ship::Language::kCpp,
+              answer->folder);
+    return;
   }
   const ship::Places places{folders_.kit, answer->folder};
   auto outcome = std::make_shared<ship::Outcome>();
@@ -98,6 +110,33 @@ void ExportFlow::Export() {
         exporting_ = false;
         hooks_.busy(-1);
         Ended(*outcome);
+      });
+}
+
+void ExportFlow::WriteCode(const std::shared_ptr<ship::Order>& order,
+                           ship::Language language, const std::string& folder) {
+  auto reply = std::make_shared<wire::ShipReply>();
+  hooks_.busy(+1);
+  background_.Run(
+      [this, order, language, folder, reply, plugins = folders_.plugins] {
+        if (!plugins.empty()) {
+          order->modules = forge::Store(plugins).InstalledModules();
+        }
+        *reply = ship::WriteCode(catalog_, *order, language, folder);
+      },
+      [this, reply] {
+        hooks_.busy(-1);
+        if (reply->status != "ok") {
+          prompt_.ShowError(reply->message);
+          return;
+        }
+        for (const std::string& file : reply->files) {
+          log_.Append("Wrote " + file);
+        }
+        for (const std::string& what : reply->readable) {
+          log_.Append("Anyone who gets it can read in it: " + what);
+        }
+        hooks_.say("Wrote " + reply->files.front());
       });
 }
 
