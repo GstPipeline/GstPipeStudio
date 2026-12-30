@@ -33,12 +33,13 @@
 #include "doc/remedy/remedy.h"
 #include "doc/standing/standing.h"
 #include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 constexpr int kSign = 18;
 constexpr int kSignLeft = 12;

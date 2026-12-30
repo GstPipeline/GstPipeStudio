@@ -50,12 +50,6 @@ std::string Escape(const std::string& value) {
   return out;
 }
 
-bool ValidName(const std::string& name) {
-  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-  });
-}
-
 int Count(const std::string& text) {
   return std::max(0, std::atoi(text.c_str()));
 }
@@ -143,7 +137,7 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
       }
       if (const std::string* v = s.Get("revision")) header.revision = Count(*v);
     } else if (s.kind == "element") {
-      if (!ValidName(s.name)) {
+      if (!model::IsElementName(s.name)) {
         return ConfError{s.line, "bad element name '" + s.name + "'"};
       }
       if (!element_names.insert(s.name).second) {

@@ -18,13 +18,14 @@
 #include <QWidget>
 #include <Qt>
 
+#include "qtui/words/words.h"
 #include "ui/codeview/codeview.h"
 #include "wire/wire.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 std::string Trimmed(std::string text) {  // a file's last newlines
   while (!text.empty() && text.back() == '\n') text.pop_back();

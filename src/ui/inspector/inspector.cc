@@ -36,6 +36,7 @@
 #include "model/kind/kind.h"
 #include "qtui/searchfield/searchfield.h"
 #include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 #include "ui/inspector/field.h"
 #include "ui/look/look.h"
 
@@ -47,7 +48,7 @@ constexpr int kBadge = 30;
 constexpr int kHeadHeight = 57;  // over the line
 constexpr int kBetweenRows = 12;
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 bool IsText(const model::PropertyInfo& p) {
   return p.kind != "object" && p.kind != "boxed" && p.kind != "pointer";

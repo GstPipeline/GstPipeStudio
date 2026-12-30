@@ -27,11 +27,12 @@
 #include "model/catalog/catalog.h"
 #include "model/change/change.h"
 #include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 // A line that shows the whole of a value it has no room for, on a hover.
 class ValueLine : public QLineEdit {

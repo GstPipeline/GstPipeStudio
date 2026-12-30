@@ -407,6 +407,11 @@ class Parser {
 
 }  // namespace
 
+std::string Text(const Value& object, const std::string& key) {
+  const Value* v = object.Find(key);
+  return v && v->type == Value::Type::kString ? v->text : "";
+}
+
 std::optional<Value> Parse(const std::string& text) {
   Value out;
   if (!Parser(text).Document(&out)) return std::nullopt;

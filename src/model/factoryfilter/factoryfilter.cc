@@ -3,7 +3,6 @@
 #include "model/factoryfilter/factoryfilter.h"
 
 #include <algorithm>
-#include <cctype>
 #include <map>
 #include <optional>
 #include <string>
@@ -13,17 +12,10 @@
 #include "model/catalog/catalog.h"
 #include "model/everyday/everyday.h"
 #include "search/search.h"
+#include "utf8/utf8.h"
 
 namespace gps::model {
 namespace {
-
-std::string Lower(std::string_view text) {
-  std::string out(text);
-  for (char& c : out) {
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  }
-  return out;
-}
 
 bool Has(const std::string& haystack, std::string_view word) {
   return haystack.find(word) != std::string::npos;
@@ -60,7 +52,7 @@ bool PadsFit(PadsChoice pads, const FactoryEntry& f) {
 }
 
 bool DomainFits(DomainChoice domain, const FactoryEntry& f) {
-  const std::string klass = Lower(f.klass);
+  const std::string klass = utf8::Lower(f.klass);
   switch (domain) {
     case DomainChoice::kAny:
       return true;
@@ -79,7 +71,7 @@ bool DomainFits(DomainChoice domain, const FactoryEntry& f) {
 template <typename Value>
 std::optional<Value> Named(const std::vector<Choice<Value>>& choices,
                            std::string_view word) {
-  const std::string want = Lower(word);
+  const std::string want = utf8::Lower(word);
   for (const Choice<Value>& c : choices) {
     if (c.word == want) return c.value;
   }

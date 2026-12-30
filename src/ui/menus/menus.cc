@@ -19,6 +19,7 @@
 
 #include "commands/commands.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
@@ -67,9 +68,7 @@ const std::vector<Menu>& Table() {
   return kMenus;
 }
 
-QString Q(std::string_view text) {
-  return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
-}
+using qtui::Q;
 
 }  // namespace
 

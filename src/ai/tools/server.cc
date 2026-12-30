@@ -12,6 +12,7 @@
 #include "base64/base64.h"
 #include "json/json.h"
 #include "os/clock/clock.h"
+#include "os/files/files.h"
 
 namespace gps::ai {
 namespace {
@@ -83,7 +84,7 @@ std::string About(std::string what, const json::Value& arguments) {
     const std::string key = what.substr(at + 1, end - at - 1);
     const json::Value* given = json::At(arguments, key);
     std::string text = given ? TextOf(*given) : "";
-    if (key == "/path") text = text.substr(text.rfind('/') + 1);
+    if (key == "/path") text = os::NameOf(text);
     what.replace(at, end + 1 - at, text);
   }
   return what;

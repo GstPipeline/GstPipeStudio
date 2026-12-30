@@ -22,27 +22,16 @@
 #include <Qt>
 
 #include "forge/spec/spec.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
+using qtui::Title;
+using qtui::WordButton;
 std::string S(const QLineEdit* edit) {
   return edit->text().trimmed().toStdString();
-}
-
-QLabel* Title(const char* text) {
-  auto* title = new QLabel(text);
-  title->setObjectName("PaneTitle");
-  return title;
-}
-
-QToolButton* Button(const char* text, const char* name) {
-  auto* b = new QToolButton;
-  b->setText(text);
-  b->setObjectName(name);
-  b->setCursor(Qt::PointingHandCursor);
-  return b;
 }
 
 // In the order of the enumeration.
@@ -129,7 +118,7 @@ DefinitionForm::DefinitionForm(QWidget* parent)
   what->setWordWrap(true);
   column->addWidget(what);
   column->addLayout(properties_box_);
-  auto* add = Button("+ Add a property", "LinkButton");
+  auto* add = WordButton("+ Add a property", "LinkButton");
   add->setAccessibleName("Add a property");
   column->addWidget(add);
   column->addStretch();
@@ -143,8 +132,8 @@ DefinitionForm::DefinitionForm(QWidget* parent)
   layout->addWidget(scroll, 1);
   layout->addWidget(error_);
   auto* buttons = new QHBoxLayout;
-  auto* apply = Button("Apply", "Primary");
-  auto* leave = Button("Cancel", "BarButton");
+  auto* apply = WordButton("Apply", "Primary");
+  auto* leave = WordButton("Cancel", "BarButton");
   buttons->addWidget(apply);
   buttons->addWidget(leave);
   buttons->addStretch();
@@ -225,7 +214,7 @@ void DefinitionForm::AddProperty(const forge::Property& p) {
   row.max->setPlaceholderText("Most");
   auto* grid = new QGridLayout(card);
   grid->setContentsMargins(8, 8, 8, 8);
-  auto* remove = Button("×", "TabClose");
+  auto* remove = WordButton("×", "TabClose");
   remove->setToolTip("Remove this property");
   grid->addWidget(row.name, 0, 0, 1, 2);
   grid->addWidget(remove, 0, 2);

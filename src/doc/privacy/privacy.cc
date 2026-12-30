@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "model/graph/graph.h"
+#include "model/plan/plan.h"
+#include "utf8/utf8.h"
 
 namespace gps::doc {
 namespace {
@@ -34,14 +36,6 @@ bool Letter(char c) { return Alnum(c) && !Digit(c); }
 bool Small(char c) { return c >= 'a' && c <= 'z'; }
 bool InName(char c) { return Alnum(c) || c == '-' || c == '_'; }
 bool Quote(char c) { return c == '"' || c == '\''; }
-
-std::string Lower(std::string_view text) {
-  std::string out(text);
-  for (char& c : out) {
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  }
-  return out;
-}
 
 bool Has(std::string_view text, char what) {
   return text.find(what) != std::string_view::npos;
@@ -81,7 +75,7 @@ std::vector<std::string> WordsIn(std::string_view name) {
     if (next && !words.back().empty()) words.emplace_back();
     if (Alnum(name[i])) words.back() += name[i];
   }
-  for (std::string& w : words) w = Lower(w);
+  for (std::string& w : words) w = utf8::Lower(w);
   return words;
 }
 
@@ -105,7 +99,7 @@ bool IsSecret(std::string_view name) {
   static constexpr Words<5> kWhole{"user-id", "proxy-id", "streamid",
                                    "playpath", "conn"};
   const std::vector<std::string> words = WordsIn(name);
-  const std::string small = Lower(name);
+  const std::string small = utf8::Lower(name);
   return OneOf(kLast, words.back()) || OneOf(kWhole, Joined(words)) ||
          std::ranges::any_of(
              kWithin, [&small](std::string_view w) { return Has(small, w); }) ||
@@ -122,7 +116,7 @@ bool IsSecretInAddress(std::string_view name) {
                                   "code", "jwt",   "hmac",    "md5", "login"};
   static constexpr Words<7> kWhole{"loginuse", "account", "userid",   "uid",
                                    "cid",      "st",      "stream-id"};
-  const std::string small = Lower(name);
+  const std::string small = utf8::Lower(name);
   return OneOf(kWhole, small) || OneOf(kWhole, Joined(WordsIn(name))) ||
          std::ranges::any_of(
              kEnd,
@@ -245,7 +239,7 @@ void CleanAddresses(Cleaned& in) {
     std::size_t scheme = at;
     while (scheme > 0 && InName(text[scheme - 1])) --scheme;
     const std::string kind =
-        Lower(std::string_view(text).substr(scheme, at - scheme));
+        utf8::Lower(std::string_view(text).substr(scheme, at - scheme));
     at += 3;
     if (kind == "file") continue;
     std::string login;
@@ -398,7 +392,7 @@ std::string PropertyOfValue(std::string_view text, std::size_t name,
 // "Bearer abc", "Basic YWI6Y2Q=": how long the word behind it is.
 std::size_t LoginWord(std::string_view text, std::string_view name,
                       std::size_t at) {
-  const std::string small = Lower(name);
+  const std::string small = utf8::Lower(name);
   if (small != "bearer" && small != "basic") return 0;
   std::string_view word =
       text.substr(at, Next(text, " \t\r\n\"'<>,;\\", at) - at);
@@ -456,7 +450,7 @@ void CleanFields(Cleaned& in) {
       if (!IsSecret(secret)) secret.clear();
     }
     if (secret.empty() || SaysNothing(Bare(value))) continue;
-    const std::string small = Lower(name);
+    const std::string small = utf8::Lower(name);
     if (!QuoteAt(text, at) && !value.starts_with('(') && !in_address &&
         (small.ends_with("authorization") || small.ends_with("cookie"))) {
       end = Next(text, "\r\n", at);
@@ -592,6 +586,17 @@ std::size_t HomeFolderAt(std::string_view text, std::size_t at,
     if (end > homes.size()) return end;
   }
   return 0;
+}
+
+Shareable WithoutPrivate(const model::Plan& plan) {
+  model::Graph graph;
+  for (const model::Plan::Element& e : plan.elements) {
+    graph.Add(model::Graph::Element{e.name, e.factory, "", e.props, {}, {}});
+  }
+  for (const model::Plan::Link& l : plan.links) {
+    graph.Add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
+  }
+  return WithoutPrivate(graph);
 }
 
 }  // namespace gps::doc

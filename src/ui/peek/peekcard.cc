@@ -24,6 +24,7 @@
 #include "doc/peek/peek.h"
 #include "doc/trend/trend.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 #include "ui/canvas/canvas.h"
 
 namespace gps::ui {
@@ -40,7 +41,7 @@ constexpr double kCourseHigh = 34;
 constexpr double kRound = 9;
 constexpr int kBeside = 14;  // from the box
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 QFont Small() { return qtui::UiFont(qtui::kSmallSize); }
 QFont Words() { return qtui::UiFont(qtui::kWordsSize); }

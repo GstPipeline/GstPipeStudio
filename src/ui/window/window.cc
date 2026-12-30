@@ -59,6 +59,7 @@
 #include "qtui/splitter/splitter.h"
 #include "qtui/theme/icons.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 #include "ui/activity/activity.h"
 #include "ui/aiguest/aiguest.h"
 #include "ui/canvas/canvas.h"
@@ -93,7 +94,7 @@ constexpr int kAiName = 40;             // letters of a client's name
 constexpr std::size_t kRecent = 8;      // files of File > Open Recent
 constexpr std::size_t kActivity = 200;  // things AI clients did, listed
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 // What is being typed counts, though Enter was not pressed: a shortcut or a
 // button of the top bar does not take the keyboard from it.

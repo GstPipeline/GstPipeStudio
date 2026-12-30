@@ -59,8 +59,6 @@ class CodeView : public QPlainTextEdit {
   void SetDim();  // not the reader's to change: in one quiet colour
   // The cursor at this place, which is then seen; column from 1.
   void GoTo(int line, int column = 1);
-  // These lines after the cursor's, indented as what follows it would be.
-  void InsertAfterLine(const std::string& lines);
   // Another word in place of the one there.
   void ReplaceWord(int line, int column, const std::string& word);
   // As tall as its text, scrolled by what holds it.

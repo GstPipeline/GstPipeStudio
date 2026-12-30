@@ -16,11 +16,12 @@
 
 #include "engine/api/api.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 constexpr int kMargin = 10;
 constexpr int kMaxLines = 5000;  // a long run keeps its last ones

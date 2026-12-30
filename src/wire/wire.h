@@ -306,12 +306,6 @@ std::string ToJson(const Request& request);
 std::optional<Request> RequestOf(
     const std::string& line);  // nullopt: not a request
 
-// ---- a plan on its own, as the programs' own text (a packaged pipeline
-// carries one)
-std::string ToJson(const model::Plan& plan);
-std::optional<model::Plan> PlanOf(
-    const std::string& json);  // nullopt: not an object
-
 std::string LogLine(const std::string& text);                 // {"log":..}
 std::string SampleLine(const engine::MetricsSample& sample);  // {"sample":..}
 std::string ErrorLine(

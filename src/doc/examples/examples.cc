@@ -51,7 +51,7 @@ Example ExampleOf(const std::string& path, std::string_view text) {
   e.path = path;
   const auto blocks = BlocksOf(text);
   if (blocks.empty()) {
-    e.title = path.substr(path.rfind('/') + 1);
+    e.title = os::NameOf(path);
     if (e.title.ends_with(kSuffix)) {
       e.title.resize(e.title.size() - std::string_view(kSuffix).size());
     }

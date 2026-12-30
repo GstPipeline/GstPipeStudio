@@ -27,6 +27,7 @@
 #include "model/factoryfilter/factoryfilter.h"
 #include "os/cli/cli.h"
 #include "os/places/places.h"
+#include "programs/refusal/refusal.h"
 #include "wire/wire.h"
 
 namespace {
@@ -179,12 +180,6 @@ std::string Usage() {
   return text;
 }
 
-int UsageError(os::JsonOut& out, const std::string& message) {
-  std::fprintf(stderr, "%s\n", message.c_str());
-  out.Line(wire::ToJson(wire::ErrorReply{message}));
-  return 2;
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -201,13 +196,13 @@ int main(int argc, char** argv) {
     return 1;
   }
   const Arguments args(argv + 1, argv + argc);
-  if (args.empty()) return UsageError(out, Usage());
+  if (args.empty()) return gps::programs::Usage(out, Usage());
   const auto command =
       std::find_if(std::begin(kCommands), std::end(kCommands),
                    [&](const Command& c) { return args.front() == c.name; });
   if (command == std::end(kCommands) || !command->accepts(args)) {
-    return UsageError(out,
-                      "unknown command or missing argument: " + args.front());
+    return gps::programs::Usage(
+        out, "unknown command or missing argument: " + args.front());
   }
   // The user's own elements; a file asked about is looked at alone.
   if (args.front() != "plugin-file") {

@@ -87,14 +87,10 @@ int main(int argc, char** argv) {
   view.Light(1, 2);
   GPS_CHECK_EQ(view.extraSelections().size(), 3);
 
-  std::puts("-- a word replaced, lines put after the cursor's");
+  std::puts("-- a word replaced");
   view.ShowCode("on frame(f):\n    n = amoun + 1\n");
   view.ReplaceWord(2, 9, "amount");
-  view.GoTo(1);
-  view.InsertAfterLine("if n > 0:\n    pass");
-  GPS_CHECK_EQ(view.Code(),
-               std::string("on frame(f):\n    if n > 0:\n        pass\n"
-                           "    n = amount + 1\n"));
+  GPS_CHECK_EQ(view.Code(), std::string("on frame(f):\n    n = amount + 1\n"));
 
   std::puts("-- another theme colours the text anew: not an edit");
   const int before = edits;

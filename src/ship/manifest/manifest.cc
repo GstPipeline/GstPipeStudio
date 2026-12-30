@@ -16,12 +16,6 @@ namespace {
 constexpr Param::Type kTypes[] = {Param::Type::kString, Param::Type::kBool,
                                   Param::Type::kInt64, Param::Type::kDouble};
 
-// A text member of an object, "" when it has none.
-std::string Text(const json::Value& object, const char* key) {
-  const json::Value* v = object.Find(key);
-  return v && v->type == json::Value::Type::kString ? v->text : "";
-}
-
 const std::vector<json::Value>& Items(const json::Value& object,
                                       const char* key) {
   static const std::vector<json::Value> kNone;
@@ -54,10 +48,6 @@ std::string Dependencies(const PackageDependencies& deps) {
   w.End().Key("files").BeginArray();
   for (const auto& file : deps.files) w.String(file);
   return w.End().End().str();
-}
-
-std::string Dependencies(const std::set<std::string>& factories) {
-  return Dependencies(PackageDependencies{factories, {}, {}, false});
 }
 
 std::optional<PackageDependencies> DependenciesOf(const std::string& json) {
@@ -130,21 +120,25 @@ std::string ToJson(const Manifest& m) {
 
 std::optional<Manifest> ManifestOf(const std::string& json) {
   const auto v = json::Parse(json);
-  if (!v || Text(*v, "name").empty()) return std::nullopt;
-  Manifest m{
-      Text(*v, "name"), Text(*v, "version"), Text(*v, "description"), {}, {}};
+  if (!v || json::Text(*v, "name").empty()) return std::nullopt;
+  Manifest m{json::Text(*v, "name"),
+             json::Text(*v, "version"),
+             json::Text(*v, "description"),
+             {},
+             {}};
   for (const json::Value& p : Items(*v, "params")) {
-    Param param{Text(p, "name"), Text(p, "element"), Text(p, "property"),
-                Text(p, "default")};
+    Param param{json::Text(p, "name"), json::Text(p, "element"),
+                json::Text(p, "property"), json::Text(p, "default")};
     for (Param::Type t : kTypes) {
-      if (Text(p, "type") == NameOf(t)) param.type = t;
+      if (json::Text(p, "type") == NameOf(t)) param.type = t;
     }
     m.params.push_back(std::move(param));
   }
   for (const json::Value& p : Items(*v, "ports")) {
     const json::Value* is_src = p.Find("isSrc");
-    m.ports.push_back({Text(p, "name"), Text(p, "element"), Text(p, "pad"),
-                       is_src && is_src->boolean, Text(p, "caps")});
+    m.ports.push_back({json::Text(p, "name"), json::Text(p, "element"),
+                       json::Text(p, "pad"), is_src && is_src->boolean,
+                       json::Text(p, "caps")});
   }
   return m;
 }

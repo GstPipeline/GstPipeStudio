@@ -27,9 +27,6 @@ const char* const kModule = "module";
 const char* const kRecord = ".build-status.json";
 constexpr size_t kOutputKept = 256 * 1024;  // of a build's output, the end
 
-std::string NameOf(const std::string& path) {
-  return path.substr(path.find_last_of('/') + 1);
-}
 bool ModuleNameValid(const std::string& name) {
   static const std::regex kValid("libgst[a-zA-Z0-9_]+\\.so");
   return std::regex_match(name, kValid);
@@ -96,9 +93,8 @@ std::variant<Manifest, std::string> ManifestIn(const std::string& folder) {
 Build RecordIn(const std::string& folder) {
   const auto text = os::ReadFile(folder + "/" + kRecord);
   const auto object = text ? json::Parse(*text) : std::nullopt;
-  auto member = [&](const char* key) {
-    const json::Value* v = object ? object->Find(key) : nullptr;
-    return v && v->type == json::Value::Type::kString ? v->text : std::string();
+  const auto member = [&object](const char* key) {
+    return object ? json::Text(*object, key) : "";
   };
   return {member("fingerprint"), member("module"), member("error"),
           member("output")};
@@ -138,7 +134,7 @@ std::string Binaries(const std::string& root) { return root + "/.bin"; }
 std::optional<Entry> Store::EntryIn(const std::string& folder) const {
   auto read = ManifestIn(folder);
   const auto* manifest = std::get_if<Manifest>(&read);
-  if (!manifest || manifest->spec.id != NameOf(folder) ||
+  if (!manifest || manifest->spec.id != os::NameOf(folder) ||
       !ModuleNameValid(manifest->module)) {
     return std::nullopt;
   }
@@ -185,7 +181,7 @@ std::vector<Entry> Store::List() const {
 
 std::optional<Entry> Store::Find(const std::string& id) const {
   for (const std::string& folder : os::FoldersIn(root_)) {
-    if (NameOf(folder) == id) return EntryIn(folder);
+    if (os::NameOf(folder) == id) return EntryIn(folder);
   }
   return std::nullopt;
 }
@@ -404,7 +400,7 @@ std::optional<std::string> Store::AddFolder(const Spec& spec,
 }
 
 std::optional<std::string> Store::ModuleProblem(const std::string& file) const {
-  const std::string module = NameOf(file);
+  const std::string module = os::NameOf(file);
   if (!ModuleNameValid(module)) {
     return "Choose a GStreamer module named libgst<name>.so.";
   }
@@ -422,14 +418,14 @@ std::optional<std::string> Store::AddModule(const std::vector<Spec>& specs,
   std::optional<std::string> why;
   std::vector<std::string> made;
   for (const Spec& spec : specs) {
-    why = Make(spec, NameOf(file),
+    why = Make(spec, os::NameOf(file),
                [](const std::string&) -> std::optional<std::string> {
                  return std::nullopt;
                });
     if (why) break;
     made.push_back(FolderOf(spec.id));
   }
-  if (!why) why = Install(NameOf(file), *bytes);
+  if (!why) why = Install(os::NameOf(file), *bytes);
   if (why) {
     for (const std::string& folder : made) os::Remove(folder);
   }

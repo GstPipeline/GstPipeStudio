@@ -26,6 +26,7 @@
 #include "qtui/background/background.h"
 #include "qtui/theme/icons.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 #include "ui/document/document.h"
 #include "ui/editflow/editflow.h"
 #include "ui/elementlist/elementlist.h"
@@ -35,7 +36,7 @@
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 PaletteEntry EntryOf(QAction* action, const QString& text) {
   const QString tip = action->toolTip();

@@ -22,18 +22,6 @@ constexpr std::string_view kIndent = "        ";
 constexpr std::string_view kNote =
     "// The C++ below is made from the script above: change the script.";
 
-std::vector<std::string_view> Lines(std::string_view text) {
-  std::vector<std::string_view> lines;
-  size_t from = 0;
-  while (from < text.size()) {
-    size_t end = text.find('\n', from);
-    if (end == std::string_view::npos) end = text.size();
-    lines.push_back(text.substr(from, end - from));
-    from = end + 1;
-  }
-  return lines;
-}
-
 }  // namespace
 
 bool CompiledScript::Ok() const {
@@ -68,7 +56,7 @@ std::string StarterScript(const Spec& spec) {
 
 std::optional<std::string> ScriptIn(std::string_view hole) {
   std::optional<std::string> script;
-  for (std::string_view line : Lines(hole)) {
+  for (std::string_view line : script::LinesOf(hole)) {
     const size_t at = line.find_first_not_of(' ');
     if (at == std::string_view::npos ||
         line.substr(at, kMark.size()) != kMark) {
@@ -84,8 +72,7 @@ std::optional<std::string> ScriptIn(std::string_view hole) {
 
 std::string HoleWith(std::string_view script, const std::string& cpp) {
   std::string hole;
-  for (std::string_view line : Lines(script)) {
-    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+  for (std::string_view line : script::LinesOf(script)) {
     hole += std::string(kIndent) + std::string(kMark) +
             (line.empty() ? "" : " " + std::string(line)) + "\n";
   }
@@ -95,7 +82,7 @@ std::string HoleWith(std::string_view script, const std::string& cpp) {
 int ScriptLineOf(const Spec& spec, std::string_view hole, int hole_line) {
   const auto script = ScriptIn(hole);
   if (!script || hole_line < 1) return 0;
-  const int written = static_cast<int>(Lines(*script).size());
+  const int written = static_cast<int>(script::LinesOf(*script).size());
   if (hole_line <= written) return hole_line;
   const CompiledScript compiled = CompileScript(spec, *script);
   const int at = hole_line - written - 2;  // past the note

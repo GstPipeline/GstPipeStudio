@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "forge/script/tests/altered.h"
-#include "forge/script/tree.h"
 #include "forge/spec/spec.h"
 #include "testing/check.h"
 
@@ -114,9 +113,6 @@ void Lists() {
   GPS_CHECK(Contains(c.cpp, "gps::elem::listAdd(seen, o.label);"));
   GPS_CHECK(std::find(c.includes.begin(), c.includes.end(),
                       "<gps_elem/lists.h>") != c.includes.end());
-  std::vector<gps::forge::ScriptProblem> problems;
-  const auto tree = gps::forge::script::ParseScript(script, problems);
-  GPS_CHECK_EQ(gps::forge::script::PrintScript(tree), script);
 
   const std::string a = "a = [1]\n";
   GPS_CHECK(Contains(Why("    print(a)\n", "a = []\n"), "nothing is ever put"));
@@ -668,49 +664,8 @@ int main() {
                  "0 > 0 or 0 > 0|not 0 > 0|True|False|");
   }
 
-  std::puts("-- a tree written back: the same script, its comments kept");
+  std::puts("-- its comments come along into the C++");
   {
-    namespace sc = gps::forge::script;
-    auto again = [](const std::string& text) {
-      std::vector<gps::forge::ScriptProblem> problems;
-      const sc::Tree tree = sc::ParseScript(text, problems);
-      return problems.empty() ? sc::PrintScript(tree) : "problems";
-    };
-    const std::string canonical =
-        "# brightens the picture\n"
-        "on frame(f):  # every frame\n"
-        "    # the light part\n"
-        "    n = (amount + 1) * 2 - (3 - 1)\n"
-        "    if not (n > 3 and n < 9) or n == -(n // 2):\n"
-        "        print(\"a \\\"b\\\"\\n\", n % 3, f.width)\n"
-        "    elif n >= 4:\n"
-        "        pass  # nothing\n"
-        "    else:\n"
-        "        cpp:\n"
-        "            if (n) {\n"
-        "\n"
-        "              n = 0;  # not a comment of the script\n"
-        "            }\n"
-        "        # the end of else\n"
-        "    for p in f.pixels():\n"
-        "        p.r = clamp(p.r + n, 0, 255)\n"
-        "    while n > 0:\n"
-        "        n -= 1.5e2\n"
-        "        break\n"
-        "# after\n";
-    GPS_CHECK_EQ(again(canonical), canonical);
-    const std::string own =
-        "# how many came\ncount = 0  # so far\nlight = -1.5\n\n"
-        "# half of it\ndef half(x, y):  # both\n    return x / 2  # so\n\n"
-        "def none():\n    return\n\non frame(f):\n    none()\n";
-    GPS_CHECK_EQ(again(own), own);
-    GPS_CHECK_EQ(again("on frame(f):\n  x=1+2   #hi\n  y=( x )\n"),
-                 "on frame(f):\n    x = 1 + 2  # hi\n    y = x\n");
-    sc::Tree empty;
-    empty.tops.emplace_back();
-    empty.tops[0].name = "frame";
-    empty.tops[0].params = {"f"};
-    GPS_CHECK_EQ(sc::PrintScript(empty), "on frame(f):\n    pass\n");
     const CompiledScript c = CompileScript(
         Filter(),
         "on frame(f):\n    # light\n    n = 1  # one\\\n    pass  # x\n");

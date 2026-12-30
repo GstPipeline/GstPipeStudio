@@ -25,6 +25,8 @@
 #include <utility>
 #include <vector>
 
+#include "os/files/files.h"
+
 namespace gps::os {
 namespace {
 
@@ -80,10 +82,6 @@ std::string Program() {
   char path[4096];
   const ssize_t n = readlink("/proc/self/exe", path, sizeof path);
   return {path, n > 0 ? static_cast<size_t>(n) : 0};
-}
-
-std::string NameOf(const std::string& path) {
-  return path.substr(path.find_last_of('/') + 1);
 }
 
 // The first characters of a UTF-8 text.

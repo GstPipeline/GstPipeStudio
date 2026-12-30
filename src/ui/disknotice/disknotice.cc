@@ -13,6 +13,7 @@
 #include <QString>
 
 #include "doc/session/session.h"
+#include "os/files/files.h"
 #include "qtui/filewatch/filewatch.h"
 
 namespace gps::ui {
@@ -72,7 +73,7 @@ void DiskNotice::Look() {
   waiting_ = !can_take_();
   if (waiting_) return;
   const bool modified = session_.modified();
-  const std::string name = file_.substr(file_.rfind('/') + 1);
+  const std::string name = os::NameOf(file_);
   switch (session_.CheckDisk()) {
     case doc::OnDisk::kSame:
       hide();

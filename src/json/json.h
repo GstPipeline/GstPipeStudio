@@ -63,6 +63,9 @@ struct Value {
       const;  // nullptr when the object has no such member
 };
 
+// A member that is a text; "" when there is none.
+std::string Text(const Value& object, const std::string& key);
+
 // nullopt when the text is not exactly one JSON value (at most 64 levels deep).
 std::optional<Value> Parse(const std::string& text);
 // The value a JSON pointer ("/hooks/0/body", from all) names; nullptr when

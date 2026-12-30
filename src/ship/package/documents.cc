@@ -8,7 +8,6 @@
 
 #include "doc/privacy/privacy.h"
 #include "model/graph/graph.h"
-#include "model/plan/plan.h"
 #include "ship/manifest/manifest.h"
 
 namespace gps::ship {
@@ -32,17 +31,6 @@ std::string Row(const std::vector<std::string>& cells) {
 }
 
 }  // namespace
-
-doc::Shareable ShownOf(const model::Plan& plan) {
-  model::Graph graph;
-  for (const model::Plan::Element& e : plan.elements) {
-    graph.Add(model::Graph::Element{e.name, e.factory, "", e.props, {}, {}});
-  }
-  for (const model::Plan::Link& l : plan.links) {
-    graph.Add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
-  }
-  return doc::WithoutPrivate(graph);
-}
 
 Manifest VisibleManifest(Manifest m, const doc::Shareable& shown) {
   for (Param& p : m.params) {

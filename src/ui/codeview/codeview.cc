@@ -41,11 +41,12 @@
 #include <Qt>
 
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 bool IsLetter(QChar c) { return c.isLetter() || c == '_'; }
 bool IsWord(QChar c) { return c.isLetterOrNumber() || c == '_'; }
@@ -299,22 +300,6 @@ void CodeView::GoTo(int line, int column) {
   QTextCursor cursor(block);
   cursor.setPosition(block.position() +
                      std::clamp(column - 1, 0, block.length() - 1));
-  setTextCursor(cursor);
-  ensureCursorVisible();
-}
-
-void CodeView::InsertAfterLine(const std::string& lines) {
-  QTextCursor cursor = textCursor();
-  const QString line = cursor.block().text();
-  int indent = 0;
-  while (indent < line.size() && line[indent] == ' ') ++indent;
-  if (line.trimmed().endsWith(':')) indent += 4;
-  QString text;
-  for (const QString& l : Q(lines).split('\n')) {
-    if (!l.isEmpty()) text += "\n" + QString(indent, ' ') + l;
-  }
-  cursor.movePosition(QTextCursor::EndOfBlock);
-  cursor.insertText(text);
   setTextCursor(cursor);
   ensureCursorVisible();
 }

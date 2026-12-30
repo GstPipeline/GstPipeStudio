@@ -26,12 +26,14 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
-#include "wire/wire.h"
+#include "programs/refusal/refusal.h"
 
 namespace {
 
 namespace doc = gps::doc;
 namespace os = gps::os;
+using gps::programs::Failed;
+using gps::programs::Usage;
 
 const char* const kHelp = R"(Usage: gps-project <command> ...
 
@@ -54,24 +56,6 @@ const char* const kUsage =
     "gps-project new <folder> | add <folder> <name> | remove <pipeline.conf> "
     "| show <folder | file.gpsproj> | record "
     "<pipeline.conf> | forget <pipeline.conf> | list | using <template>";
-
-int Usage(os::JsonOut& out, const std::string& message) {
-  std::fprintf(stderr, "%s\n", message.c_str());
-  out.Line(gps::wire::ToJson(gps::wire::ErrorReply{message}));
-  return 2;
-}
-
-int Failed(os::JsonOut& out, const std::string& message) {
-  gps::json::Writer w;
-  out.Line(w.BeginObject()
-               .Key("ok")
-               .Boolean(false)
-               .Key("error")
-               .String(message)
-               .End()
-               .str());
-  return 1;
-}
 
 void Used(gps::json::Writer& w, const doc::TemplatesUsed& used) {
   w.BeginObject();

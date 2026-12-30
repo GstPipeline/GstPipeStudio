@@ -3,7 +3,6 @@
 #include "ui/elementlist/elementlist.h"
 
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <QAbstractItemView>
@@ -35,6 +34,7 @@
 #include "qtui/rows/rows.h"
 #include "qtui/searchfield/searchfield.h"
 #include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {
@@ -43,9 +43,7 @@ namespace {
 constexpr int kNameRole = Qt::UserRole;          // the factory or template
 constexpr int kTemplateRole = Qt::UserRole + 1;  // true: a template
 
-QString Q(std::string_view text) {
-  return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
-}
+using qtui::Q;
 
 qtui::Dragged Of(const QListWidgetItem& item) {
   return {item.data(kNameRole).toString().toStdString(),

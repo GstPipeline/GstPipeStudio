@@ -18,6 +18,7 @@
 #include <Qt>
 
 #include "qtui/splitter/splitter.h"
+#include "qtui/words/words.h"
 #include "ship/native/native.h"
 #include "ui/codeview/codeview.h"
 #include "ui/panes/doorlist.h"
@@ -27,7 +28,7 @@ namespace {
 
 constexpr int kDoors = 280;  // the list's width, to begin with
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 QToolButton* Button(const QString& text, const QString& tip, bool checkable) {
   auto* button = new QToolButton;

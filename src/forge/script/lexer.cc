@@ -27,20 +27,6 @@ bool IsNameStart(char c) {
 }
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
 
-std::vector<std::string_view> Lines(std::string_view text) {
-  std::vector<std::string_view> lines;
-  size_t from = 0;
-  while (from < text.size()) {
-    size_t end = text.find('\n', from);
-    if (end == std::string_view::npos) end = text.size();
-    std::string_view line = text.substr(from, end - from);
-    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-    lines.push_back(line);
-    from = end + 1;
-  }
-  return lines;
-}
-
 int IndentOf(std::string_view line) {
   int n = 0;
   while (static_cast<size_t>(n) < line.size() && line[n] == ' ') ++n;
@@ -59,7 +45,7 @@ class Lexer {
  public:
   Lexer(std::string_view script, std::vector<ScriptProblem>& problems,
         std::vector<Comment>* comments)
-      : lines_(Lines(script)), problems_(problems), comments_(comments) {}
+      : lines_(LinesOf(script)), problems_(problems), comments_(comments) {}
 
   std::vector<Token> Run() {
     std::vector<int> indents{0};
@@ -264,6 +250,20 @@ class Lexer {
 };
 
 }  // namespace
+
+std::vector<std::string_view> LinesOf(std::string_view text) {
+  std::vector<std::string_view> lines;
+  size_t from = 0;
+  while (from < text.size()) {
+    size_t end = text.find('\n', from);
+    if (end == std::string_view::npos) end = text.size();
+    std::string_view line = text.substr(from, end - from);
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    lines.push_back(line);
+    from = end + 1;
+  }
+  return lines;
+}
 
 std::vector<Token> Lex(std::string_view script,
                        std::vector<ScriptProblem>& problems,

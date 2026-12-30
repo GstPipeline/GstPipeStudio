@@ -27,6 +27,8 @@ std::optional<std::string> WriteFileAtomic(const std::string& path,
 std::string SafeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".
 std::string FolderOf(const std::string& path);
+// The last part of a path: "a/b.conf" -> "b.conf", "b.conf" -> "b.conf".
+std::string NameOf(const std::string& path);
 // The path from the root, without ".", ".." and a slash at the end; nothing
 // needs to be there. "" stays "".
 std::string AbsolutePath(const std::string& path);

@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 #include <variant>
-#include <vector>
 
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
@@ -18,6 +17,7 @@
 #include "engine/api/api.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
+#include "os/files/files.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
@@ -26,10 +26,6 @@ namespace {
 using doc::Why;
 
 Answer No(const std::string& why) { return {why, false}; }
-
-bool IsEmpty(const model::Graph& g) {
-  return g.elements().empty() && g.templates().empty();
-}
 
 // What to know of the file; nullptr: nothing.
 const char* DiskNote(doc::OnDisk disk) {
@@ -138,7 +134,7 @@ Answer EditPipeline(const Studio& studio, const json::Value& arguments,
 
 Answer ValidatePipeline(const Studio& studio, const json::Value&,
                         const Stop& stop) {
-  if (IsEmpty(studio.session.graph())) {
+  if (studio.session.graph().empty()) {
     return {
         R"({"status":"empty","message":"Pipeline is empty","complete":false,"diagnostics":[],"pads":[]})"};
   }
@@ -185,7 +181,7 @@ Answer SavePipeline(const Studio& studio, const json::Value& arguments,
   const std::string& file = studio.session.path();
   json::Writer w;
   return {w.BeginObject().Key("path").String(file).End().str(), true,
-          "saved " + file.substr(file.rfind('/') + 1)};
+          "saved " + os::NameOf(file)};
 }
 
 }  // namespace gps::ai

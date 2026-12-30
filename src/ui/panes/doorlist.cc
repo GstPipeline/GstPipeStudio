@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 #include "ui/panes/doorlist.h"
 
-#include <string>
 #include <vector>
 
 #include <QFrame>
@@ -15,12 +14,13 @@
 #include <QWidget>
 #include <Qt>
 
+#include "qtui/words/words.h"
 #include "ship/native/native.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 QLabel* Words(const QString& text, const char* look) {
   auto* words = new QLabel(text);

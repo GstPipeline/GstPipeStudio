@@ -53,6 +53,7 @@ class Graph {
   const std::vector<Expose>& exposed() const { return exposed_; }
   const std::vector<Template>& templates() const { return templates_; }
   const Element* Find(const std::string& name) const;
+  bool empty() const { return elements_.empty() && templates_.empty(); }
   bool Holds(const std::string& copy) const;  // elements, or other copies
   bool IsReference(
       const Template& copy) const;  // it holds nothing: its content is in its

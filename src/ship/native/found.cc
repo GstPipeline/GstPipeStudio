@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include "ship/native/found.h"
 
-#include <cstddef>
 #include <string>
 #include <vector>
+
+#include "ship/native/blanks.h"
 
 namespace gps::ship {
 namespace {
@@ -245,15 +246,6 @@ if(EXISTS "${DEEPSTREAM}/sources/includes/gstnvdsmeta.h")
 endif()
 )cmake";
 
-std::string Replaced(std::string text, const std::string& from,
-                     const std::string& to) {
-  for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos;
-       at += to.size()) {
-    text.replace(at, from.size(), to);
-  }
-  return text;
-}
-
 // Names of elements: nothing in them needs an escape.
 std::string Listed(const std::vector<std::string>& elements) {
   std::string all;
@@ -263,34 +255,33 @@ std::string Listed(const std::vector<std::string>& elements) {
   return all;
 }
 
-std::string Filled(const char* text, const Finding& finding,
-                   const std::string& elements) {
+std::string About(const Finding& finding, const char* text,
+                  const std::string& elements) {
   std::string where;
   for (const std::string& e : finding.elements) {
     where += (where.empty() ? "" : " and ") + e;
   }
   const std::string after = "It hears what comes out of " + where +
                             "; name another element to hear it there.";
-  return Replaced(
-      Replaced(Replaced(text, "@AFTER@", after), "@NAME@", finding.name),
-      "@ELEMENTS@", elements);
+  return Filled(Filled(Filled(text, "@AFTER@", after), "@NAME@", finding.name),
+                "@ELEMENTS@", elements);
 }
 
 }  // namespace
 
 FoundText FoundInPython(const Finding& finding) {
   return {kPythonAround,
-          Filled(kPythonMember, finding, "[" + Listed(finding.elements) + "]"),
+          About(finding, kPythonMember, "[" + Listed(finding.elements) + "]"),
           kPythonReader};
 }
 
 FoundText FoundInCpp(const Finding& finding, const std::string& class_name) {
-  return {kCppAround, Filled(kCppMember, finding, Listed(finding.elements)),
-          Replaced(Filled(kCppReader, finding, ""), "@CLASS@", class_name)};
+  return {kCppAround, About(finding, kCppMember, Listed(finding.elements)),
+          Filled(About(finding, kCppReader, ""), "@CLASS@", class_name)};
 }
 
 std::string FoundInCMake(const std::string& program) {
-  return Replaced(kCMake, "@PROGRAM@", program);
+  return Filled(kCMake, "@PROGRAM@", program);
 }
 
 }  // namespace gps::ship

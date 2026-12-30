@@ -174,6 +174,10 @@ std::string FolderOf(const std::string& path) {
                                     : path.substr(0, slash);
 }
 
+std::string NameOf(const std::string& path) {
+  return path.substr(path.rfind('/') + 1);
+}
+
 std::string AbsolutePath(const std::string& path) {
   if (path.empty()) return "";
   std::string full = path;
@@ -268,7 +272,7 @@ std::optional<std::string> MoveToTrash(const std::string& path,
   for (const char* part : {"/files", "/info"}) {
     if (auto why = MakeFolder(trash + part)) return why;
   }
-  const std::string base = full.substr(full.rfind('/') + 1);
+  const std::string base = NameOf(full);
   std::string name = base;
   for (int n = 2; Exists(trash + "/files/" + name) ||
                   Exists(trash + "/info/" + name + ".trashinfo");

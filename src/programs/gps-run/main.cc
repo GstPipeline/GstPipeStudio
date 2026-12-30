@@ -19,12 +19,13 @@
 #include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
-#include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "programs/refusal/refusal.h"
+#include "programs/start/start.h"
 #include "programs/target/target.h"
 #include "wire/wire.h"
 
@@ -32,13 +33,13 @@ namespace {
 
 namespace doc = gps::doc;
 namespace engine = gps::engine;
-namespace forge = gps::forge;
 namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
 using gps::programs::Target;
 using gps::programs::TargetOf;
+using gps::programs::Usage;
 using gps::programs::Values;
 
 const char* const kHelp =
@@ -63,12 +64,6 @@ pipeline, 2 wrong arguments or a file that cannot be read, 3 it is not complete.
 const char* const kUsage =
     "gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms N] "
     "[--json]";
-
-int Usage(os::JsonOut& out, const std::string& message) {
-  out.Log(message);
-  out.Line(out.ForPerson() ? message : wire::ToJson(wire::ErrorReply{message}));
-  return 2;
-}
 
 std::string Words(const os::JsonOut& out, const engine::RunResult& result) {
   return out.ForPerson() ? doc::Said(result) : wire::ToJson(result);
@@ -116,13 +111,7 @@ struct Logged : engine::RunObserver {
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out(&argc, argv);
-  std::string why;
-  if (!gst::Init(&argc, &argv, &why)) {
-    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
-    return 2;
-  }
-  gst::NameWindows("GstPipeStudio");
-  gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
+  if (!gps::programs::StartGStreamer(&argc, &argv)) return 2;
 
   auto words = TargetOf({argv + 1, argv + argc}, Values::kTaken, kUsage);
   if (const auto* bad = std::get_if<std::string>(&words)) {

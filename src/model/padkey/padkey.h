@@ -50,6 +50,10 @@ struct SinkPadKey {
   }
 };
 
+// What an element may be called: letters, digits and '_'. A '.' parts it from
+// its pad.
+bool IsElementName(const std::string& name);
+
 // The pad part as written in a .conf file: "src" or "src_%u#0".
 std::string PadText(const SrcPadKey& key);
 // Reads PadText(); nullopt for an empty text.

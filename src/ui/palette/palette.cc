@@ -26,6 +26,7 @@
 #include "model/stock/stock.h"
 #include "qtui/rows/rows.h"
 #include "qtui/searchfield/searchfield.h"
+#include "qtui/words/words.h"
 #include "search/search.h"
 #include "ui/look/look.h"
 
@@ -37,7 +38,7 @@ constexpr int kTop = 56;    // under the top bar
 constexpr int kShown = 10;  // rows before it scrolls
 constexpr int kMost = 100;  // rows; who wants another types on
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 }  // namespace
 

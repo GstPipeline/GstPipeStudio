@@ -8,6 +8,7 @@
 #include "cppliteral/cppliteral.h"
 #include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
+#include "ship/native/blanks.h"
 #include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
@@ -504,21 +505,12 @@ const char* const kListening = R"cpp(
   std::string error_;
 )cpp";
 
-std::string Replaced(std::string text, const std::string& from,
-                     const std::string& to) {
-  for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos;
-       at += to.size()) {
-    text.replace(at, from.size(), to);
-  }
-  return text;
-}
-
 std::string BesideText(const Outline& o) {
-  return Replaced(
-      Replaced(kBeside, "@WHERE@",
-               o.elsewhere.empty()
-                   ? "it lies beside this one"
-                   : "beside this one, or where the pipeline was drawn"),
+  return Filled(
+      Filled(kBeside, "@WHERE@",
+             o.elsewhere.empty()
+                 ? "it lies beside this one"
+                 : "beside this one, or where the pipeline was drawn"),
       "@ELSEWHERE@",
       o.elsewhere.empty() ? ""
                           : ",\n                                     " +
@@ -594,7 +586,7 @@ std::string HeaderText(const Outline& o) {
   }
   if (o.cameras) {
     t += "  // ---- cameras\n\n" +
-         Replaced(kCameras, "@ROOM@", RoomText(*o.cameras)) + "\n";
+         Filled(kCameras, "@ROOM@", RoomText(*o.cameras)) + "\n";
   }
   if (o.finding) {
     t += "  // ---- what the models found\n\n" + found.member + "\n";
@@ -612,13 +604,12 @@ std::string HeaderText(const Outline& o) {
     t += "  // ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Replaced(
-      Replaced(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : ""),
-      "@DOOR@", finds_door ? "    find_door();\n" : "");
-  if (late) t += Replaced(kLate, "@CLASS@", o.class_name);
+  t += Filled(Filled(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : ""),
+              "@DOOR@", finds_door ? "    find_door();\n" : "");
+  if (late) t += Filled(kLate, "@CLASS@", o.class_name);
   if (o.cameras) {
-    t += Replaced(kCameraMachinery + std::string(finds_door ? kFindDoor : ""),
-                  "@CAMERAS@", CppLiteral(o.cameras->element));
+    t += Filled(kCameraMachinery + std::string(finds_door ? kFindDoor : ""),
+                "@CAMERAS@", CppLiteral(o.cameras->element));
   }
   if (o.files) t += BesideText(o);
   t += found.reader + kListening;

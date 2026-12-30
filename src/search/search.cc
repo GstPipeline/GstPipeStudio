@@ -10,16 +10,10 @@
 #include <string>
 #include <string_view>
 
+#include "utf8/utf8.h"
+
 namespace gps::search {
 namespace {
-
-std::string Lower(std::string_view text) {
-  std::string out(text);
-  for (char& c : out) {
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  }
-  return out;
-}
 
 // Letters, digits and blanks alone: "H.264" is found by h264, and the other way
 // round.
@@ -71,17 +65,17 @@ std::optional<int> RankOf(const std::string& name, const std::string& words,
 }  // namespace
 
 Typed::Typed(std::string_view text) {
-  std::istringstream in(Lower(text));
+  std::istringstream in(utf8::Lower(text));
   std::string word;
   while (in >> word) text_ += (text_.empty() ? "" : " ") + word;
 }
 
 std::optional<int> Typed::Rank(const Thing& thing) const {
   if (text_.empty()) return 0;
-  const std::string name = Lower(thing.name);
+  const std::string name = utf8::Lower(thing.name);
   if (name == text_) return 0;
-  const std::string words = Lower(thing.words);
-  const std::string about = Lower(thing.about);
+  const std::string words = utf8::Lower(thing.words);
+  const std::string about = utf8::Lower(thing.about);
   int worst = 0;
   std::istringstream in(text_);
   std::string word;

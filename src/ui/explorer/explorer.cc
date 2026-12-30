@@ -31,6 +31,7 @@
 #include "qtui/prompt/prompt.h"
 #include "qtui/rows/rows.h"
 #include "qtui/theme/icons.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
@@ -39,15 +40,11 @@ constexpr int kPathRole = Qt::UserRole;
 constexpr int kTemplateRole = Qt::UserRole + 1;
 constexpr int kSettleMs = 150;
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
-
-std::string NameOf(const std::string& path) {
-  return path.substr(path.rfind('/') + 1);
-}
+using qtui::Q;
 
 // "cam.conf" as "cam".
 QString Bare(const std::string& path) {
-  const std::string name = NameOf(path);
+  const std::string name = os::NameOf(path);
   return Q(name.substr(0, name.rfind('.')));
 }
 
@@ -180,7 +177,7 @@ void Explorer::ListFolder() {
     list_->item(list_->count() - 1)->setData(kTemplateRole, true);
   }
   name_->show();
-  name_->setText(Q(NameOf(folder_)));
+  name_->setText(Q(os::NameOf(folder_)));
   name_->setToolTip(Q(folder_));
   note_->setText("There is no pipeline in it yet.");
   note_->setVisible(contents.pipelines.empty());
@@ -223,13 +220,13 @@ void Explorer::Remove(const QListWidgetItem* item) {
     return;
   }
   if (options_.open(path)) {
-    emit Said("Close the tab of " + NameOf(path) + " first");
+    emit Said("Close the tab of " + os::NameOf(path) + " first");
     return;
   }
   if (const auto why = doc::RemovePipeline(path, options_.trash)) {
     prompt_.ShowError(*why);
   } else {
-    emit Said(NameOf(path) + " is in the trash now");
+    emit Said(os::NameOf(path) + " is in the trash now");
   }
   Refresh();
 }

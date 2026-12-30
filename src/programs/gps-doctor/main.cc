@@ -30,8 +30,8 @@
 #include "os/packages/packages.h"
 #include "os/places/places.h"
 #include "os/toolchain/toolchain.h"
+#include "programs/refusal/refusal.h"
 #include "ship/preflight/preflight.h"
-#include "wire/wire.h"
 
 namespace {
 
@@ -61,13 +61,6 @@ Exit: 0 ready, 1 not, 2 wrong arguments.
 const char* const kUsage =
     "gps-doctor check [--json] | check-package <folder> [--json] | report "
     "[--title <text>] [--action <text>] [--validation <text>] [--log <file>]";
-
-int Usage(os::JsonOut& out) {
-  out.Log(kUsage);
-  out.Line(out.ForPerson() ? kUsage
-                           : gps::wire::ToJson(gps::wire::ErrorReply{kUsage}));
-  return 2;
-}
 
 struct Found {
   doc::Readiness readiness;
@@ -315,14 +308,14 @@ int main(int argc, char** argv) {
     return CheckPackageCmd(out, args[1]);
   }
   if (args.empty() || args[0] != "report" || args.size() % 2 == 0) {
-    return Usage(out);
+    return gps::programs::Usage(out, kUsage);
   }
   std::map<std::string, std::string> given;
   for (std::size_t i = 1; i < args.size(); i += 2) {
     const std::string& key = args[i];
     if (key != "--title" && key != "--action" && key != "--validation" &&
         key != "--log") {
-      return Usage(out);
+      return gps::programs::Usage(out, kUsage);
     }
     given[key] = args[i + 1];
   }

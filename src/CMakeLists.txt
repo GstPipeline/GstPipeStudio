@@ -25,7 +25,7 @@ foreach(module
         ship/manifest ship/preflight ship/module ship/package ship/native
         forge/workshop forge/draft forge/trial
         ai/tools
-        programs/target programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import
+        programs/refusal programs/start programs/target programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import
         programs/gps-element programs/gps-ship programs/gps-mcp programs/gps-edit programs/gps-doctor programs/gps-project
         programs/gps-engine-worker programs/gstgpsconf)
     add_subdirectory(${module})

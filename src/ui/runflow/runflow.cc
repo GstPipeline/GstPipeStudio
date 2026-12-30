@@ -51,10 +51,6 @@ constexpr int kSlowMs = 3000;     // a check that takes this says why
 constexpr double kReadMs = 900;   // between numbers that are shown
 constexpr int kTickMs = 1000;     // how long it has played, told again
 
-bool Empty(const model::Graph& g) {
-  return g.elements().empty() && g.templates().empty();
-}
-
 // What each link carried, in words.
 LinkNotes WordsOnLinks(const doc::Session& session) {
   LinkNotes notes;
@@ -293,7 +289,7 @@ void RunFlow::Check() {
     done(std::nullopt);
     return;
   }
-  if (Empty(session_.graph())) {
+  if (session_.graph().empty()) {
     done("Nothing here yet: add an element to begin.");
     return;
   }

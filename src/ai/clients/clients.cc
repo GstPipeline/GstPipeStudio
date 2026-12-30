@@ -312,10 +312,6 @@ std::string InToml(const std::string& text) {
 
 // ---- the skills
 
-std::string NameOf(const std::string& path) {
-  return path.substr(path.find_last_of('/') + 1);
-}
-
 Why CopySkills(const std::string& agent_plugin, const std::string& to) {
   for (const std::string& skill : os::FoldersIn(agent_plugin + "/skills")) {
     if (!os::Exists(skill + "/SKILL.md")) continue;
@@ -324,7 +320,7 @@ Why CopySkills(const std::string& agent_plugin, const std::string& to) {
     for (const std::string& file : tree->files) {
       if (auto why = os::CopyFile(
               skill + "/" + file,
-              to + "/" + kSkillPrefix + NameOf(skill) + "/" + file)) {
+              to + "/" + kSkillPrefix + os::NameOf(skill) + "/" + file)) {
         return why;
       }
     }
@@ -334,7 +330,7 @@ Why CopySkills(const std::string& agent_plugin, const std::string& to) {
 
 void RemoveSkills(const std::string& from) {
   for (const std::string& folder : os::FoldersIn(from)) {
-    if (NameOf(folder).rfind(kSkillPrefix, 0) == 0) os::Remove(folder);
+    if (os::NameOf(folder).rfind(kSkillPrefix, 0) == 0) os::Remove(folder);
   }
 }
 

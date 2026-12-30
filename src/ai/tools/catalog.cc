@@ -4,7 +4,6 @@
 #include "model/catalog/catalog.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <string>
 #include <variant>
@@ -14,27 +13,21 @@
 #include "ai/tools/tools.h"
 #include "engine/api/api.h"
 #include "model/factoryfilter/factoryfilter.h"
+#include "utf8/utf8.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
 namespace {
 
-std::string Lower(std::string text) {
-  for (char& c : text) {
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  }
-  return text;
-}
-
 bool Carries(engine::Catalog& catalog, const model::FactoryEntry& e,
              const std::string& caps) {
   const auto answer = catalog.Factory(e.factory);
   const auto* info = std::get_if<model::FactoryInfo>(&answer);
-  return info &&
-         std::any_of(info->pad_templates.begin(), info->pad_templates.end(),
-                     [&](const auto& t) {
-                       return Lower(t.caps).find(caps) != std::string::npos;
-                     });
+  return info && std::any_of(info->pad_templates.begin(),
+                             info->pad_templates.end(), [&](const auto& t) {
+                               return utf8::Lower(t.caps).find(caps) !=
+                                      std::string::npos;
+                             });
 }
 
 }  // namespace
@@ -52,7 +45,7 @@ Answer SearchElements(const Studio& studio, const json::Value& arguments,
   filter.text = Text(arguments, "query");
   filter.role = model::RoleNamed(Text(arguments, "role"))
                     .value_or(model::RoleChoice::kAny);
-  const std::string caps = Lower(Text(arguments, "caps"));
+  const std::string caps = utf8::Lower(Text(arguments, "caps"));
   std::vector<model::FactoryEntry> found =
       model::Filtered(filter, studio.engine.Factories());
   if (!caps.empty()) {

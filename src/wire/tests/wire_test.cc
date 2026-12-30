@@ -320,9 +320,6 @@ int main() {
   q.plan.params = {{"n", "t", "name"}};
   q.values = {{"n", "x\ny"}};
   q.timeout_ms = 700;
-  const auto plan = wire::PlanOf(wire::ToJson(q.plan));
-  GPS_CHECK(plan && *plan == q.plan);
-  GPS_CHECK(!wire::PlanOf("[]") && !wire::PlanOf("not json"));
   auto back = wire::RequestOf(wire::ToJson(q));
   GPS_CHECK(back && back->op == q.op && back->plan == q.plan &&
             back->values == q.values && back->timeout_ms == 700);

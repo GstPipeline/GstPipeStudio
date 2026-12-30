@@ -14,7 +14,6 @@
 #include "doc/privacy/privacy.h"
 #include "engine/api/api.h"
 #include "fingerprint/fingerprint.h"
-#include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "ship/native/outline.h"
@@ -40,14 +39,6 @@ bool AsWritten(const std::string& text) {
   const std::string_view print =
       std::string_view(text).substr(seal + kSeal.size());
   return print == fingerprint::Of(text.substr(0, line + 1)) + "\n";
-}
-
-std::vector<std::string> PrivateIn(const model::Plan& plan) {
-  model::Graph graph;
-  for (const model::Plan::Element& e : plan.elements) {
-    graph.Add(model::Graph::Element{e.name, e.factory, "", e.props, {}, {}});
-  }
-  return doc::WithoutPrivate(graph).taken_out;
 }
 
 // "    def add_camera(", "  void set_threshold(": with the comment over it,
@@ -77,10 +68,6 @@ Lines MemberIn(const std::string& text, Language language, const Door& door) {
   return lines;
 }
 
-std::string FileName(const std::string& path) {
-  return path.substr(path.find_last_of('/') + 1);
-}
-
 }  // namespace
 
 std::optional<Language> LanguageOf(std::string_view word) {
@@ -107,7 +94,7 @@ std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
   }
   Code code{
       o.class_name, language == Language::kPython ? PythonOf(o) : CppOf(o),
-      {},           PrivateIn(order.plan),
+      {},           doc::WithoutPrivate(order.plan).taken_out,
       DoorsOf(o),   o.nvidia ? "GStreamer and NVIDIA DeepStream" : "GStreamer"};
   for (Door& door : code.doors) {
     door.lines = MemberIn(code.files.front().text, language, door);
@@ -176,7 +163,7 @@ std::variant<std::vector<std::string>, std::string> Save(
     out.push_back(path);
   }
   for (const std::string& plugin : code.plugins) {
-    const std::string path = folder + "/plugins/" + FileName(plugin);
+    const std::string path = folder + "/plugins/" + os::NameOf(plugin);
     if (auto why = os::CopyFile(plugin, path)) return *why;
     out.push_back(path);
   }

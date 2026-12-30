@@ -372,7 +372,7 @@ std::variant<TemplateFile, std::string> ImportTemplate(
   if (content.elements().empty()) return file + " holds no elements";
   std::string chosen = name.empty() ? content.header().name : name;
   if (chosen.empty()) {
-    const std::string base = file.substr(file.rfind('/') + 1);
+    const std::string base = os::NameOf(file);
     chosen = base.substr(0, base.rfind('.'));
   }
   return Write(library, std::move(content), chosen, "");

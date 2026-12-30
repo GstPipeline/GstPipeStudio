@@ -153,7 +153,7 @@ std::string GoesOver(engine::Catalog& catalog, const model::Plan& plan) {
 Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
                             const Stop& stop) {
   const model::Graph& g = studio.session.graph();
-  if (g.elements().empty() && g.templates().empty()) {
+  if (g.empty()) {
     return No("Cannot probe empty pipeline");
   }
   const auto planned = studio.session.PlanToPlay();

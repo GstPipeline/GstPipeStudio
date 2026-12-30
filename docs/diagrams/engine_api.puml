@@ -62,13 +62,26 @@ __
 +queue_ms : double
 +waiting_ms : double
 }
+class "engine::Diagnostic" as C_0004196573140795463361
+class C_0004196573140795463361 {
++operator==(const engine::Diagnostic &) const = default : bool
+__
++before_caps : bool
++between : std::vector<std::string>
++element : std::string
++is_error : bool
++message : std::string
++pad : std::string
++property : std::string
++value : std::string
+}
 class "engine::Silence" as C_0004488942847120769022
 class C_0004488942847120769022 {
 +operator==(const engine::Silence &) const = default : bool
 __
 +element : std::string
 +message : std::string
-+queues : std::vector<model::SrcPadKey>
++places : std::vector<Diagnostic>
 }
 class "engine::MetricsSample" as C_0003472098405653911115
 class C_0003472098405653911115 {
@@ -144,18 +157,6 @@ __
 +sink : model::SinkPadKey
 +src : model::SrcPadKey
 }
-class "engine::Diagnostic" as C_0004196573140795463361
-class C_0004196573140795463361 {
-__
-+before_caps : bool
-+between : std::vector<std::string>
-+element : std::string
-+is_error : bool
-+message : std::string
-+pad : std::string
-+property : std::string
-+value : std::string
-}
 class "engine::Report" as C_0001398735235587151967
 class C_0001398735235587151967 {
 __
@@ -215,6 +216,7 @@ __
 C_0006030612541680684986 o-- C_0012660720434696273932 : +end
 C_0006030612541680684986 o-- C_0014120836780385304711 : +pads
 C_0012660720434696273932 --+ C_0006030612541680684986
+C_0004488942847120769022 o-- C_0004196573140795463361 : +places
 C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
 C_0003472098405653911115 o-- C_0004488942847120769022 : +silence
 C_0018002792955903834558 ..> C_0003472098405653911115

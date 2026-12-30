@@ -24,10 +24,6 @@ namespace {
 constexpr const char* kConfSection = "conf ";
 constexpr const char* kSuffix = ".conf";
 
-std::string NameOf(const std::string& path) {
-  return path.substr(path.rfind('/') + 1);
-}
-
 // INI keys may not hold any character: a template's name is written in hex.
 std::string Hex(const std::string& text) {
   std::string out;
@@ -51,11 +47,11 @@ std::string Unhex(const std::string& hex) {
 }  // namespace
 
 std::string ProjectFile::PathFor(const std::string& folder) {
-  return folder + "/" + NameOf(folder) + ".gpsproj";
+  return folder + "/" + os::NameOf(folder) + ".gpsproj";
 }
 
 std::string ProjectFile::MainConf(const std::string& folder) {
-  return folder + "/" + NameOf(folder) + ".conf";
+  return folder + "/" + os::NameOf(folder) + ".conf";
 }
 
 std::optional<std::string> ProjectFile::Of(const std::string& conf) {
@@ -87,7 +83,7 @@ ProjectFile ProjectFile::Load(const std::string& path) {
 }
 
 std::string ProjectFile::name() const {
-  const std::string file = NameOf(path_);
+  const std::string file = os::NameOf(path_);
   return file.substr(0, file.rfind('.'));
 }
 
@@ -109,13 +105,13 @@ TemplatesUsed ProjectFile::Templates() const {
 }
 
 TemplatesUsed ProjectFile::TemplatesOf(const std::string& conf) const {
-  const auto it = confs_.find(NameOf(conf));
+  const auto it = confs_.find(os::NameOf(conf));
   return it == confs_.end() ? TemplatesUsed{} : it->second;
 }
 
 void ProjectFile::Record(const std::string& conf, const model::Graph& content,
                          const TemplateSource& source) {
-  TemplatesUsed& uses = confs_[NameOf(conf)];
+  TemplatesUsed& uses = confs_[os::NameOf(conf)];
   uses.clear();
   for (const model::Graph::Template& t : content.templates()) {
     const std::string* name = t.Get("template");
@@ -130,7 +126,7 @@ void ProjectFile::Record(const std::string& conf, const model::Graph& content,
 }
 
 bool ProjectFile::Forget(const std::string& conf) {
-  return confs_.erase(NameOf(conf)) > 0;
+  return confs_.erase(os::NameOf(conf)) > 0;
 }
 
 std::optional<std::string> ProjectFile::Save() const {
@@ -155,7 +151,7 @@ Made NewProject(const std::string& folder, const std::string& list_file) {
     return {"", "there is a project at " + folder + " already"};
   }
   if (auto why = os::MakeFolder(folder)) return {"", *why};
-  return AddPipeline(folder, NameOf(folder), list_file);
+  return AddPipeline(folder, os::NameOf(folder), list_file);
 }
 
 Made AddPipeline(const std::string& folder, const std::string& name,

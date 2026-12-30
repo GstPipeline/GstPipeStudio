@@ -17,8 +17,6 @@ inline constexpr const char* kExample = "example_host.cpp";
 inline constexpr const char* kGuideTitle =
     " — Compiled Pipeline Integration Guide";
 
-// The plan as others may see it, and what is private in it.
-doc::Shareable ShownOf(const model::Plan& plan);
 Manifest VisibleManifest(Manifest m, const doc::Shareable& shown);
 // INTEGRATION.md: no parameter's default tells what is private.
 std::string GuideText(const Manifest& manifest, const doc::Shareable& shown);

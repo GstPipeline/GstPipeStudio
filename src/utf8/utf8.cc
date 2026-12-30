@@ -3,6 +3,7 @@
 #include "utf8/utf8.h"
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace gps::utf8 {
@@ -28,6 +29,14 @@ Letter LetterAt(std::string_view text, std::size_t at) {
   const bool surrogate = code >= 0xD800 && code <= 0xDFFF;
   if (longer_than_needed || surrogate || code > 0x10FFFF) return {};
   return {size, code};
+}
+
+std::string Lower(std::string_view text) {
+  std::string out(text);
+  for (char& c : out) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  return out;
 }
 
 }  // namespace gps::utf8

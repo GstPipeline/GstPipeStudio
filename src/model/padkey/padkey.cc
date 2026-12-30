@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "model/padkey/padkey.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <optional>
@@ -11,6 +12,12 @@
 namespace gps::model {
 
 bool SinkPadKey::IsRequestTemplate() const { return IsTemplateName(name); }
+
+bool IsElementName(const std::string& name) {
+  return !name.empty() && std::ranges::all_of(name, [](unsigned char c) {
+    return std::isalnum(c) != 0 || c == '_';
+  });
+}
 
 std::string PadText(const SrcPadKey& key) {
   return key.ordinal < 0

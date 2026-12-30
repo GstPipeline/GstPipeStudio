@@ -24,11 +24,6 @@ const char* const kElsewhere =
     "you work on another document now: %. Call get_pipeline_state to see it, "
     "then do this again";
 
-bool IsEmpty(const doc::Session& session) {
-  return session.graph().elements().empty() &&
-         session.graph().templates().empty();
-}
-
 std::string Elsewhere(const std::string& which) {
   std::string text = kElsewhere;
   return text.replace(text.find('%'), 1, which);
@@ -49,8 +44,9 @@ std::optional<std::string> Desk::Know(const Answered& answered) {
 }
 
 std::optional<std::string> Desk::Take(Use use) {
-  if (!live_ && !IsEmpty(session_)) had_own_ = true;
-  const bool own_work = !live_ && session_.modified() && !IsEmpty(session_);
+  if (!live_ && !session_.graph().empty()) had_own_ = true;
+  const bool own_work =
+      !live_ && session_.modified() && !session_.graph().empty();
   if (own_work) return std::nullopt;
   if (const auto front = Say({Ask::What::kFront, ""})) {
     if (auto why = Know(*front)) {
@@ -60,7 +56,7 @@ std::optional<std::string> Desk::Take(Use use) {
     live_.reset();
     session_.New();  // the window kept its own
   }
-  const bool new_here = known_.empty() && (IsEmpty(session_) ||
+  const bool new_here = known_.empty() && (session_.graph().empty() ||
                                            (use == Use::kChecks && !had_own_));
   if ((use == Use::kWorks || use == Use::kChecks) && known_ != here() &&
       !new_here) {

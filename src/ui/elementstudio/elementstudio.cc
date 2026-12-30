@@ -44,6 +44,7 @@
 #include "forge/workshop/workshop.h"
 #include "qtui/prompt/prompt.h"
 #include "qtui/splitter/splitter.h"
+#include "qtui/words/words.h"
 #include "ui/codeview/codeview.h"
 #include "ui/definitionform/definitionform.h"
 #include "ui/dock/dock.h"
@@ -63,7 +64,9 @@ constexpr int kReadMs = 300;    // after the last key
 constexpr int kCheckMs = 1500;  // the compiler, after the last change
 constexpr int kFileMs = 150;    // another editor writes in more than one go
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
+using qtui::Title;
+using qtui::WordButton;
 
 std::string Trimmed(std::string text) {
   while (!text.empty() && (text.back() == '\n' || text.back() == ' ')) {
@@ -75,20 +78,6 @@ std::string Trimmed(std::string text) {
 int LinesIn(const std::string& text) {
   return static_cast<int>(std::count(text.begin(), text.end(), '\n')) +
          (text.empty() || text.back() == '\n' ? 0 : 1);
-}
-
-QToolButton* Button(const char* text, const char* name) {
-  auto* b = new QToolButton;
-  b->setText(text);
-  b->setObjectName(name);
-  b->setCursor(Qt::PointingHandCursor);
-  return b;
-}
-
-QLabel* Title(const char* text) {
-  auto* title = new QLabel(text);
-  title->setObjectName("PaneTitle");
-  return title;
 }
 
 QLabel* Hint(const QString& text = {}) {
@@ -117,8 +106,8 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
     : shared_(shared),
       id_(std::move(id)),
       draft_(shared.workshop, id_),
-      check_(Button("Check C++", "BarButton")),
-      build_(Button("Build and try", "Primary")),
+      check_(WordButton("Check C++", "BarButton")),
+      build_(WordButton("Build and try", "Primary")),
       outline_(new QListWidget),
       pages_(new QStackedWidget),
       right_(new QStackedWidget),
@@ -128,7 +117,7 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
       cards_(new PartsView(PartsView::Look::kCards)),
       file_(new PartsView(PartsView::Look::kFile)),
       start_text_(Hint()),
-      start_(Button("Begin with a script", "Primary")),
+      start_(WordButton("Begin with a script", "Primary")),
       definition_(new QLabel),
       form_(new DefinitionForm),
       problems_(new ProblemsPane),
@@ -176,7 +165,7 @@ QWidget* ElementStudio::Bar() {
        {std::tuple{View::kScript, "Script", "The work, written as a script"},
         std::tuple{View::kParts, "Parts", "What each part of its C++ does"},
         std::tuple{View::kCpp, "C++", "The whole C++ file"}}) {
-    QToolButton* b = Button(text, "ViewButton");
+    QToolButton* b = WordButton(text, "ViewButton");
     b->setToolTip(tip);
     b->setCheckable(true);
     group->addButton(b);
@@ -185,7 +174,7 @@ QWidget* ElementStudio::Bar() {
     views_[view] = b;
   }
   layout->addStretch();
-  auto* mine = Button("Open in my editor", "BarButton");
+  auto* mine = WordButton("Open in my editor", "BarButton");
   mine->setToolTip(
       "The C++ file in the program your desktop opens it with; what you save "
       "there is read here");
@@ -222,7 +211,7 @@ QWidget* ElementStudio::Middle() {
   made_bar->setContentsMargins(12, 0, 12, 0);
   made_bar->addWidget(made_title_);
   made_bar->addStretch();
-  auto* leave = Button("Go on in C++…", "LinkButton");
+  auto* leave = WordButton("Go on in C++…", "LinkButton");
   leave->setToolTip("The work is then this C++, yours to change");
   connect(leave, &QToolButton::clicked, this, [this] { LeaveScript(); });
   made_bar->addWidget(leave);
@@ -262,7 +251,7 @@ QWidget* ElementStudio::Right() {
   auto* row = new QHBoxLayout;
   row->addWidget(Title("DEFINITION"));
   row->addStretch();
-  auto* edit = Button("Edit", "LinkButton");
+  auto* edit = WordButton("Edit", "LinkButton");
   edit->setAccessibleName("Edit the definition");
   connect(edit, &QToolButton::clicked, this, [this] {
     form_->Show(spec_);

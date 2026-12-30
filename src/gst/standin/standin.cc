@@ -423,7 +423,7 @@ class Keeper {
         if (!IsOurs(was)) now = Moved(e, side, was);
         break;
       case Says::kName:
-        now = was.substr(was.find_last_of('/') + 1);
+        now = os::NameOf(was);
         break;
       default:
         now = WithoutWriting(was);
@@ -441,7 +441,7 @@ class Keeper {
                               : was + "/");
     }
     std::string here = NewFolder();
-    if (!folder) here += was.substr(was.find_last_of('/') + 1);
+    if (!folder) here += os::NameOf(was);
     if (side.read) {
       for (const char* part : {"", ".mbtree"}) {  // x264 keeps two
         if (os::Exists(was + part)) os::CopyFile(was + part, here + part);

@@ -25,7 +25,7 @@ namespace {
 
 constexpr int kPathRole = Qt::UserRole;
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 }  // namespace
 

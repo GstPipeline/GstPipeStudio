@@ -24,11 +24,6 @@ std::optional<std::pair<std::string, std::string>> SplitKey(
   return std::pair{text.substr(0, dot), text.substr(dot + 1)};
 }
 
-std::string Text(const json::Value& object, const char* key) {
-  const json::Value* v = object.Find(key);
-  return v && v->type == json::Value::Type::kString ? v->text : "";
-}
-
 std::map<std::string, std::string> StringMap(const json::Value& object,
                                              const char* key) {
   std::map<std::string, std::string> out;
@@ -116,7 +111,7 @@ std::optional<Plan> PlanOf(const std::string& json) {
       elements && elements->type == json::Value::Type::kArray) {
     for (const json::Value& e : elements->items) {
       if (e.type != json::Value::Type::kObject) continue;
-      plan.elements.push_back({Text(e, "name"), Text(e, "factory"),
+      plan.elements.push_back({json::Text(e, "name"), json::Text(e, "factory"),
                                StringMap(e, "props"), IntMap(e, "requestSrc")});
     }
   }
@@ -125,15 +120,15 @@ std::optional<Plan> PlanOf(const std::string& json) {
     for (const json::Value& l : links->items) {
       if (l.type != json::Value::Type::kObject) continue;
       Plan::Link link;
-      if (auto split = SplitKey(Text(l, "src"))) {
+      if (auto split = SplitKey(json::Text(l, "src"))) {
         if (auto key = SrcFromText(split->first, split->second)) {
           link.src = *key;
         }
       }
-      if (auto split = SplitKey(Text(l, "sink"))) {
+      if (auto split = SplitKey(json::Text(l, "sink"))) {
         link.sink = {split->first, split->second};
       }
-      link.caps = Text(l, "caps");
+      link.caps = json::Text(l, "caps");
       link.sink_pad_props = StringMap(l, "sinkPadProps");
       plan.links.push_back(std::move(link));
     }
@@ -142,8 +137,8 @@ std::optional<Plan> PlanOf(const std::string& json) {
       params && params->type == json::Value::Type::kArray) {
     for (const json::Value& p : params->items) {
       if (p.type != json::Value::Type::kObject) continue;
-      plan.params.push_back(
-          {Text(p, "name"), Text(p, "element"), Text(p, "property")});
+      plan.params.push_back({json::Text(p, "name"), json::Text(p, "element"),
+                             json::Text(p, "property")});
     }
   }
   return plan;

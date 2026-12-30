@@ -165,7 +165,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`qtui.searchfield`](../../src/qtui/searchfield) | 2 | A line to search in, with room for a button at its end. | How it looks and is cleared (its ×, or Esc). |
 | [`qtui.splitter`](../../src/qtui/splitter) | 2 | Panes whose borders are dragged: lit while held, and where two borders meet, both move at once. | How a border looks, hears the mouse and finds the other border at a meeting point (Qt's QSplitterHandle, asked where the mouse is). |
 | [`qtui.theme`](../../src/qtui/theme) | 1 | The studio's colours and fonts, put on the whole application. | Which of the two schemes the system wants, and how Qt is told (the Fusion style, one palette and one style sheet). |
-| [`qtui.words`](../../src/qtui/words) | 0 | Text in a window, as the studio writes it. | How a heading and a paragraph look and wrap, and that a person's own text is never read as HTML. |
+| [`qtui.words`](../../src/qtui/words) | 0 | Text in a window, as the studio writes it. | How a heading, a paragraph and a word to press look and wrap, and that a person's own text is never read as HTML. |
 | [`ui.activity`](../../src/ui/activity) | 3 | What AI clients did on this computer, listed, the newest first. | How something done is shown (in the client's words, its time as people say it, who did it), and how the list keeps up while it is seen. |
 | [`ui.aiguest`](../../src/ui/aiguest) | 15 | Lets AI clients work on the document in front. | What they may do to it and when: nothing while it runs, while the user answers a question, or on a state they have not seen; each change is one step the user can undo, and is told. |
 | [`ui.beginpage`](../../src/ui/beginpage) | 2 | What an empty pipeline says: how one begins. | Its words, and the ways it offers. |
@@ -214,13 +214,13 @@ Files, folders, processes, the clock and the command line.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its answer on the real stdout, its help, its version, and its stop signals. | File descriptors, signals, terminals, what a shell takes for one word, where the program is, what it was called and which version it is. |
+| [`os.cli`](../../src/os/cli) | 1 | A command-line tool's process plumbing: its answer on the real stdout, its help, its version, and its stop signals. | File descriptors, signals, terminals, what a shell takes for one word, where the program is, what it was called and which version it is. |
 | [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment. | Which clock measures it (monotonic: a changed wall clock does not move it), how its unit is spelled, and how a length of time is told. |
 | [`os.files`](../../src/os/files) | 0 | Reading and writing files whole, the names and paths files are found by, and temporary folders. | How files are read, written, named and held for a while. |
 | [`os.lock`](../../src/os/lock) | 0 | A file that one running program at a time has for itself. | How the system keeps it, and that it lets go of it when the program ends, however that happens. |
 | [`os.machine`](../../src/os/machine) | 1 | What the computer is: its system, its processor, its NVIDIA driver, who uses it. | Where each is read (/etc/os-release, uname, the driver's /proc file, the password database, the host name). |
 | [`os.packages`](../../src/os/packages) | 0 | How to get a GStreamer element that is not installed. | Which of Ubuntu's packages brings it, what needs a graphics card or comes from somewhere else, what NVIDIA's images leave out, when a name is only a slip of the pen, and the words for each. |
-| [`os.places`](../../src/os/places) | 1 | Where the programs' own files and the user's are. | The folders' names, the environment variables that move them, and what stands when none is set. |
+| [`os.places`](../../src/os/places) | 2 | Where the programs' own files and the user's are. | The folders' names, the environment variables that move them, and what stands when none is set. |
 | [`os.process`](../../src/os/process) | 0 | One child process: found, started, waited for, ended. | Fork and execve, the child's environment and file descriptors, how a program that cannot start says so, reaping. |
 | [`os.toolchain`](../../src/os/toolchain) | 2 | Building a CMake project. | Which programs do it and with which arguments, how their output is read, how a build is stopped. |
 
@@ -244,10 +244,10 @@ Small modules that belong to no group.
 | [`layoutengine`](../../src/layoutengine) | 0 | Where each box of a graph is drawn. | The layout algorithm (layers from left to right, broken into rows where they get too wide, sorted until few links cross, and moved until the links lie straight). |
 | [`nvidia.badge`](../../src/nvidia/badge) | 0 | Whether a factory gets the NVIDIA badge in listings. | The rule, a name prefix. |
 | [`routing`](../../src/routing) | 0 | Which way a link runs between placed boxes. | The shapes a way may have (right angles, at most four corners) and what makes one better than another: short, few corners, round the boxes, and apart from the links that are there already, but for those of the same pad. |
-| [`search`](../../src/search) | 0 | How well a thing fits the words that are typed. | What counts more: the name's beginning, the name, the plain words said of it, its description; and that what one meets every day comes before what fits as well. |
+| [`search`](../../src/search) | 1 | How well a thing fits the words that are typed. | What counts more: the name's beginning, the name, the plain words said of it, its description; and that what one meets every day comes before what fits as well. |
 | [`sight`](../../src/sight) | 1 | Which part of a drawing a view shows, and how large. | How small a drawing may be shown before only its beginning is, the room round it, and that a view moves no further than it must. |
 | [`spoken`](../../src/spoken) | 0 | Several names as one says them: "a, b and c". | What stands between them. |
-| [`utf8`](../../src/utf8) | 0 | The letters of a text. | Which bytes are one letter in UTF-8, and which are none. |
+| [`utf8`](../../src/utf8) | 0 | The letters of a text. | Which bytes are one letter in UTF-8, which are none, and which have a small one. |
 | [`wire`](../../src/wire) | 5 | The engine's answers as JSON lines, the form other programs read, and the engine worker's protocol. | Which keys and values a message has. |
 
 ## Programs
@@ -265,9 +265,11 @@ They read arguments and wire the modules; they hold no rule.
 | [`gps-inspect`](../../src/programs/gps-inspect) | 7 | What the installed elements are and what fits them. | – |
 | [`gps-mcp`](../../src/programs/gps-mcp) | 9 | The studio for an AI client, over the Model Context Protocol. | – |
 | [`gps-monitor`](../../src/programs/gps-monitor) | 8 | Runs a .conf and tells what flows through it. | – |
-| [`gps-project`](../../src/programs/gps-project) | 6 | Projects, folders of pipelines, from the command line. | – |
+| [`gps-project`](../../src/programs/gps-project) | 7 | Projects, folders of pipelines, from the command line. | – |
 | [`gps-run`](../../src/programs/gps-run) | 8 | Runs a .conf for real. | – |
 | [`gps-ship`](../../src/programs/gps-ship) | 8 | Makes a .conf into something other programs use: the source of a class, or a shared library. | – |
 | [`gstgpsconf`](../../src/programs/gstgpsconf) | 5 | Libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file. | – |
 | [`gstpipestudio`](../../src/programs/gstpipestudio) | 17 | The studio's window, one pipeline at work. | – |
+| [`refusal`](../../src/programs/refusal) | 6 | What a program answers when it does not do what it was asked. | The shape of that answer for a person and for a program, and the exit codes that go with it: 2 for words it cannot use, 1 for what did not work. |
+| [`start`](../../src/programs/start) | 4 | GStreamer started for a program, the user's own elements in it. | What has to happen in which order before the first element is made, and where the user's own ones lie. |
 | [`target`](../../src/programs/target) | 4 | What a command line asks to be played: a file, which part of it, for how long. | The words for it (--played, --only, --timeout-ms, <name>=<value>), the same in every program that plays a file. |

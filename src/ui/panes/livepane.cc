@@ -7,7 +7,6 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -44,15 +43,14 @@
 #include "qtui/splitter/splitter.h"
 #include "qtui/theme/icons.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 #include "ui/chart/chart.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {
 namespace {
 
-QString Q(std::string_view text) {
-  return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
-}
+using qtui::Q;
 
 constexpr int kRow = 25;
 constexpr int kNumberWidth = 92;  // one of numbers, at least: "Works for"

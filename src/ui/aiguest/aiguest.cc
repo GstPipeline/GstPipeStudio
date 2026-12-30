@@ -18,6 +18,7 @@
 #include "doc/session/session.h"
 #include "doc/timeline/timeline.h"
 #include "model/graph/graph.h"
+#include "os/files/files.h"
 #include "ui/document/document.h"
 
 namespace gps::ui {
@@ -26,10 +27,6 @@ namespace {
 using ai::Ask;
 using ai::Refusal;
 using Kind = ai::Refusal::Kind;
-
-std::string FileOf(const std::string& path) {
-  return path.substr(path.rfind('/') + 1);
-}
 
 }  // namespace
 
@@ -83,7 +80,7 @@ ai::Answered AiGuest::Answer(const Ask& ask) {
     if (window_.front().session().path() != ask.path) {
       return Refusal{Kind::kNo, "the window could not open " + ask.path};
     }
-    emit Did(ask.who, "opened " + FileOf(ask.path));
+    emit Did(ask.who, "opened " + os::NameOf(ask.path));
     return Shown();
   }
   const ai::Front now = Shown();
@@ -119,7 +116,7 @@ ai::Answered AiGuest::Save(const Ask& ask) {
   if (const auto why = d.SaveTo(ask.path, ask.overwrite)) {
     return Refusal{Kind::kNo, *why};
   }
-  emit Did(ask.who, "saved " + FileOf(d.session().path()));
+  emit Did(ask.who, "saved " + os::NameOf(d.session().path()));
   return Shown();
 }
 

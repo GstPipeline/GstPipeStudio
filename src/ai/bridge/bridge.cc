@@ -43,11 +43,6 @@ const char* NameIn(const Table& table, Key key) {
   return "";
 }
 
-std::string Text(const json::Value& from, const char* key) {
-  const json::Value* v = from.Find(key);
-  return v && v->type == json::Value::Type::kString ? v->text : "";
-}
-
 bool Flag(const json::Value& from, const char* key) {
   const json::Value* v = from.Find(key);
   return v && v->boolean;
@@ -113,13 +108,13 @@ std::optional<Ask> AskIn(const std::string& line) {
   const auto said = ObjectIn(line);
   if (!said) return std::nullopt;
   for (const auto& [what, name] : kWhats) {
-    if (Text(*said, "ask") != name) continue;
+    if (json::Text(*said, "ask") != name) continue;
     return Ask{what,
-               Text(*said, "who"),
-               Text(*said, "id"),
+               json::Text(*said, "who"),
+               json::Text(*said, "id"),
                Whole(*said, "at"),
-               Text(*said, "text"),
-               Text(*said, "path"),
+               json::Text(*said, "text"),
+               json::Text(*said, "path"),
                Flag(*said, "overwrite")};
   }
   return std::nullopt;
@@ -129,10 +124,13 @@ std::optional<Answered> AnsweredIn(const std::string& line) {
   const auto said = ObjectIn(line);
   if (!said) return std::nullopt;
   for (const auto& [kind, name] : kKinds) {
-    if (Text(*said, "no") == name) return Refusal{kind, Text(*said, "why")};
+    if (json::Text(*said, "no") == name) {
+      return Refusal{kind, json::Text(*said, "why")};
+    }
   }
-  return Front{Text(*said, "id"), Whole(*said, "at"), Text(*said, "path"),
-               Text(*said, "text"), Flag(*said, "modified")};
+  return Front{json::Text(*said, "id"), Whole(*said, "at"),
+               json::Text(*said, "path"), json::Text(*said, "text"),
+               Flag(*said, "modified")};
 }
 
 std::optional<sockaddr_un> AddressOf(const std::string& socket) {

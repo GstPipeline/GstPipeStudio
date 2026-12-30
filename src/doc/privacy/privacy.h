@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "model/graph/graph.h"
+#include "model/plan/plan.h"
 
 namespace gps::doc {
 
@@ -26,6 +27,7 @@ struct Shareable {
 // where it is known; any other is known by its place.
 Shareable WithoutPrivate(const model::Graph& graph,
                          const std::string& home = "");
+Shareable WithoutPrivate(const model::Plan& plan);
 
 // Any text, a log's line too, without its passwords, keys and tokens.
 std::string WithoutSecrets(const std::string& text);

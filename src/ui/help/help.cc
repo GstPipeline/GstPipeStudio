@@ -324,7 +324,7 @@ void Help::Licenses() {
   const std::vector<std::string> files = os::FilesIn(from_.licenses, ".txt");
   auto* list = NamesList("Licences");
   for (const std::string& file : files) {
-    QString name = Q(file.substr(file.rfind('/') + 1));
+    QString name = Q(os::NameOf(file));
     name.chop(4);
     list->addItem(name.replace('-', ' '));
   }

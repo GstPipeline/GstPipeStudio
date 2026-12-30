@@ -34,6 +34,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
+#include "os/files/files.h"
 #include "qtui/dragged/dragged.h"
 #include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
@@ -528,14 +529,11 @@ void Document::Cancel() {
 
 std::string Document::name() const {
   const std::string& path = session_.path();
-  if (!path.empty()) return path.substr(path.rfind('/') + 1);
+  if (!path.empty()) return os::NameOf(path);
   return number_ > 1 ? "Untitled " + std::to_string(number_) : "Untitled";
 }
 
-bool Document::IsEmpty() const {
-  const model::Graph& g = session_.graph();
-  return g.elements().empty() && g.templates().empty();
-}
+bool Document::IsEmpty() const { return session_.graph().empty(); }
 
 bool Document::untouched() const {
   return session_.path().empty() && !session_.modified() && IsEmpty();

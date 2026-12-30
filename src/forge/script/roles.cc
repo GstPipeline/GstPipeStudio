@@ -1,5 +1,5 @@
 // roles.cc – what a function of a script is given, told by what its body asks
-// of it and by its calls (tree.h's RoleOf and Uses).
+// of it and by its calls (tree.h's RoleOf).
 // SPDX-License-Identifier: MIT
 
 #include <algorithm>
@@ -34,32 +34,6 @@ void MembersOf(const std::vector<Stmt>& body, const std::string& name,
     for (const auto& b : s.blocks) MembersOf(b, name, out);
   }
 }
-
-bool UsesIn(const Expr& e, const std::string& name) {
-  return (e.kind == Expr::Kind::kName && e.text == name) ||
-         std::any_of(e.args.begin(), e.args.end(),
-                     [&](const auto& a) { return UsesIn(*a, name); });
-}
-
-}  // namespace
-
-bool Uses(const std::vector<Stmt>& body, const std::string& name) {
-  const auto in = [&](const std::unique_ptr<Expr>& e) {
-    return e != nullptr && UsesIn(*e, name);
-  };
-  return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
-    return in(s.target) || in(s.value) ||
-           std::any_of(s.conditions.begin(), s.conditions.end(), in) ||
-           std::any_of(s.lines.begin(), s.lines.end(),
-                       [&](const std::string& l) {
-                         return l.find(name) != std::string::npos;
-                       }) ||
-           std::any_of(s.blocks.begin(), s.blocks.end(),
-                       [&](const auto& b) { return Uses(b, name); });
-  });
-}
-
-namespace {
 
 // A list by what is asked of this name.
 bool ListIn(const Expr& e, const std::string& name) {

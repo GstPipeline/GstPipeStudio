@@ -21,6 +21,7 @@
 #include "doc/pace/pace.h"
 #include "qtui/theme/icons.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 #include "ui/look/look.h"
 
 namespace gps::ui {
@@ -45,7 +46,7 @@ constexpr double kPlusAway = 16;  // the "+" of a pad, from its dot
 constexpr double kNvidia = 3;     // its mark's radius
 constexpr double kPill = 18;      // the word on the edge, how high
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
+using qtui::Q;
 
 QFont NameFont() {
   QFont font = qtui::UiFont(qtui::kNameSize);

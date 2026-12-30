@@ -17,12 +17,6 @@
 namespace gps::model {
 namespace {
 
-bool ValidName(const std::string& name) {
-  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-  });
-}
-
 PlanError Error(const std::string& message) { return PlanError{message}; }
 
 }  // namespace
@@ -45,7 +39,9 @@ std::optional<PlanError> Check(const Plan& plan) {
   std::map<std::string, size_t> index;
   for (size_t i = 0; i < plan.elements.size(); ++i) {
     const Plan::Element& e = plan.elements[i];
-    if (!ValidName(e.name)) return Error("bad element name '" + e.name + "'");
+    if (!IsElementName(e.name)) {
+      return Error("bad element name '" + e.name + "'");
+    }
     if (e.factory.empty()) {
       return Error("element " + e.name + " has no factory");
     }

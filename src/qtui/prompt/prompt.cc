@@ -34,6 +34,7 @@
 #include <QWidget>
 
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::qtui {
 namespace {
@@ -46,8 +47,6 @@ std::optional<std::string> Path(const QString& chosen, std::string& folder) {
   folder = QFileInfo(chosen).absolutePath().toStdString();
   return chosen.toStdString();
 }
-
-QString Q(const std::string& text) { return QString::fromStdString(text); }
 
 // A folder's field, and the row it is in with Browse… beside it.
 std::pair<QLineEdit*, QHBoxLayout*> FolderField(QDialog& dialog,

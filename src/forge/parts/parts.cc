@@ -39,15 +39,22 @@ bool IsMarker(std::string_view line) {
   return Starts(line, kFrozen) || Starts(line, kHole) || Starts(line, kEnd);
 }
 
+// A text's lines, each with the "\n" that ends it.
+std::vector<std::string_view> RowsOf(const std::string& text) {
+  std::vector<std::string_view> rows;
+  for (std::size_t begin = 0; begin < text.size();) {
+    const std::size_t end = std::min(text.find('\n', begin), text.size() - 1);
+    rows.push_back(std::string_view(text).substr(begin, end + 1 - begin));
+    begin = end + 1;
+  }
+  return rows;
+}
+
 // The first marker line in a text, or nullopt.
 std::optional<std::string> MarkerIn(const std::string& text) {
-  std::size_t begin = 0;
-  while (begin < text.size()) {
-    const std::size_t end = std::min(text.find('\n', begin), text.size());
-    const std::string_view line =
-        Trimmed(std::string_view(text).substr(begin, end - begin));
+  for (const std::string_view row : RowsOf(text)) {
+    const std::string_view line = Trimmed(row);
     if (IsMarker(line)) return std::string(line);
-    begin = end + 1;
   }
   return std::nullopt;
 }
@@ -178,15 +185,10 @@ std::string_view CostOf(Archetype kind) {
 }
 
 bool HasParts(const std::string& source) {
-  std::size_t begin = 0;
-  while (begin < source.size()) {
-    const std::size_t end = std::min(source.find('\n', begin), source.size());
-    const std::string_view line =
-        Trimmed(std::string_view(source).substr(begin, end - begin));
-    if (Starts(line, kFrozen) || Starts(line, kHole)) return true;
-    begin = end + 1;
-  }
-  return false;
+  return std::ranges::any_of(RowsOf(source), [](std::string_view raw) {
+    const std::string_view line = Trimmed(raw);
+    return Starts(line, kFrozen) || Starts(line, kHole);
+  });
 }
 
 std::variant<std::vector<Part>, std::string> ReadParts(
@@ -194,16 +196,9 @@ std::variant<std::vector<Part>, std::string> ReadParts(
   std::vector<Part> parts;
   bool inside = false;
   int number = 0;
-  std::size_t begin = 0;
-  while (begin < source.size()) {
-    const std::size_t newline = source.find('\n', begin);
-    const std::size_t end =
-        newline == std::string::npos ? source.size() : newline + 1;
-    const std::string_view raw =
-        std::string_view(source).substr(begin, end - begin);
+  for (const std::string_view raw : RowsOf(source)) {
     const std::string_view line = Trimmed(raw);
     ++number;
-    begin = end;
     const bool frozen = Starts(line, kFrozen), hole = Starts(line, kHole);
     if (frozen || hole) {
       if (inside) {
@@ -265,15 +260,8 @@ std::vector<Part> SalvageParts(Archetype kind, const std::string& source) {
     if (to != parts.end() && to->kind != PartKind::kHole) ++to;
     keep(to != parts.end() && to->kind == PartKind::kHole ? to : parts.end());
   };
-  std::size_t begin = 0;
-  while (begin < source.size()) {
-    const std::size_t newline = source.find('\n', begin);
-    const std::size_t end =
-        newline == std::string::npos ? source.size() : newline + 1;
-    const std::string_view raw =
-        std::string_view(source).substr(begin, end - begin);
+  for (const std::string_view raw : RowsOf(source)) {
     const std::string_view line = Trimmed(raw);
-    begin = end;
     if (Starts(line, kFrozen) || Starts(line, kHole)) {
       place();
       open = at(line.substr((Starts(line, kFrozen) ? kFrozen : kHole).size()));

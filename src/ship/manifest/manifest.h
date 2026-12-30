@@ -43,7 +43,6 @@ struct PackageDependencies {
 // The element factories, NVIDIA requirement, bundled plugins and external
 // model/configuration files needed by the packaged pipeline.
 std::string Dependencies(const PackageDependencies& deps);
-std::string Dependencies(const std::set<std::string>& factories);
 std::optional<PackageDependencies> DependenciesOf(
     const std::string& json);  // nullopt: not a dependencies document
 

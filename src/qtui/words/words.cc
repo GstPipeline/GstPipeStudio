@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QString>
+#include <QToolButton>
 #include <Qt>
 
 namespace gps::qtui {
@@ -23,6 +24,14 @@ QLabel* Words(const QString& text) {
   words->setTextFormat(Qt::PlainText);
   words->setTextInteractionFlags(Qt::TextSelectableByMouse);
   return words;
+}
+
+QToolButton* WordButton(const QString& text, const QString& look) {
+  auto* button = new QToolButton;
+  button->setText(text);
+  button->setObjectName(look);
+  button->setCursor(Qt::PointingHandCursor);
+  return button;
 }
 
 QString WhenText(const QDateTime& when, const QDateTime& now) {

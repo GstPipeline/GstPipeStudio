@@ -40,6 +40,8 @@ struct Comment {
 
 // The script's words; what cannot be read becomes a problem and is skipped.
 // comments: where its comments go, when they are wanted.
+// Without what ends them: "\n" or "\r\n".
+std::vector<std::string_view> LinesOf(std::string_view text);
 std::vector<Token> Lex(std::string_view script,
                        std::vector<ScriptProblem>& problems,
                        std::vector<Comment>* comments = nullptr);
@@ -124,10 +126,7 @@ Tree Parse(const std::vector<Token>& tokens,
 
 // A script's tree with its comments; what cannot be read is in problems.
 Tree ParseScript(std::string_view script, std::vector<ScriptProblem>& problems);
-// The tree as a script: four spaces a level, one space around an operator,
-// brackets only where they are needed; ParseScript reads back the same tree.
-std::string PrintScript(const Tree& tree);
-// One value as the script writes it.
+// One value as the script writes it: brackets only where they are needed.
 std::string PrintValue(const Expr& value);
 
 // The tree checked, and its C++ when there is no error; problems: those
@@ -135,8 +134,6 @@ std::string PrintValue(const Expr& value);
 CompiledScript Translate(const Spec& spec, const Tree& tree,
                          std::vector<ScriptProblem> problems);
 
-// The body uses this name; a cpp: block that has it in it does.
-bool Uses(const std::vector<Stmt>& body, const std::string& name);
 // What a function's parameter is, told by what its body asks of it.
 enum class Role {
   kValue,

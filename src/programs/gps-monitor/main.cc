@@ -36,6 +36,8 @@
 #include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "programs/refusal/refusal.h"
+#include "programs/start/start.h"
 #include "programs/target/target.h"
 #include "wire/wire.h"
 
@@ -50,6 +52,7 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 using gps::programs::Target;
 using gps::programs::TargetOf;
+using gps::programs::Usage;
 using gps::programs::Values;
 
 const char* const kHelp =
@@ -86,12 +89,6 @@ Exit: 0 ended or stopped, 1 failed, 2 wrong arguments or a bad file. With
 const char* const kUsage =
     "gps-monitor <pipeline.conf> [--timeout-ms N] [--json]";
 constexpr double kDrawEveryMs = 1000;  // faster than that nobody reads
-
-int Usage(os::JsonOut& out, const std::string& message) {
-  out.Log(message);
-  out.Line(out.ForPerson() ? message : wire::ToJson(wire::ErrorReply{message}));
-  return 2;
-}
 
 std::string Summary(const os::JsonOut& out, const engine::RunResult& result,
                     const std::optional<engine::Explanation>& why,
@@ -226,13 +223,7 @@ int Picture(os::JsonOut& out, const model::Plan& plan, const Wanted& wanted) {
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out(&argc, argv);
-  std::string why;
-  if (!gst::Init(&argc, &argv, &why)) {
-    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
-    return 2;
-  }
-  gst::NameWindows("GstPipeStudio");
-  gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
+  if (!gps::programs::StartGStreamer(&argc, &argv)) return 2;
 
   std::vector<std::string> given{argv + 1, argv + argc};
   Wanted wanted;

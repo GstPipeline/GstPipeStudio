@@ -7,6 +7,7 @@
 
 #include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
+#include "ship/native/blanks.h"
 #include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
@@ -400,21 +401,12 @@ const char* const kListening = R"py(
                         traceback.print_exc()
 )py";
 
-std::string Replaced(std::string text, const std::string& from,
-                     const std::string& to) {
-  for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos;
-       at += to.size()) {
-    text.replace(at, from.size(), to);
-  }
-  return text;
-}
-
 std::string BesideText(const Outline& o) {
-  return Replaced(
-      Replaced(kBeside, "@WHERE@",
-               o.elsewhere.empty()
-                   ? "it lies beside this one"
-                   : "beside this one, or where the pipeline was drawn"),
+  return Filled(
+      Filled(kBeside, "@WHERE@",
+             o.elsewhere.empty()
+                 ? "it lies beside this one"
+                 : "beside this one, or where the pipeline was drawn"),
       "@ELSEWHERE@", o.elsewhere.empty() ? "" : " " + Quoted(o.elsewhere));
 }
 
@@ -473,9 +465,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   }
   if (o.cameras) {
     t += "    # ---- cameras\n\n" +
-         Replaced(Replaced(kCameras + std::string(finds_door ? kFindDoor : ""),
-                           "@ROOM@", RoomText(*o.cameras)),
-                  "@CAMERAS@", Quoted(o.cameras->element)) +
+         Filled(Filled(kCameras + std::string(finds_door ? kFindDoor : ""),
+                       "@ROOM@", RoomText(*o.cameras)),
+                "@CAMERAS@", Quoted(o.cameras->element)) +
          "\n";
   }
   if (o.finding) {
@@ -494,9 +486,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Replaced(Replaced(kFace, "@GO@",
-                         o.cameras ? "        self._let_cameras_go()\n" : ""),
-                "@DOOR@", finds_door ? "        self._find_door()\n" : "") +
+  t += Filled(Filled(kFace, "@GO@",
+                     o.cameras ? "        self._let_cameras_go()\n" : ""),
+              "@DOOR@", finds_door ? "        self._find_door()\n" : "") +
        "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
        (takes ? kArray : "") + (o.files ? BesideText(o) : "") + found.reader;
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +

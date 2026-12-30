@@ -8,7 +8,6 @@
 #include <functional>
 #include <limits>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <QColor>
@@ -28,15 +27,14 @@
 
 #include "doc/trend/trend.h"
 #include "qtui/theme/theme.h"
+#include "qtui/words/words.h"
 
 namespace gps::ui {
 namespace {
 
 constexpr double kWindowMs = 30000;  // the newest 30 s, as doc.trend keeps
 
-QString Q(std::string_view text) {
-  return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
-}
+using qtui::Q;
 
 bool Known(double v) { return v >= 0 && std::isfinite(v); }
 

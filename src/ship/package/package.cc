@@ -49,10 +49,6 @@ const char* const kRuntime[] = {"cpp/CMakeLists.txt",
                                 "python/pyproject.toml",
                                 "src/pipeline.cpp"};
 
-std::string FileName(const std::string& path) {
-  return path.substr(path.find_last_of('/') + 1);
-}
-
 std::optional<std::string> NameProblem(const std::string& name) {
   if (name.empty()) return "Module name cannot be empty.";
   const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
@@ -334,7 +330,7 @@ PackageDependencies DependenciesOf(engine::Catalog& catalog, const Order& order,
     }
     if (const auto module = order.modules.find(element.factory);
         module != order.modules.end()) {
-      deps.bundled_plugins.insert("plugins/" + FileName(module->second));
+      deps.bundled_plugins.insert("plugins/" + os::NameOf(module->second));
     }
     for (const auto& [prop, file] : FilesReadBy(catalog, element)) {
       if (!exposed.contains({element.name, prop})) deps.files.insert(file);
@@ -385,7 +381,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   for (const auto& element : order.plan.elements) {
     const auto module = order.modules.find(element.factory);
     if (module == order.modules.end()) continue;
-    non_runtime.push_back("plugins/" + FileName(module->second));
+    non_runtime.push_back("plugins/" + os::NameOf(module->second));
   }
   non_runtime.push_back(library);
   if (auto why = ConflictsInFreshFolder(places.folder, earlier, non_runtime)) {
@@ -402,7 +398,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   for (const auto& element : order.plan.elements) {
     const auto module = order.modules.find(element.factory);
     if (module == order.modules.end()) continue;
-    files.push_back({module->second, "plugins/" + FileName(module->second)});
+    files.push_back({module->second, "plugins/" + os::NameOf(module->second)});
     if (auto why = os::CopyFile(files.back().first,
                                 made + "/" + files.back().second)) {
       return failed(*why);
@@ -433,7 +429,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   }
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
-  const doc::Shareable shown = ShownOf(order.plan);
+  const doc::Shareable shown = doc::WithoutPrivate(order.plan);
   const PackageDependencies deps = DependenciesOf(catalog, order, manifest);
   std::vector<std::string> relative = {
       "gps/manifest.json", "gps/dependencies.json", kWritten, kGuide, kExample};
@@ -479,7 +475,7 @@ std::string Warning(const Package& package) {
   for (const std::string& one : package.readable) {
     what += (what.empty() ? "" : ", ") + one;
   }
-  return "Anyone who gets " + FileName(package.library) +
+  return "Anyone who gets " + os::NameOf(package.library) +
          " can read in it: " + what +
          ".\nTo keep that out, save the pipeline without it, make the property "
          "a parameter if it is none yet, and let the program give the whole "
@@ -516,7 +512,8 @@ std::variant<Guide, std::string> GuideOf(engine::Catalog& catalog,
   if (auto why = Problem(order)) return *why;
   const auto described = Describe(catalog, order);
   if (auto* why = std::get_if<std::string>(&described)) return *why;
-  return Guide{GuideText(std::get<Manifest>(described), ShownOf(order.plan))};
+  return Guide{GuideText(std::get<Manifest>(described),
+                         doc::WithoutPrivate(order.plan))};
 }
 
 }  // namespace gps::ship

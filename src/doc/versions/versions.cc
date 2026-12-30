@@ -69,7 +69,7 @@ std::optional<std::string> KeepVersion(const std::string& file,
 std::vector<Version> Versions(const std::string& file) {
   std::vector<Version> out;
   for (const std::string& path : os::FilesIn(FolderFor(file), kSuffix)) {
-    std::string saved = path.substr(path.rfind('/') + 1);
+    std::string saved = os::NameOf(path);
     saved.resize(saved.rfind('-'));  // its count goes
     // the time's '-' between hours, minutes and seconds read as ':'
     if (saved.size() >= 19 && saved[10] == 'T') {

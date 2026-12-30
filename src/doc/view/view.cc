@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "model/graph/graph.h"
 #include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
+#include "utf8/utf8.h"
 
 namespace gps::doc {
 namespace {
@@ -67,11 +69,9 @@ std::string ShownName(const model::Graph* content,
   return property;
 }
 
-bool IsOneOf(std::string text, std::initializer_list<const char*> words) {
-  std::ranges::transform(text, text.begin(), [](unsigned char c) {
-    return static_cast<char>(std::tolower(c));
-  });
-  return std::ranges::any_of(words, [&](const char* w) { return text == w; });
+bool IsOneOf(const std::string& text,
+             std::initializer_list<std::string_view> words) {
+  return std::ranges::find(words, utf8::Lower(text)) != words.end();
 }
 
 // Values as a form offers them: GStreamer takes a switch written as 1 or yes,

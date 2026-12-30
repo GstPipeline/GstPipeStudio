@@ -1,5 +1,5 @@
 gps_program(programs.gps-run gps-run SOURCES main.cc
-            DEPS doc.answer doc.planning model.plan engine.api engine.local engine.policy forge.store gst.base os.cli os.places os.files programs.target wire)
+            DEPS programs.refusal programs.start doc.answer doc.planning model.plan engine.api engine.local engine.policy gst.base os.cli os.places os.files programs.target wire)
 
 gps_script_test(programs.gps-run cli_run_test TIMEOUT 180 ARGS ${GPS_BIN} ${GPS_FIXTURES} ${CMAKE_BINARY_DIR}/testing)
 add_dependencies(gps-run gpstestsound)

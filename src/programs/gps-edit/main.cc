@@ -56,6 +56,7 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "programs/refusal/refusal.h"
 #include "routing/routing.h"
 #include "wire/wire.h"
 
@@ -64,6 +65,8 @@ namespace {
 namespace doc = gps::doc;
 namespace os = gps::os;
 namespace wire = gps::wire;
+using gps::programs::Failed;
+using gps::programs::Usage;
 
 // A command: what follows its name, how many of them there are, and what it
 // does.
@@ -168,24 +171,6 @@ are listed in words, unless --json is given.
 Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments. fix
 keeps what helped, and ends with 1 when something is still wrong.
 )";
-}
-
-int Usage(os::JsonOut& out, const std::string& message) {
-  std::fprintf(stderr, "%s\n", message.c_str());
-  out.Line(wire::ToJson(wire::ErrorReply{message}));
-  return 2;
-}
-
-int Failed(os::JsonOut& out, const std::string& message) {
-  gps::json::Writer w;
-  out.Line(w.BeginObject()
-               .Key("ok")
-               .Boolean(false)
-               .Key("error")
-               .String(message)
-               .End()
-               .str());
-  return 1;
 }
 
 // {"ok":true,"path":..,"modified":..,"graph":..}, before more keys.
@@ -597,9 +582,7 @@ int LaidOut(os::JsonOut& out, std::vector<std::string> args,
 std::string InWords(const std::vector<doc::Example>& examples,
                     const std::string& folder) {
   if (examples.empty()) return "There are no examples in " + folder + ".";
-  const auto name = [](const doc::Example& e) {
-    return e.path.substr(e.path.rfind('/') + 1);
-  };
+  const auto name = [](const doc::Example& e) { return os::NameOf(e.path); };
   std::size_t width = 0;
   for (const doc::Example& e : examples) {
     width = std::max(width, name(e).size());

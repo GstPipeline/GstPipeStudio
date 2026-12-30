@@ -72,7 +72,7 @@ int main() {
     GPS_CHECK_EQ(deps_back->nvidia, true);
   }
   const auto legacy =
-      DependenciesOf(Dependencies({"videotestsrc", "fakesink"}));
+      DependenciesOf(Dependencies({{"videotestsrc", "fakesink"}, {}, {}, {}}));
   GPS_CHECK(legacy && legacy->factories.size() == 2 && !legacy->nvidia &&
             legacy->bundled_plugins.empty() && legacy->files.empty());
   for (const char* bad :

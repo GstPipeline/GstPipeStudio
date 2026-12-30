@@ -30,6 +30,7 @@ namespace {
 
 constexpr std::string_view kConf = ".conf";
 constexpr size_t kKnownPlans = 8;  // undo goes back to a few of them
+constexpr const char* kNotSaved = "the document has changes that are not saved";
 
 // A relative path would be from this process's folder, which whoever names the
 // file does not know.
@@ -117,10 +118,7 @@ void Session::Show() {
 
 std::optional<std::string> Session::Open(const std::string& path) {
   if (auto why = PathProblem(path)) return why;
-  const bool empty = graph_.elements().empty() && graph_.templates().empty();
-  if (modified() && !empty) {
-    return "the document has changes that are not saved";
-  }
+  if (modified() && !graph_.empty()) return kNotSaved;
   const std::string file = os::AbsolutePath(path);
   const auto text = os::ReadFile(file);
   if (!text) return "cannot read " + file;
@@ -142,10 +140,7 @@ std::optional<std::string> Session::OpenCopy(const std::string& path) {
 std::optional<std::string> Session::Restore(
     const std::string& path, std::string_view text,
     const std::optional<std::string>& file_text) {
-  const bool empty = graph_.elements().empty() && graph_.templates().empty();
-  if (modified() && !empty) {
-    return "the document has changes that are not saved";
-  }
+  if (modified() && !graph_.empty()) return kNotSaved;
   auto read = ReadConf(text);
   if (auto* e = std::get_if<ConfError>(&read)) {
     return (path.empty() ? std::string("the backup") : path) + ": " + e->text();

@@ -66,7 +66,7 @@ std::vector<Backup> Backups::List() const {
     const auto path = os::ReadFile(file);
     const auto text = os::ReadFile(stem + ".conf");
     if (!path || !text) continue;
-    list.push_back({stem.substr(stem.rfind('/') + 1), *path, *text,
+    list.push_back({os::NameOf(stem), *path, *text,
                     os::ReadFile(stem + ".file"), os::Exists(stem + ".held"),
                     os::Lock::Held(stem + ".lock")});
   }
