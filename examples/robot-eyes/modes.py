@@ -12,6 +12,7 @@ from eye import Eye
 from lens import Lens
 from play import play
 from robot import in_words, turn_to
+from steady import Steady
 from window import listen
 
 SURE = 12  # pictures in which someone was seen, before they are followed
@@ -20,6 +21,7 @@ NEAR = 160  # pixels: who comes back so near to where someone was lost is them
 
 eye = Eye()
 lens = Lens()
+steady = Steady()
 seen = collections.Counter()  # how often each one was seen
 target = None  # the last we saw of whom we follow
 lost_at = 0.0
@@ -90,6 +92,7 @@ def do_as_wished(picture):
 
 def look(picture):
     global mode
+    picture = steady(picture)
     do_as_wished(picture)
     for _ in range(3):  # a mode that hands over leaves this picture to the next one: none is shown without a drawing
         drawing = Drawing(lens)

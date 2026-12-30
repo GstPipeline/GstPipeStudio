@@ -5,15 +5,18 @@ import collections
 from drawing import MANY, Drawing
 from eye import Eye
 from play import play
+from steady import Steady
 
 LONG = 60  # places a trail keeps
 
 eye = Eye()
+steady = Steady()
 eye.left_out = "3"  # road signs: see detect.py
 trails = collections.defaultdict(lambda: collections.deque(maxlen=LONG))
 
 
 def look(picture):
+    picture = steady(picture)
     drawing = Drawing()
     for thing in picture.objects:
         trail = trails[thing.id]

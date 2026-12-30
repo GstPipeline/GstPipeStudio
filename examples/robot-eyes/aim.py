@@ -4,13 +4,16 @@ from drawing import AMBER, GREY, Drawing
 from eye import Eye
 from play import play
 from robot import in_words, turn_to
+from steady import Steady
 
 eye = Eye()
+steady = Steady()
 target = None  # whom it looks at
 
 
 def look(picture):
     global target
+    picture = steady(picture)
     drawing = Drawing()
     if target not in [person.id for person in picture.objects]:
         nearest = max(picture.objects, key=lambda person: person.height, default=None)

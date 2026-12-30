@@ -3,6 +3,8 @@
 The pipeline is not played: a stand-in takes its place, and the test shows the programs its own pictures. DeepStream is not needed.
 Usage: robot_eyes_test.py <examples/robot-eyes>
 """
+import collections
+import importlib
 import os
 import re
 import sys
@@ -25,6 +27,7 @@ class Class:
         return name
 
 
+Picture = collections.namedtuple("Picture", "camera time width height objects")
 played = {}
 sys.modules["eye"] = types.SimpleNamespace(Eye=Class)
 sys.modules["wall"] = types.SimpleNamespace(Wall=Class)
@@ -47,7 +50,7 @@ def person(number, left, top=200, height=300, width=100, label="person"):
 def show(*people, time=0.0, camera=0, times=1):
     """What stands on the picture after it, as text."""
     for i in range(times):
-        played["look"](types.SimpleNamespace(camera=camera, time=time + i / 25, width=1280, height=720, objects=list(people)))
+        played["look"](Picture(camera, time + i / 25, 1280, 720, list(people)))
     drawing = played["pipeline"].drawing
     return " ".join(e.text for e in xml.fromstring(drawing).iter("{http://www.w3.org/2000/svg}text")) if drawing else ""
 
@@ -74,9 +77,21 @@ def simple_ones():
     said = show(person(1, 100, height=200), person(2, 1000, height=400))
     check("AIM at #2" in said and "turn right 22°" in said, f"the nearest one, and how far: {said}")
     check("at #2" in show(person(1, 100, height=600), person(2, 1000, height=400)), "it stays with whom it chose")
-    check("at #1" in show(person(1, 100)), "and takes another one when they went")
-    check("nobody here" in show(), "nobody to turn to")
+    check("at #2" in show(person(1, 100), time=0.2), "also when a picture or two miss them")
+    check("at #1" in show(person(1, 100), time=1), "and takes another one when they went")
+    check("nobody here" in show(time=2), "nobody to turn to")
     del aim
+
+
+def a_moment():
+    print("-- who is missing for a moment is still there")
+    steady = importlib.import_module("steady").Steady(moment=0.5)
+    ids = lambda time, *things, camera=0: sorted(t.id for t in steady(Picture(camera, time, 1280, 720, list(things))).objects)  # noqa: E731
+    check_eq(ids(1.0, person(1, 100), person(2, 400)), [1, 2], "both")
+    check_eq(ids(1.4, person(1, 110)), [1, 2], "one was missed")
+    check_eq(ids(1.6, person(1, 120)), [1], "they went")
+    check_eq(ids(1.7, person(-1, 0), person(-1, 500)), [-1, -1, 1], "those without a number are taken as they come")
+    check_eq(ids(0.1, person(3, 0)), [3], "a film that begins again")
 
 
 def crop():
@@ -158,6 +173,6 @@ def told():
             check_eq(int(lines), len(f.readlines()), f"the lines of {name}")
 
 
-for part in (simple_ones, a_click, modes, director, told):
+for part in (simple_ones, a_moment, a_click, modes, director, told):
     part()
 sys.exit(finish("robot_eyes_test"))
