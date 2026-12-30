@@ -128,7 +128,7 @@ void CodePane::Show(const ship::Code& code) {
   const ship::CodeFile& own = code.files.front();
   Shown().ShowCode(own.text);
   doors_->Show(code.doors);
-  file_->setText(Q(own.name) + " · it needs GStreamer and nothing else");
+  file_->setText(Q(own.name) + " · it needs " + Q(code.needs));
   copy_->setEnabled(true);
   texts_->setCurrentWidget(&Shown());
   stack_->setCurrentWidget(both_);

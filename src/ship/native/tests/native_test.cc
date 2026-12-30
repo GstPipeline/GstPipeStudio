@@ -54,6 +54,7 @@ int main() {
     const auto made = ship::CodeOf(engine, Demo(), language);
     GPS_CHECK(std::holds_alternative<ship::Code>(made));
     if (!std::holds_alternative<ship::Code>(made)) continue;
+    GPS_CHECK_EQ(std::get<ship::Code>(made).needs, std::string("GStreamer"));
     const std::string& text = std::get<ship::Code>(made).files.front().text;
     const auto lines = Split(text);
     const ship::Lines cam = ship::LinesOf(text, language, "cam");

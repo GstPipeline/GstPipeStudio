@@ -53,6 +53,7 @@ struct Code {
   std::vector<std::string> plugins;   // your own elements' files, for plugins/
   std::vector<std::string> readable;  // what is private in it: "the password …"
   std::vector<Door> doors;
+  std::string needs;  // where it runs: "GStreamer and NVIDIA DeepStream"
 };
 
 // The name is the order's; its version and description are not used. The

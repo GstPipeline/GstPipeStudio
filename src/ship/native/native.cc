@@ -104,7 +104,8 @@ std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
             language == Language::kPython ? PythonOf(o) : CppOf(o),
             {},
             PrivateIn(order.plan),
-            DoorsOf(o)};
+            DoorsOf(o),
+            o.nvidia ? "GStreamer and NVIDIA DeepStream" : "GStreamer"};
   for (Door& door : code.doors) {
     door.lines = MemberIn(code.files.front().text, language, door);
   }
