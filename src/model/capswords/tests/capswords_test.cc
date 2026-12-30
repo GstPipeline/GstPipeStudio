@@ -25,6 +25,15 @@ std::string All(const std::string& caps) {
   return out;
 }
 
+std::string Plain(const std::string& caps) {
+  const gps::model::CapsWords words = gps::model::WordsOf(caps);
+  std::string out = words.kind;
+  for (const auto& [name, value] : words.traits) {
+    out += (out == words.kind ? ": " : ", ") + value;
+  }
+  return out;
+}
+
 }  // namespace
 
 int main() {
@@ -54,12 +63,35 @@ int main() {
   std::puts("-- in full; commas inside a value are its own");
   GPS_CHECK_EQ(All(gpu), std::string("What=Raw video;Size=1280×720;"
                                      "Format=NV12;Frame rate=30 fps;"
-                                     "Memory=NVMM;batch-size=2;"));
+                                     "Memory=NVMM;Batch=2 at a time;"));
   GPS_CHECK_EQ(All("a/b, list=(int){ 1, 2 }, text=(string)\"x, \\\"y\\\"\", "
                    "flag=(boolean)true; c/d, no=1"),
                std::string("What=a/b;list={ 1, 2 };text=x, \\\"y\\\";"
                            "flag=true;"));
   GPS_CHECK(All("broken, (=,\"x").starts_with("What=broken;"));  // no crash
+
+  std::puts("-- for someone who does not know the names");
+  GPS_CHECK_EQ(Plain(gpu),
+               std::string("Pictures, not compressed: 1280×720, NV12, 30 fps, "
+                           "in batches of 2, on the graphics card (NVMM)"));
+  GPS_CHECK_EQ(Plain("video/x-raw, format=(string)I420, width=(int)320, "
+                     "height=(int)240"),
+               std::string("Pictures, not compressed: 320×240, I420, in the "
+                           "computer's memory"));
+  GPS_CHECK_EQ(Plain("video/x-h264, width=(int)640, height=(int)480"),
+               std::string("Pictures, compressed (H.264): 640×480"));
+  GPS_CHECK_EQ(Plain("audio/x-raw, format=(string)S16LE, rate=(int)44100, "
+                     "channels=(int)2"),
+               std::string("Sound, not compressed: S16LE, 44.1 kHz, "
+                           "2 channels, in the computer's memory"));
+  GPS_CHECK_EQ(Plain("application/x-own"), std::string("application/x-own"));
+  GPS_CHECK_EQ(gps::model::WordsOf(gpu).piece, std::string("batch"));
+  GPS_CHECK_EQ(gps::model::WordsOf("application/x-rtp, payload=(int)96").piece,
+               std::string("packet"));
+
+  GPS_CHECK_EQ(gps::model::FrameRateOf(gpu), 30.0);
+  GPS_CHECK_EQ(gps::model::FrameRateOf("video/x-raw, framerate=0/1"), 0.0);
+  GPS_CHECK_EQ(gps::model::FrameRateOf("audio/x-raw, rate=(int)44100"), 0.0);
 
   std::puts("-- memory domain extraction");
   GPS_CHECK_EQ(gps::model::MemoryOf(gpu), std::string("NVMM"));

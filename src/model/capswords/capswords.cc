@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -79,16 +80,22 @@ std::string MediaWords(const std::string& type) {
 
 namespace {
 
-// 30/1 -> "30", 30000/1001 -> "29.97"
-std::string Rate(const std::string& fraction) {
+// 30000/1001 -> 29.97; 0: it is none.
+double Quotient(const std::string& fraction) {
   const auto slash = fraction.find('/');
   const double over = slash == std::string::npos
                           ? 1
                           : std::strtod(fraction.c_str() + slash + 1, nullptr);
   const double rate = std::strtod(fraction.c_str(), nullptr);
-  if (rate <= 0 || over <= 0) return "";
+  return rate <= 0 || over <= 0 ? 0 : rate / over;
+}
+
+// 30/1 -> "30", 30000/1001 -> "29.97"
+std::string Rate(const std::string& fraction) {
+  const double rate = Quotient(fraction);
+  if (rate <= 0) return "";
   char text[32];
-  std::snprintf(text, sizeof text, "%.2f", rate / over);
+  std::snprintf(text, sizeof text, "%.2f", rate);
   std::string out = text;
   while (out.back() == '0') out.pop_back();
   if (out.back() == '.') out.pop_back();
@@ -102,6 +109,44 @@ std::string Hertz(const std::string& rate) {
 
 std::string Joined(const std::string& a, const std::string& b) {
   return a + (a.empty() || b.empty() ? "" : " · ") + b;
+}
+
+// The kind of thing a media type is, and what one of them is called.
+std::pair<std::string, std::string> KindOf(const std::string& type) {
+  static const std::map<std::string, std::pair<std::string, std::string>>
+      kKnown{
+          {"video/x-raw", {"Pictures, not compressed", "picture"}},
+          {"audio/x-raw", {"Sound, not compressed", "piece of sound"}},
+          {"text/x-raw", {"Text", "text"}},
+          {"application/x-rtp", {"Network packets (RTP)", "packet"}},
+          {"application/x-rtcp", {"Network messages (RTCP)", "packet"}},
+          {"video/quicktime", {"An MP4 file, piece by piece", "piece"}},
+          {"video/x-matroska", {"An MKV file, piece by piece", "piece"}},
+          {"video/webm", {"A WebM file, piece by piece", "piece"}},
+          {"video/x-flv", {"Picture and sound together (FLV)", "piece"}},
+          {"video/mpegts", {"Picture and sound together (MPEG-TS)", "piece"}},
+          {"application/x-id3", {"A sound file, piece by piece", "piece"}}};
+  const auto it = kKnown.find(type);
+  if (it != kKnown.end()) return it->second;
+  const std::string name = MediaWords(type);
+  if (type.starts_with("video/") || type.starts_with("image/")) {
+    return {"Pictures, compressed (" + name + ")", "picture"};
+  }
+  if (type.starts_with("audio/")) {
+    return {"Sound, compressed (" + name + ")", "piece of sound"};
+  }
+  return {name, "piece"};
+}
+
+std::string Where(const std::string& memory) {
+  if (memory.empty()) return "";
+  if (memory == "SystemMemory") return "in the computer's memory";
+  if (memory == "NVMM" || memory == "CUDAMemory" || memory == "GLMemory" ||
+      memory == "VASurface" || memory == "VAMemory" ||
+      memory == "D3D11Memory") {
+    return "on the graphics card (" + memory + ")";
+  }
+  return "in " + memory + " memory";
 }
 
 std::string Memory(const std::string& features) {
@@ -156,6 +201,7 @@ CapsWords WordsOf(const std::string& caps) {
   const std::string fps = video ? Rate(take("framerate")) : "";
   const std::string hertz = video ? "" : Hertz(take("rate"));
   const std::string channels = video ? "" : take("channels");
+  const std::string batch = memory == "NVMM" ? take("batch-size") : "";
 
   say("What", MediaWords(type));
   say("Size", size);
@@ -164,9 +210,25 @@ CapsWords WordsOf(const std::string& caps) {
   say("Sample rate", hertz);
   say("Channels", channels);
   say("Memory", memory);
+  say("Batch", batch.empty() ? "" : batch + " at a time");
   words.all.insert(words.all.end(), fields.begin(), fields.end());
 
   const bool raw = type.ends_with("/x-raw");
+  std::tie(words.kind, words.piece) = KindOf(type);
+  const auto trait = [&words](const char* what, const std::string& value) {
+    if (!value.empty()) words.traits.emplace_back(what, value);
+  };
+  trait("size", size);
+  trait("format", format);
+  trait("rate", fps.empty() ? hertz : fps + " fps");
+  trait("channels", channels.empty()  ? ""
+                    : channels == "1" ? "1 channel"
+                                      : channels + " channels");
+  if (!batch.empty() && batch != "1") {
+    trait("batch", "in batches of " + batch);
+    words.piece = "batch";
+  }
+  trait("place", Where(raw && memory.empty() ? "SystemMemory" : memory));
   std::vector<std::string> lines{
       raw ? "" : MediaWords(type),
       size,
@@ -196,6 +258,16 @@ std::string MemoryOf(const std::string& caps) {
   if (!memory.empty()) return memory;
   if (type == "video/x-raw" || type == "audio/x-raw") return "SystemMemory";
   return "";
+}
+
+double FrameRateOf(const std::string& caps) {
+  constexpr std::string_view kName = "framerate=";
+  for (const std::string& part : Parts(caps)) {
+    if (part.starts_with(kName)) {
+      return Quotient(Value(part.substr(kName.size())));
+    }
+  }
+  return 0;
 }
 
 }  // namespace gps::model
