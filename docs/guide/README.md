@@ -1,21 +1,24 @@
 # The guide
 
-GstPipeStudio builds, checks, measures and ships GStreamer pipelines. Read the first two pages in order; the rest is there for when you need it.
+From the camera to the program that acts on what was seen. Read the first two pages in order; the rest is there for when you need it.
 
 **Begin**
 
 1. [Install it](install.md)
 2. [Your first pipeline](first-pipeline.md), in five minutes and without a camera
 
-**Do something with it**
+**A vision project, in the order it is made**
 
-- [Bring a gst-launch command](from-gst-launch.md) and see it as a picture
-- [Watch and record cameras](cameras.md)
+- [Work with NVIDIA DeepStream](deepstream.md): cameras, a model, a tracker. [A whole project](../../examples/people-counter/README.md) shows all of it
 - [Mend what a check finds](problems.md)
 - [Find what is slow](slow.md)
-- [Use a pipeline in your own program](use-it.md)
-- [Make an element of your own](own-element.md), without writing C++
-- [Work with NVIDIA DeepStream](deepstream.md)
+- [Make an element of your own](own-element.md): a script, C++ or CUDA
+- [Use a pipeline in your own program](use-it.md): hear what it sees, change it while it plays
+
+**Also**
+
+- [Watch and record cameras](cameras.md), without a model
+- [Bring a gst-launch command](from-gst-launch.md) and see it as a picture
 - [Let an AI work with you](ai.md)
 
 **Look something up**

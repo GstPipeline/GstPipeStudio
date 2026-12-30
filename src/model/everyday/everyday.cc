@@ -147,7 +147,7 @@ constexpr Everyday kEnd[] = {
 
 constexpr EverydayGroup kGroups[] = {
     {"Where it begins", kBegin},
-    {"Find and follow things (NVIDIA DeepStream)", kFind},
+    {"Find and follow (DeepStream)", kFind},
     {"Change the picture", kPicture},
     {"Compress and open", kCompress},
     {"Split and join", kSplit},
