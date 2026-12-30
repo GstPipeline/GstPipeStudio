@@ -202,28 +202,24 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
   const bool engine_exists = !engine_path.empty() && os::Exists(engine_path) &&
                              !os::IsFolder(engine_path);
 
-  bool any_source = false;
-  std::string existing_source;
+  bool any_source = false, source_exists = false;
   for (const char* key :
        {"onnx-file", "model-file", "uff-file", "tlt-encoded-model"}) {
     const std::string raw = get(key);
     if (raw.empty()) continue;
     any_source = true;
     const std::string resolved = ResolveRelative(base, raw);
-    if (existing_source.empty() && os::Exists(resolved) &&
-        !os::IsFolder(resolved)) {
-      existing_source = raw;
-    }
+    source_exists =
+        source_exists || (os::Exists(resolved) && !os::IsFolder(resolved));
   }
   if (engine_exists) return;
   if (any_source) {
-    if (!existing_source.empty()) {
+    if (source_exists) {
       if (!engine_raw.empty()) {
         out.push_back({e.name, "",
-                       "TensorRT engine \"" + engine_raw +
-                           "\" is not built yet; the first run will build it "
-                           "from \"" +
-                           existing_source + "\".",
+                       "The first start prepares the model for this graphics "
+                       "card, which takes minutes, and keeps it as \"" +
+                           engine_raw + "\". After that it starts fast.",
                        false});
       }
     } else {

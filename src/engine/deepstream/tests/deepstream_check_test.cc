@@ -40,9 +40,8 @@ int main() {
                                       "labelfile-path=labels.txt\n"));
   found = CheckDeepStream(p);
   GPS_CHECK_EQ(found.size(), 1U);
-  GPS_CHECK(!found[0].is_error &&
-            Contains(found[0].message, "TensorRT engine") &&
-            Contains(found[0].message, "model.onnx"));
+  GPS_CHECK(!found[0].is_error && Contains(found[0].message, "takes minutes") &&
+            Contains(found[0].message, "model_b1.engine"));
 
   std::puts("-- missing both engine and source model is an error");
   GPS_CHECK(!gps::os::WriteFileAtomic(cfg,
