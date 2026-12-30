@@ -75,7 +75,8 @@ if [[ "$PROGRAM" != gps-* ]]; then
     COOKIE_FILE="$STATE_DIR/xauth"
     (umask 077; : > "$COOKIE_FILE")
     printf '%s\n' "$COOKIE" | sed 's/^..../ffff/' | xauth -f "$COOKIE_FILE" nmerge -
-    SCREEN=(--env DISPLAY --env QT_QPA_PLATFORM=xcb --env XAUTHORITY=/tmp/gstpipestudio.xauth
+    # --ipc host: the screen and the program share the memory of the pictures. Apart, a video window ends with "BadShmSeg".
+    SCREEN=(--ipc host --env DISPLAY --env QT_QPA_PLATFORM=xcb --env XAUTHORITY=/tmp/gstpipestudio.xauth
             --mount "type=bind,source=$COOKIE_FILE,target=/tmp/gstpipestudio.xauth,readonly"
             --mount type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,readonly)
 fi
