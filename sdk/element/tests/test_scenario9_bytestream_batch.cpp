@@ -141,7 +141,7 @@ void testByteStreamAdapterFraming() {
     b2.setPts(200 * GST_MSECOND);
     TEST_EQ(gst_pad_chain(framerSink, b2.release()), GST_FLOW_OK);
 
-    auto* sImpl = static_cast<PacketCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+    auto* sImpl = static_cast<PacketCollectorSink*>(gps::elem::Element::of(sink));
     TEST_EQ(sImpl->packets.size(), static_cast<size_t>(2));
     TEST_EQ(sImpl->packets[0].size(), static_cast<size_t>(4));
     TEST_EQ(sImpl->packets[0][0], 0x11);
@@ -160,7 +160,7 @@ void testByteStreamAdapterFraming() {
         std::memcpy(m.data(), partial, sizeof(partial));
     }
     TEST_EQ(gst_pad_chain(framerSink, b3.release()), GST_FLOW_OK);
-    auto* fImpl = static_cast<SyncPacketFramer*>(reinterpret_cast<gps::elem::GpsElementInstance*>(framer)->impl);
+    auto* fImpl = static_cast<SyncPacketFramer*>(gps::elem::Element::of(framer));
     TEST_EQ(fImpl->adapterAvailable(), static_cast<size_t>(6));
 
     gst_pad_send_event(framerSink, gst_event_new_flush_start());
@@ -214,7 +214,7 @@ void testBufferListPushAndFallback() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* sImpl = static_cast<PacketCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+    auto* sImpl = static_cast<PacketCollectorSink*>(gps::elem::Element::of(sink));
     TEST_EQ(sImpl->packets.size(), static_cast<size_t>(3));
     TEST_EQ(sImpl->deltaFlags[0], false);
     TEST_EQ(sImpl->deltaFlags[1], true);

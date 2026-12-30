@@ -125,8 +125,8 @@ void testInterleavedS16WithTeeCow() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* fImpl = static_cast<AudioCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sinkFiltered)->impl);
-    auto* rImpl = static_cast<AudioCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sinkRaw)->impl);
+    auto* fImpl = static_cast<AudioCollectorSink*>(gps::elem::Element::of(sinkFiltered));
+    auto* rImpl = static_cast<AudioCollectorSink*>(gps::elem::Element::of(sinkRaw));
     TEST_EQ(fImpl->bufferCount, 3);
     TEST_EQ(rImpl->bufferCount, 3);
     TEST_EQ(fImpl->s16Samples.size(), rImpl->s16Samples.size());
@@ -165,7 +165,7 @@ void testPlanarF32() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* sImpl = static_cast<AudioCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+    auto* sImpl = static_cast<AudioCollectorSink*>(gps::elem::Element::of(sink));
     TEST_EQ(sImpl->bufferCount, 2);
     TEST_CHECK(sImpl->m_info.has_value());
     TEST_CHECK(sImpl->m_info->isPlanar());

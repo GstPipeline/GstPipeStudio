@@ -73,6 +73,11 @@ void TaskDriver::unblock() {
     }
 }
 
+void TaskDriver::resume() {
+    std::lock_guard<std::mutex> lock(m_wakeMutex);
+    m_unblocking.store(false, std::memory_order_release);
+}
+
 void TaskDriver::stop() {
     GstTask* task;
     {

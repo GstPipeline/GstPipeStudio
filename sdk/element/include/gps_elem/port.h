@@ -60,9 +60,11 @@ public:
     Element* element() const noexcept { return m_element; }
 
     bool isLinked() const noexcept { return m_pad && gst_pad_is_linked(m_pad); }
+    // The pad is the base class's (native.h), which does its scheduling; the port tells of it and gives to it.
+    bool isAttached() const noexcept { return m_attached; }
 
 protected:
-    Port(Element* element, GstPad* pad, PortSpec spec);
+    Port(Element* element, GstPad* pad, PortSpec spec, bool attached);
 
     Element* m_element = nullptr;
     GstPad* m_pad = nullptr;
@@ -70,6 +72,7 @@ protected:
     GstPadDirection m_direction = GST_PAD_UNKNOWN;
     Presence m_presence = Presence::Always;
     Caps m_templateCaps;
+    bool m_attached = false;
 };
 
 class SinkPort : public Port {
@@ -77,23 +80,21 @@ public:
     using DirectCallback = std::function<GstFlowReturn(Buffer)>;
     using DirectListCallback = std::function<GstFlowReturn(BufferList)>;
 
-    SinkPort(Element* element, GstPad* pad, PortSpec spec);
+    SinkPort(Element* element, GstPad* pad, PortSpec spec, bool attached = false);
     ~SinkPort() override;
 
     InputMode inputMode() const noexcept { return m_inputMode; }
 
-    // Direct mode
+    // Direct mode; attached: the base class asks Element::step() instead.
     void setDirectCallback(DirectCallback cb);
     void setDirectListCallback(DirectListCallback cb);
 
     // Pull mode
-    void setPullModePreferred(bool preferred) noexcept {
-        m_pullModePreferred.store(preferred, std::memory_order_release);
-    }
+    void setPullModePreferred(bool preferred) noexcept;
     bool isPullModePreferred() const noexcept {
         return m_pullModePreferred.load(std::memory_order_acquire);
     }
-    bool isPullModeActive() const noexcept { return m_pullActive.load(std::memory_order_acquire); }
+    bool isPullModeActive() const noexcept;
     GstFlowReturn pullRange(uint64_t offset, uint32_t size, Buffer& outBuf);
 
     // Mailbox mode
@@ -195,7 +196,7 @@ class SrcPort : public Port {
 public:
     using GetRangeCallback = std::function<GstFlowReturn(uint64_t offset, uint32_t length, Buffer& outBuf)>;
 
-    SrcPort(Element* element, GstPad* pad, PortSpec spec);
+    SrcPort(Element* element, GstPad* pad, PortSpec spec, bool attached = false);
     ~SrcPort() override;
 
     void setStreamId(std::string streamId);

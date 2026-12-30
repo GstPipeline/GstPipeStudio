@@ -27,6 +27,7 @@ public:
     bool start(Element* owner, std::function<void()> stepFn);
     void pause();
     void unblock();
+    void resume();  // waitFor() may wait again
     void stop();
 
     bool isUnblocking() const noexcept { return m_unblocking.load(std::memory_order_acquire); }

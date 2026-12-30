@@ -1,5 +1,6 @@
 #include "gps_elem/port.h"
 #include "gps_elem/element.h"
+#include "gps_elem/native.h"
 
 #include <chrono>
 #include <exception>
@@ -7,24 +8,28 @@
 
 namespace gps::elem {
 
-Port::Port(Element* element, GstPad* pad, PortSpec spec)
+Port::Port(Element* element, GstPad* pad, PortSpec spec, bool attached)
     : m_element(element),
       m_pad(pad ? GST_PAD_CAST(gst_object_ref_sink(pad)) : nullptr),
       m_name(std::move(spec.name)),
       m_direction(spec.direction),
       m_presence(spec.presence),
-      m_templateCaps(std::move(spec.templateCaps)) {}
+      m_templateCaps(std::move(spec.templateCaps)),
+      m_attached(attached) {}
 
 // ============================================================================
 // SinkPort
 // ============================================================================
 
-SinkPort::SinkPort(Element* element, GstPad* pad, PortSpec spec)
-    : Port(element, pad, std::move(spec)),
+SinkPort::SinkPort(Element* element, GstPad* pad, PortSpec spec, bool attached)
+    : Port(element, pad, std::move(spec), attached),
       m_inputMode(spec.inputMode),
       m_queueCapacity(spec.queueCapacity > 0 ? spec.queueCapacity : 1),
       m_overflowPolicy(spec.overflowPolicy) {
     gst_segment_init(&m_segment, GST_FORMAT_TIME);
+    if (attached) {
+        return;
+    }
 
     gst_pad_set_element_private(m_pad, this);
     gst_pad_set_chain_function_full(m_pad, &SinkPort::trampolineChain, nullptr, nullptr);
@@ -38,7 +43,9 @@ SinkPort::SinkPort(Element* element, GstPad* pad, PortSpec spec)
 
 SinkPort::~SinkPort() {
     if (m_pad) {
-        gst_pad_set_element_private(m_pad, nullptr);
+        if (!m_attached) {
+            gst_pad_set_element_private(m_pad, nullptr);
+        }
         gst_object_unref(m_pad);
         m_pad = nullptr;
     }
@@ -52,6 +59,17 @@ void SinkPort::setDirectCallback(DirectCallback cb) {
 void SinkPort::setDirectListCallback(DirectListCallback cb) {
     std::lock_guard<std::mutex> lock(m_mutex);
     m_directListCb = std::move(cb);
+}
+
+void SinkPort::setPullModePreferred(bool preferred) noexcept {
+    m_pullModePreferred.store(preferred, std::memory_order_release);
+    if (m_attached) {
+        native::preferPull(*m_element, preferred);
+    }
+}
+
+bool SinkPort::isPullModeActive() const noexcept {
+    return m_attached ? GST_PAD_MODE(m_pad) == GST_PAD_MODE_PULL : m_pullActive.load(std::memory_order_acquire);
 }
 
 GstFlowReturn SinkPort::pullRange(uint64_t offset, uint32_t size, Buffer& outBuf) {
@@ -362,7 +380,8 @@ gboolean SinkPort::handleEvent(GstEvent* event) {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 m_currentCaps = caps;
             }
-            if (m_element && !m_element->onSinkCaps(*this, caps)) {
+            // Attached: the base class asks when it has agreed on both sides.
+            if (m_element && !m_attached && !m_element->onSinkCaps(*this, caps)) {
                 gst_event_unref(event);
                 return FALSE;
             }
@@ -425,7 +444,8 @@ gboolean SinkPort::handleEvent(GstEvent* event) {
             GstClockTime pts = GST_CLOCK_TIME_NONE;
             GstClockTime dur = GST_CLOCK_TIME_NONE;
             gst_event_parse_gap(event, &pts, &dur);
-            if (m_element && m_element->onGap(*this, pts, dur)) {
+            // Attached: the base class counts it as a first buffer and waits for its time, whoever else took it.
+            if (m_element && m_element->onGap(*this, pts, dur) && !m_attached) {
                 gst_event_unref(event);
                 return TRUE;
             }
@@ -442,8 +462,13 @@ gboolean SinkPort::handleEvent(GstEvent* event) {
 }
 
 gboolean SinkPort::handleQuery(GstQuery* query) {
+    // A filter's base class answers from both sides, with transformCaps().
+    const bool filter = m_attached && m_element->nativeBase() == NativeBase::BaseTransform;
     switch (GST_QUERY_TYPE(query)) {
         case GST_QUERY_CAPS: {
+            if (filter) {
+                break;
+            }
             GstCaps* filter = nullptr;
             gst_query_parse_caps(query, &filter);
             Caps result = m_element ? m_element->querySinkCaps(*this, Caps::borrow(filter)) : m_templateCaps;
@@ -451,6 +476,9 @@ gboolean SinkPort::handleQuery(GstQuery* query) {
             return TRUE;
         }
         case GST_QUERY_ACCEPT_CAPS: {
+            if (filter) {
+                break;
+            }
             GstCaps* caps = nullptr;
             gst_query_parse_accept_caps(query, &caps);
             bool accepted = m_element ? m_element->acceptSinkCaps(*this, Caps::borrow(caps))
@@ -466,6 +494,9 @@ gboolean SinkPort::handleQuery(GstQuery* query) {
         }
         default:
             break;
+    }
+    if (m_attached) {
+        return native::query(*m_element, GST_PAD_SINK, query);
     }
     return gst_pad_query_default(m_pad, GST_OBJECT_CAST(m_element ? m_element->raw() : nullptr), query);
 }
@@ -610,9 +641,12 @@ GstIterator* SinkPort::trampolineIterateInternalLinks(GstPad* pad, GstObject* pa
 // SrcPort
 // ============================================================================
 
-SrcPort::SrcPort(Element* element, GstPad* pad, PortSpec spec)
-    : Port(element, pad, std::move(spec)) {
+SrcPort::SrcPort(Element* element, GstPad* pad, PortSpec spec, bool attached)
+    : Port(element, pad, std::move(spec), attached) {
     gst_segment_init(&m_segment, GST_FORMAT_TIME);
+    if (attached) {
+        return;
+    }
 
     gst_pad_set_element_private(m_pad, this);
     gst_pad_set_event_function_full(m_pad, &SrcPort::trampolineEvent, nullptr, nullptr);
@@ -624,7 +658,9 @@ SrcPort::SrcPort(Element* element, GstPad* pad, PortSpec spec)
 
 SrcPort::~SrcPort() {
     if (m_pad) {
-        gst_pad_set_element_private(m_pad, nullptr);
+        if (!m_attached) {
+            gst_pad_set_element_private(m_pad, nullptr);
+        }
         gst_object_unref(m_pad);
         m_pad = nullptr;
     }
@@ -641,18 +677,28 @@ void SrcPort::setStreamId(std::string streamId) {
 }
 
 void SrcPort::setCaps(const Caps& caps) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_pendingCaps = caps;
-    m_capsSent = false;
-    ++m_capsGen;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_pendingCaps = caps;
+        m_capsSent = false;
+        ++m_capsGen;
+    }
+    if (m_attached && caps.isValid()) {
+        native::give(*m_element, GST_MINI_OBJECT_CAST(gst_event_new_caps(caps.get())));
+    }
 }
 
 void SrcPort::setSegment(const GstSegment& segment) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_segment = segment;
-    m_hasSegment = true;
-    m_segmentSent = false;
-    ++m_segmentGen;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_segment = segment;
+        m_hasSegment = true;
+        m_segmentSent = false;
+        ++m_segmentGen;
+    }
+    if (m_attached) {
+        native::give(*m_element, GST_MINI_OBJECT_CAST(gst_event_new_segment(&segment)));
+    }
 }
 
 void SrcPort::resetStickyState(bool keepStreamStart) {
@@ -773,6 +819,9 @@ bool SrcPort::ensureStickyEvents() {
 }
 
 GstFlowReturn SrcPort::push(Buffer buf) {
+    if (m_attached) {
+        return native::give(*m_element, GST_MINI_OBJECT_CAST(buf.release()));
+    }
     if (!ensureStickyEvents()) {
         GstFlowReturn ret = GST_PAD_IS_FLUSHING(m_pad) ? GST_FLOW_FLUSHING : GST_FLOW_NOT_NEGOTIATED;
         if (m_element) {
@@ -788,6 +837,13 @@ GstFlowReturn SrcPort::push(Buffer buf) {
 }
 
 GstFlowReturn SrcPort::pushList(BufferList list) {
+    if (m_attached) {
+        GstFlowReturn ret = GST_FLOW_OK;
+        for (size_t i = 0; i < list.size() && ret == GST_FLOW_OK; ++i) {
+            ret = push(list.get(i));
+        }
+        return ret;
+    }
     if (!ensureStickyEvents()) {
         GstFlowReturn ret = GST_PAD_IS_FLUSHING(m_pad) ? GST_FLOW_FLUSHING : GST_FLOW_NOT_NEGOTIATED;
         if (m_element) {
@@ -803,6 +859,9 @@ GstFlowReturn SrcPort::pushList(BufferList list) {
 }
 
 bool SrcPort::pushGap(GstClockTime pts, GstClockTime duration) {
+    if (m_attached) {
+        return pushEvent(gst_event_new_gap(pts, duration));
+    }
     if (!ensureStickyEvents()) {
         return false;
     }
@@ -812,6 +871,9 @@ bool SrcPort::pushGap(GstClockTime pts, GstClockTime duration) {
 bool SrcPort::pushTags(GstTagList* tags) {
     if (!tags) {
         return false;
+    }
+    if (m_attached) {
+        return pushEvent(gst_event_new_tag(tags));
     }
     if (!ensureStickyEvents()) {
         gst_tag_list_unref(tags);
@@ -859,6 +921,10 @@ BufferPool SrcPort::pool() const {
 }
 
 Buffer SrcPort::acquireBuffer(size_t fallbackSize) {
+    if (m_attached && !pool().isValid()) {
+        Buffer out = native::pooledBuffer(*m_element);
+        return out.isValid() && out.size() >= fallbackSize ? out : Buffer::allocate(fallbackSize);
+    }
     BufferPool p;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -891,6 +957,9 @@ void SrcPort::setGetRangeCallback(GetRangeCallback cb) {
 }
 
 bool SrcPort::pushEos() {
+    if (m_attached) {
+        return pushEvent(gst_event_new_eos());
+    }
     if (m_eosSent.load(std::memory_order_acquire)) {
         return true;
     }
@@ -906,6 +975,9 @@ bool SrcPort::pushEos() {
 bool SrcPort::pushEvent(GstEvent* event) {
     if (!event) {
         return false;
+    }
+    if (m_attached) {
+        return native::give(*m_element, GST_MINI_OBJECT_CAST(event)) == GST_FLOW_OK;
     }
     const GstEventType type = GST_EVENT_TYPE(event);
     if (type != GST_EVENT_FLUSH_START && type != GST_EVENT_FLUSH_STOP &&
@@ -926,7 +998,7 @@ gboolean SrcPort::handleEvent(GstEvent* event) {
         m_segmentSent = false;
         ++m_segmentGen;
         m_eosSent.store(false, std::memory_order_release);
-    } else if (type == GST_EVENT_SEEK && m_element) {
+    } else if (type == GST_EVENT_SEEK && m_element && !(m_attached && native::isSeekable(*m_element))) {
         gdouble rate = 1.0;
         GstFormat format = GST_FORMAT_UNDEFINED;
         GstSeekFlags flags = GST_SEEK_FLAG_NONE;
@@ -954,6 +1026,9 @@ gboolean SrcPort::handleEvent(GstEvent* event) {
 gboolean SrcPort::handleQuery(GstQuery* query) {
     switch (GST_QUERY_TYPE(query)) {
         case GST_QUERY_CAPS: {
+            if (m_attached && m_element->nativeBase() == NativeBase::BaseTransform) {
+                break;
+            }
             GstCaps* filter = nullptr;
             gst_query_parse_caps(query, &filter);
             Caps result = m_element ? m_element->querySrcCaps(*this, Caps::borrow(filter)) : m_templateCaps;
@@ -1014,6 +1089,9 @@ gboolean SrcPort::handleQuery(GstQuery* query) {
     }
     if (m_element && m_element->onSrcQuery(*this, query)) {
         return TRUE;
+    }
+    if (m_attached) {
+        return native::query(*m_element, GST_PAD_SRC, query);
     }
     return gst_pad_query_default(m_pad, GST_OBJECT_CAST(m_element ? m_element->raw() : nullptr), query);
 }

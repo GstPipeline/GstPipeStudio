@@ -1,12 +1,28 @@
 # `gps_element_sdk`: how it is built
 
-`gps_element_sdk` is a standalone, pure C++17 object-oriented GStreamer Custom Element Library in `sdk/element/`. Every element registered through this SDK derives **directly** from `GST_TYPE_ELEMENT` (`GstElement` / `GstElementClass`) — never from `GstBaseTransform`, `GstPushSrc`, `GstBaseSink`, or `GstAggregator` — and has zero dependency on Qt or the program in `src/`.
+`gps_element_sdk` is the C++17 library custom elements are written with, in `sdk/element/`. It needs GStreamer only: no Qt,
+and nothing of the program in `src/`.
+
+An element is made of the GStreamer class that fits its shape, and the kit adds only what C++ makes shorter:
+
+| You write | It is a | GStreamer does |
+| :--- | :--- | :--- |
+| `SourceElement::produce()` | `GstPushSrc` | the thread, live sources, `num-buffers`, seeking, the end of the stream, the error when it fails |
+| `VideoFilterElement::filterInPlace()`, `AudioFilterElement::filterInPlace()` | `GstBaseTransform` | caps with both sides (`transformCaps()` says what becomes what), buffer pools, `qos`, events and queries |
+| `SinkElement::consume()` | `GstBaseSink` | the first buffer, each buffer's time (`sync`), the end, pull mode, latency |
+| `TransformElement::transform()` | `GstElement` | nothing more: any number of buffers out, of any kind, whenever it likes, as parsers and encoders do |
+| `Element` | `GstElement` | nothing more: several pads, pads that come and go, joins |
+
+`native.h` is the one place where the two meet: the base class asks `Element::step()` for one buffer's work, and what the
+element gives to its `src` port in that step (buffers, caps, tags, gaps, the end) goes on in the order it was given.
+`Element::post()` tells the program that runs the pipeline, as a message on its bus.
 
 ---
 
 ## 1. The eight modules
 
-Rather than inheriting from specialized GStreamer base classes whose assumptions break down for multi-input, asynchronous, pull-mode, or dynamic-pad topologies, the SDK models every element by composing **8 orthogonal modules**:
+What follows is there for every element. For an element on a base class, its `sink` and `src` ports are the base class's own
+pads (`Port::isAttached()`); modes, callbacks, barriers and drivers are for elements of the last two kinds.
 
 1. **Module 1 — Media & Stream Primitives (`caps.h`, `buffer.h`, `video.h`, `audio.h`)**
    - `Caps`: RAII wrapper over `GstCaps` (`any()`, `empty()`, `custom()`, `videoRaw()`, `audioRaw()`, `intersect()`, `canIntersect()`, `borrow()` / `adopt()`).
@@ -27,7 +43,7 @@ Rather than inheriting from specialized GStreamer base classes whose assumptions
    - Integrates with `SrcPort::negotiateAllocation()`, `Element::decideAllocation()`, and `Element::proposeAllocation()`.
 
 5. **Module 5 — Ports, Scheduling & Flow (`port.h`)**
-   - `SinkPort` and `SrcPort` wrap `GstPad*` with owning `gst_object_ref_sink` / `gst_object_unref` lifetime management and `try { ... } catch (...)` exception barriers on all pad trampolines (`chain`, `chain_list`, `getrange`, `event`, `query`, `activatemode`, `iterate_internal_links`).
+   - Of an element that is a `GstElement` itself, `SinkPort` and `SrcPort` wrap `GstPad*` with owning `gst_object_ref_sink` / `gst_object_unref` lifetime management and `try { ... } catch (...)` exception barriers on all pad trampolines (`chain`, `chain_list`, `getrange`, `event`, `query`, `activatemode`, `iterate_internal_links`).
    - `SinkPort` supports three orthogonal `InputMode`s:
      - `InputMode::Direct`: synchronous callback (`DirectCallback` / `DirectListCallback`) on the upstream streaming thread.
      - `InputMode::Mailbox`: single-slot latest-value store (`latest()`, `takeNew()`, `setDefault()`, `hasReceived()`).
@@ -41,10 +57,11 @@ Rather than inheriting from specialized GStreamer base classes whose assumptions
    - `ClockSync` & `SystemClock`: clock waiting (`waitForPts()` with unblock support) and custom clock provider support (`Element::setClockProvider()`, `provideClock()`).
 
 7. **Module 7 — Element Core, Interfaces, Properties & Registration (`element.h`, `interface.h`, `property.h`, `register.h`, `archetypes.h`)**
-   - `Element`: translates `GstElement::change_state` into `open()`, `start()`, `pause()`, `play()`, `stop()`, `close()`, `unblock()`, coordinates race-free preroll (`m_prerollMutex`, `m_inReadyToPaused`, `commitPreroll()`), deferred EOS, and mutex-protected `GstFlowCombiner` (`m_flowCombinerMutex` leaf lock).
+   - `Element`: translates `GstElement::change_state` into `open()`, `start()`, `pause()`, `play()`, `stop()`, `close()`, `unblock()`, and, for an element that is a `GstElement` itself, coordinates race-free preroll (`m_prerollMutex`, `m_inReadyToPaused`, `commitPreroll()`), deferred EOS, and mutex-protected `GstFlowCombiner` (`m_flowCombinerMutex` leaf lock).
    - `interface.h` + `ElementClassBuilder`: `GstURIHandler` (`enableUriHandler()`, `currentUri()`, `setUri()`) and `GstTagSetter` support.
    - `property.h`: declarative `PropertyRegistry` bridging C++ fields/lambdas to `GObject` properties.
-   - `archetypes.h`: `SourceElement`, `SinkElement`, `TransformElement`, `VideoFilterElement`, `AudioFilterElement`.
+   - `archetypes.h`: `SourceElement`, `SinkElement`, `TransformElement`, `VideoFilterElement`, `AudioFilterElement`; `native.h`:
+     the GStreamer base class each one is made of.
    - `register.h`: `ensureElementGType<T>()`, `registerElement<T>()`, `registerElementStatic<T>()`, `GPS_ELEM_DEFINE_PLUGIN(...)`.
 
 8. **Module 8 — DeepStream NVMM & `NvDsBatchMeta` (`deepstream.h`)**
@@ -72,7 +89,7 @@ Rather than inheriting from specialized GStreamer base classes whose assumptions
 
 The following capabilities are **intentionally outside** `gps_element_sdk`:
 
-1. **`GstBin` / Container Composition:** Every SDK element derives directly from `GST_TYPE_ELEMENT`. Sub-pipeline composition, ghost pads, and child element management belong at the application/pipeline layer (`GstPipeline` / `GstBin`), not inside `gps_element_sdk`.
+1. **`GstBin` / Container Composition:** Sub-pipeline composition, ghost pads, and child element management belong at the application/pipeline layer (`GstPipeline` / `GstBin`), not inside `gps_element_sdk`.
 2. **Multi-Process IPC:** Cross-process buffer transport (e.g., `shmsink`/`shmsrc`, Unix socket FD passing, network RTP/RTSP protocols) is out of scope; elements operate within a single GStreamer process.
 3. **Custom `GstAllocator` Hardware Drivers:** `gps_element_sdk` wraps existing `GstBufferPool`, `GstDmaBufAllocator`, and DeepStream `NvBufSurface` APIs, but does not implement kernel-level or vendor-specific `GstAllocator` subclasses.
 4. **Application / UI Coupling:** `gps_element_sdk` must remain 100% independent of Qt and `src/`.

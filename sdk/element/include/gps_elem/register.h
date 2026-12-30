@@ -16,7 +16,8 @@ GType ensureElementGType(const std::string& typeName) {
         std::move(builder),
         [](GstElement* raw) -> std::unique_ptr<Element> {
             return std::make_unique<T>(raw);
-        });
+        },
+        T::kNativeBase);
 }
 
 template <typename T>

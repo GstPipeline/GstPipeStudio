@@ -6,15 +6,15 @@
 #include "gps_elem/element.h"
 #include "gps_elem/video.h"
 
-#include <atomic>
-#include <condition_variable>
-#include <mutex>
 #include <optional>
 
 namespace gps::elem {
 
+// Makes buffers: a GstPushSrc. GStreamer runs the thread, ends the stream, seeks, and holds a live one until it plays.
 class SourceElement : public Element {
 public:
+    static constexpr NativeBase kNativeBase = NativeBase::PushSrc;
+
     explicit SourceElement(GstElement* raw) : Element(raw) {
         setSourceRole();
     }
@@ -23,6 +23,7 @@ public:
         b.addSrcPort("src", std::move(srcCaps), Presence::Always);
     }
 
+    // For its waitFor(): a wait that a pause, a seek and a stop end.
     TaskDriver& driver() noexcept { return m_driver; }
     const TaskDriver& driver() const noexcept { return m_driver; }
 
@@ -32,57 +33,29 @@ public:
     }
 
     bool start() override {
-        SrcPort* src = srcPort("src");
-        if (!src) {
-            return false;
-        }
-        gst_pad_set_active(src->pad(), TRUE);
-        m_endAsked.store(false, std::memory_order_release);
-        return m_driver.start(this, [this, src]() {
-            if (m_driver.isUnblocking()) {
-                m_driver.pause();
-                return;
-            }
-            GstFlowReturn ret = m_endAsked.load(std::memory_order_acquire) ? GST_FLOW_EOS : produce(*src);
-            if (m_driver.isUnblocking()) {
-                return;
-            }
-            if (ret == GST_FLOW_EOS) {
-                src->pushEos();
-                m_driver.pause();
-            } else if (ret != GST_FLOW_OK) {
-                m_driver.pause();
-            }
-        });
+        m_driver.resume();
+        return true;
     }
-
     void unblock() override { m_driver.unblock(); }
-    bool stop() override {
-        m_driver.stop();
-        return true;
-    }
+    void resume() override { m_driver.resume(); }
 
-    // Asked to end, it does so before its next buffer: what is behind it can finish its file.
-    bool onSentEvent(GstEvent* event) override {
-        if (GST_EVENT_TYPE(event) != GST_EVENT_EOS) {
-            return Element::onSentEvent(event);
-        }
-        gst_event_unref(event);
-        m_endAsked.store(true, std::memory_order_release);
-        return true;
-    }
+    GstFlowReturn step(Buffer& /*none*/) override { return produce(*srcPort("src")); }
 
+    // Gives the next buffer, or some, to src; GST_FLOW_EOS: there are no more.
     virtual GstFlowReturn produce(SrcPort& src) = 0;
 
 private:
     TaskDriver m_driver;
-    std::atomic<bool> m_endAsked{false};
 };
 
+// Takes buffers out of the pipeline: a GstBaseSink. GStreamer waits for each one's time, for the first one, and for the end.
 class SinkElement : public Element {
 public:
+    static constexpr NativeBase kNativeBase = NativeBase::BaseSink;
+
     explicit SinkElement(GstElement* raw) : Element(raw) {
         setSinkRole(true);
+        m_clockSync.attach(raw);
     }
 
     static void addDefaultPorts(ElementClassBuilder& b, Caps sinkCaps = Caps::any()) {
@@ -91,112 +64,15 @@ public:
 
     ClockSync& clockSync() noexcept { return m_clockSync; }
 
-    bool open() override {
-        SinkPort* sink = sinkPort("sink");
-        if (sink) {
-            sink->setDirectCallback([this, sink](Buffer buf) {
-                commitPreroll();
-                {
-                    std::unique_lock<std::mutex> lock(m_prerollWaitMutex);
-                    m_prerollWaitCv.wait(lock, [this, sink]() {
-                        return m_inPlaying || m_prerollUnblocked ||
-                               sink->isFlushing() || sink->isUnblocked();
-                    });
-                    if (!m_inPlaying || m_prerollUnblocked ||
-                        sink->isFlushing() || sink->isUnblocked()) {
-                        return GST_FLOW_FLUSHING;
-                    }
-                }
-                if (m_clockSync.isEnabled()) {
-                    GstClockReturn cret = m_clockSync.waitForPts(raw(), sink->segment(), buf.pts());
-                    if (cret == GST_CLOCK_UNSCHEDULED) {
-                        return GST_FLOW_FLUSHING;
-                    }
-                }
-                return consume(buf);
-            });
-        }
-        return true;
-    }
-
-    bool start() override {
-        {
-            std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-            m_inPlaying = false;
-            m_prerollUnblocked = false;
-        }
-        m_clockSync.resetUnblock();
-        return true;
-    }
-
-    bool play() override {
-        {
-            std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-            m_inPlaying = true;
-        }
-        m_prerollWaitCv.notify_all();
-        return true;
-    }
-
-    bool pause() override {
-        {
-            std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-            m_inPlaying = false;
-        }
-        m_prerollWaitCv.notify_all();
-        return true;
-    }
-
-    void unblock() override {
-        {
-            std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-            m_prerollUnblocked = true;
-        }
-        m_prerollWaitCv.notify_all();
-        m_clockSync.unblock();
-    }
-
-    bool onSinkEvent(SinkPort& port, GstEvent* event) override {
-        switch (GST_EVENT_TYPE(event)) {
-            case GST_EVENT_EOS:
-                gst_event_unref(event);
-                postOrDeferEos();
-                return true;
-            case GST_EVENT_GAP:
-                commitPreroll();
-                break;
-            case GST_EVENT_FLUSH_START:
-                {
-                    std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-                    m_prerollUnblocked = true;
-                }
-                m_prerollWaitCv.notify_all();
-                m_clockSync.unblock();
-                break;
-            case GST_EVENT_FLUSH_STOP:
-                {
-                    std::lock_guard<std::mutex> lock(m_prerollWaitMutex);
-                    m_prerollUnblocked = false;
-                }
-                m_clockSync.resetUnblock();
-                clearDeferredEos();
-                break;
-            default:
-                break;
-        }
-        return Element::onSinkEvent(port, event);
-    }
+    GstFlowReturn step(Buffer& in) override { return consume(in); }
 
     virtual GstFlowReturn consume(Buffer& buf) = 0;
 
 private:
     ClockSync m_clockSync;
-    std::mutex m_prerollWaitMutex;
-    std::condition_variable m_prerollWaitCv;
-    bool m_inPlaying = false;
-    bool m_prerollUnblocked = false;
 };
 
+// One buffer in, any number out, of any kind, whenever it likes: a GstElement, as GStreamer's own parsers and encoders are.
 class TransformElement : public Element {
 public:
     explicit TransformElement(GstElement* raw) : Element(raw) {}
@@ -209,7 +85,7 @@ public:
     bool open() override {
         SinkPort* sink = sinkPort("sink");
         SrcPort* src = srcPort("src");
-        if (sink && src) {
+        if (sink && src && !isNative()) {
             linkInternal(*sink, *src);
             sink->setDirectCallback([this, src](Buffer buf) {
                 return transform(buf, *src);
@@ -218,7 +94,12 @@ public:
         return true;
     }
 
+    GstFlowReturn step(Buffer& in) override { return transform(in, *srcPort("src")); }
+
     bool onSinkEvent(SinkPort& port, GstEvent* event) override {
+        if (isNative()) {
+            return Element::onSinkEvent(port, event);
+        }
         switch (GST_EVENT_TYPE(event)) {
             case GST_EVENT_STREAM_START: {
                 const gchar* streamId = nullptr;
@@ -252,8 +133,11 @@ public:
     virtual GstFlowReturn transform(Buffer& buf, SrcPort& src) = 0;
 };
 
+// Changes pictures: a GstBaseTransform. GStreamer agrees on the caps with both sides (transformCaps()) and on the buffers.
 class VideoFilterElement : public TransformElement {
 public:
+    static constexpr NativeBase kNativeBase = NativeBase::BaseTransform;
+
     explicit VideoFilterElement(GstElement* raw) : TransformElement(raw) {}
 
     static void addDefaultPorts(
@@ -265,39 +149,10 @@ public:
     }
 
     bool onSinkCaps(SinkPort& /*port*/, const Caps& caps) override {
-        auto inInfo = VideoInfo::fromCaps(caps);
-        if (!inInfo.has_value()) {
-            return false;
-        }
-        m_inInfo = *inInfo;
-
-        SrcPort* src = srcPort("src");
-        if (!src) {
-            return false;
-        }
-
-        // Negotiate output caps with downstream peer
-        Caps candidate = transformCaps(GST_PAD_SINK, caps, Caps());
-        if (GstCaps* peerRaw = gst_pad_peer_query_caps(src->pad(), candidate.get())) {
-            Caps peerCaps = Caps::adopt(peerRaw);
-            if (!peerCaps.isEmpty()) {
-                candidate = peerCaps;
-            }
-        }
-        candidate = candidate.intersect(src->templateCaps());
-        if (candidate.isEmpty()) {
-            return false;
-        }
-        if (!candidate.isFixed()) {
-            candidate = candidate.fixate();
-        }
-        auto outInfo = VideoInfo::fromCaps(candidate);
-        if (!outInfo.has_value()) {
-            return false;
-        }
-        m_outInfo = *outInfo;
-        src->setCaps(candidate);
-        return onVideoConfigured(*m_inInfo, *m_outInfo);
+        const auto out = srcPort("src")->currentCaps();  // agreed on
+        m_inInfo = VideoInfo::fromCaps(caps);
+        m_outInfo = out ? VideoInfo::fromCaps(*out) : std::nullopt;
+        return m_inInfo && m_outInfo && onVideoConfigured(*m_inInfo, *m_outInfo);
     }
 
     virtual bool onVideoConfigured(const VideoInfo& /*inInfo*/, const VideoInfo& /*outInfo*/) {
@@ -333,7 +188,7 @@ public:
         if (!inFrame.has_value()) {
             return GST_FLOW_ERROR;
         }
-        Buffer outBuf = Buffer::allocate(m_outInfo->size());
+        Buffer outBuf = src.acquireBuffer(m_outInfo->size());
         if (!outBuf.isValid()) {
             return GST_FLOW_ERROR;
         }
@@ -361,8 +216,11 @@ protected:
     std::optional<VideoInfo> m_outInfo;
 };
 
+// Changes sound: a GstBaseTransform, as VideoFilterElement.
 class AudioFilterElement : public TransformElement {
 public:
+    static constexpr NativeBase kNativeBase = NativeBase::BaseTransform;
+
     explicit AudioFilterElement(GstElement* raw) : TransformElement(raw) {}
 
     static void addDefaultPorts(
@@ -374,38 +232,10 @@ public:
     }
 
     bool onSinkCaps(SinkPort& /*port*/, const Caps& caps) override {
-        auto inInfo = AudioInfo::fromCaps(caps);
-        if (!inInfo.has_value()) {
-            return false;
-        }
-        m_inInfo = *inInfo;
-
-        SrcPort* src = srcPort("src");
-        if (!src) {
-            return false;
-        }
-
-        Caps candidate = transformCaps(GST_PAD_SINK, caps, Caps());
-        if (GstCaps* peerRaw = gst_pad_peer_query_caps(src->pad(), candidate.get())) {
-            Caps peerCaps = Caps::adopt(peerRaw);
-            if (!peerCaps.isEmpty()) {
-                candidate = peerCaps;
-            }
-        }
-        candidate = candidate.intersect(src->templateCaps());
-        if (candidate.isEmpty()) {
-            return false;
-        }
-        if (!candidate.isFixed()) {
-            candidate = candidate.fixate();
-        }
-        auto outInfo = AudioInfo::fromCaps(candidate);
-        if (!outInfo.has_value()) {
-            return false;
-        }
-        m_outInfo = *outInfo;
-        src->setCaps(candidate);
-        return onAudioConfigured(*m_inInfo, *m_outInfo);
+        const auto out = srcPort("src")->currentCaps();  // agreed on
+        m_inInfo = AudioInfo::fromCaps(caps);
+        m_outInfo = out ? AudioInfo::fromCaps(*out) : std::nullopt;
+        return m_inInfo && m_outInfo && onAudioConfigured(*m_inInfo, *m_outInfo);
     }
 
     virtual bool onAudioConfigured(const AudioInfo& /*inInfo*/, const AudioInfo& /*outInfo*/) {

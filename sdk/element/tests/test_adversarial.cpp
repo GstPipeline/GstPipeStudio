@@ -184,7 +184,7 @@ void testRequestPadNullNameAndRelease() {
     g_free(n0);
     g_free(n1);
 
-    auto* impl = reinterpret_cast<gps::elem::GpsElementInstance*>(elem)->impl;
+    auto* impl = gps::elem::Element::of(elem);
     auto* adv = dynamic_cast<AdvSplitter*>(impl);
     TEST_CHECK(adv != nullptr);
     adv->linkAll();
@@ -432,7 +432,7 @@ void testConcurrentMultiSrcPortPush() {
 
     TEST_CHECK(gst_element_set_state(pipe, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
 
-    auto* impl = reinterpret_cast<gps::elem::GpsElementInstance*>(src)->impl;
+    auto* impl = gps::elem::Element::of(src);
     TEST_CHECK(impl != nullptr);
     auto* p0 = impl->srcPort("src_0");
     auto* p1 = impl->srcPort("src_1");
@@ -532,15 +532,17 @@ void testSinkPrerollOnGapEvent() {
     GstSegment seg;
     gst_segment_init(&seg, GST_FORMAT_TIME);
     TEST_CHECK(gst_pad_send_event(sinkPad, gst_event_new_segment(&seg)));
-    TEST_CHECK(gst_pad_send_event(sinkPad, gst_event_new_gap(0, 33 * GST_MSECOND)));
+    // As a buffer, it waits in the sink until it plays or stops.
+    std::thread streaming([sinkPad] { gst_pad_send_event(sinkPad, gst_event_new_gap(0, 33 * GST_MSECOND)); });
 
     GstState state = GST_STATE_VOID_PENDING;
     GstState pending = GST_STATE_VOID_PENDING;
     TEST_EQ(gst_element_get_state(sink, &state, &pending, GST_SECOND), GST_STATE_CHANGE_SUCCESS);
     TEST_EQ(state, GST_STATE_PAUSED);
 
-    gst_object_unref(sinkPad);
     TEST_CHECK(gst_element_set_state(sink, GST_STATE_NULL) != GST_STATE_CHANGE_FAILURE);
+    streaming.join();
+    gst_object_unref(sinkPad);
     gst_object_unref(sink);
 }
 
@@ -591,7 +593,7 @@ void testSinkPullPreferredFallbackToPush() {
     gst_object_unref(bus);
 
     auto* impl = dynamic_cast<AdvPullPreferredSink*>(
-        reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+        gps::elem::Element::of(sink));
     TEST_CHECK(impl != nullptr);
     TEST_EQ(GST_PAD_MODE(impl->sinkPort("sink")->pad()), GST_PAD_MODE_PUSH);
     TEST_EQ(impl->count(), 2);
@@ -631,7 +633,7 @@ void testPlayFailureRollback() {
     TEST_EQ(gst_element_set_state(elem, GST_STATE_PLAYING), GST_STATE_CHANGE_FAILURE);
 
     auto* impl = dynamic_cast<AdvPlayFailElement*>(
-        reinterpret_cast<gps::elem::GpsElementInstance*>(elem)->impl);
+        gps::elem::Element::of(elem));
     TEST_CHECK(impl != nullptr);
     TEST_CHECK(impl->pauseCalled());
 

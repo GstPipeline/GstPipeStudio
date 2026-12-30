@@ -1,9 +1,18 @@
 #include "gps_elem/clock.h"
 
+#include <gst/base/gstbasesink.h>
+
 namespace gps::elem {
 
 ClockSync::~ClockSync() {
     unblock();
+}
+
+void ClockSync::setEnabled(bool enabled) noexcept {
+    m_enabled = enabled;
+    if (m_baseSink) {
+        gst_base_sink_set_sync(GST_BASE_SINK(m_baseSink), enabled);
+    }
 }
 
 GstClockReturn ClockSync::waitForPts(GstElement* elem, const GstSegment& segment, GstClockTime pts) {

@@ -20,11 +20,43 @@ GstPadPresence toGstPresence(Presence p) {
     return GST_PAD_ALWAYS;
 }
 
+GQuark metaQuark() {
+    static const GQuark q = g_quark_from_static_string("gps_elem_class_meta");
+    return q;
+}
+
+ElementClassMeta* metaOf(GType type) {
+    return static_cast<ElementClassMeta*>(g_type_get_qdata(type, metaQuark()));
+}
+
+ElementClassMeta* metaOf(gpointer instance) {
+    return instance ? metaOf(G_TYPE_FROM_INSTANCE(instance)) : nullptr;
+}
+
+Element*& implIn(gpointer instance, const ElementClassMeta& meta) {
+    return G_STRUCT_MEMBER(Element*, instance, meta.implOffset);
+}
+
+NativeBase baseOf(GstElement* raw) {
+    const ElementClassMeta* meta = metaOf(raw);
+    return meta ? meta->base : NativeBase::Element;
+}
+
 }  // namespace
+
+Element* Element::of(gpointer instance) noexcept {
+    const ElementClassMeta* meta = metaOf(instance);
+    return meta ? implIn(instance, *meta) : nullptr;
+}
 
 Element::Element(GstElement* raw)
     : m_raw(raw),
-      m_flowCombiner(gst_flow_combiner_new()) {}
+      m_base(baseOf(raw)),
+      m_flowCombiner(gst_flow_combiner_new()) {
+    if (isNative()) {
+        m_native = native::makeState(*this);
+    }
+}
 
 Element::~Element() {
     {
@@ -66,7 +98,14 @@ Caps Element::transformCaps(GstPadDirection /*dir*/, const Caps& caps, const Cap
     return caps;
 }
 
+GstFlowReturn Element::step(Buffer& /*in*/) {
+    return GST_FLOW_NOT_SUPPORTED;
+}
+
 bool Element::onSinkEvent(SinkPort& port, GstEvent* event) {
+    if (isNative()) {
+        return native::sinkEvent(*this, event);
+    }
     const GstEventType type = GST_EVENT_TYPE(event);
     if (type == GST_EVENT_FLUSH_STOP) {
         std::vector<SrcPort*> targets;
@@ -113,6 +152,9 @@ bool Element::onSinkEvent(SinkPort& port, GstEvent* event) {
 }
 
 bool Element::onSrcEvent(SrcPort& port, GstEvent* event) {
+    if (isNative()) {
+        return native::srcEvent(*this, event);
+    }
     return gst_pad_event_default(port.pad(), GST_OBJECT_CAST(m_raw), event) != FALSE;
 }
 
@@ -516,13 +558,19 @@ void Element::syncProperties(GstClockTime timestamp) {
     }
 }
 
+void Element::setLive(bool isLive) noexcept {
+    m_isLive = isLive;
+    if (isNative()) {
+        native::setLive(*this, isLive);
+    }
+}
+
 void Element::setSourceRole() {
     GST_OBJECT_FLAG_SET(m_raw, GST_ELEMENT_FLAG_SOURCE);
 }
 
 bool Element::onSentEvent(GstEvent* event) {
-    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(m_raw));
-    return GST_ELEMENT_CLASS(klass->meta->parentClass)->send_event(m_raw, event) != FALSE;
+    return GST_ELEMENT_CLASS(metaOf(m_raw)->parentClass)->send_event(m_raw, event) != FALSE;
 }
 
 void Element::setSinkRole(bool isSink) {
@@ -535,7 +583,7 @@ void Element::setSinkRole(bool isSink) {
 }
 
 void Element::commitPreroll() {
-    if (!m_sinkRole) {
+    if (!m_sinkRole || isNative()) {  // GstBaseSink does its own
         return;
     }
     bool postAsyncDone = false;
@@ -565,6 +613,9 @@ void Element::commitPreroll() {
 }
 
 void Element::postOrDeferEos() {
+    if (isNative()) {
+        return;  // GstBaseSink's
+    }
     commitPreroll();
     bool isPlaying = false;
     GST_OBJECT_LOCK(m_raw);
@@ -591,24 +642,30 @@ void Element::reportException(const char* where, const char* what) {
     GST_ELEMENT_ERROR(m_raw, LIBRARY, FAILED, ("%s: %s", where, what), (nullptr));
 }
 
-SinkPort& Element::createSinkPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName) {
-    GstPad* pad = tmpl ? gst_pad_new_from_template(tmpl, padName.c_str())
-                       : gst_pad_new(padName.c_str(), GST_PAD_SINK);
+SinkPort& Element::createSinkPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName, GstPad* pad) {
+    const bool attached = pad != nullptr;
+    if (!attached) {
+        pad = tmpl ? gst_pad_new_from_template(tmpl, padName.c_str())
+                   : gst_pad_new(padName.c_str(), GST_PAD_SINK);
+    }
     PortSpec copySpec = spec;
     copySpec.name = padName;
-    auto port = std::make_unique<SinkPort>(this, pad, std::move(copySpec));
+    auto port = std::make_unique<SinkPort>(this, pad, std::move(copySpec), attached);
     SinkPort* rawPtr = port.get();
     std::lock_guard<std::mutex> lock(m_portsMutex);
     m_sinkPorts[padName] = std::move(port);
     return *rawPtr;
 }
 
-SrcPort& Element::createSrcPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName) {
-    GstPad* pad = tmpl ? gst_pad_new_from_template(tmpl, padName.c_str())
-                       : gst_pad_new(padName.c_str(), GST_PAD_SRC);
+SrcPort& Element::createSrcPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName, GstPad* pad) {
+    const bool attached = pad != nullptr;
+    if (!attached) {
+        pad = tmpl ? gst_pad_new_from_template(tmpl, padName.c_str())
+                   : gst_pad_new(padName.c_str(), GST_PAD_SRC);
+    }
     PortSpec copySpec = spec;
     copySpec.name = padName;
-    auto port = std::make_unique<SrcPort>(this, pad, std::move(copySpec));
+    auto port = std::make_unique<SrcPort>(this, pad, std::move(copySpec), attached);
     SrcPort* rawPtr = port.get();
     if (m_flowCombiner) {
         std::lock_guard<std::mutex> fcLock(m_flowCombinerMutex);
@@ -626,6 +683,15 @@ void Element::initAlwaysPorts(const std::vector<PortSpec>& specs) {
             continue;
         }
         GstPadTemplate* tmpl = gst_element_class_get_pad_template(klass, spec.name.c_str());
+        if (GstPad* made = isNative() ? gst_element_get_static_pad(m_raw, spec.name.c_str()) : nullptr) {
+            if (spec.direction == GST_PAD_SINK) {
+                createSinkPort(spec, tmpl, spec.name, made);
+            } else {
+                createSrcPort(spec, tmpl, spec.name, made);
+            }
+            gst_object_unref(made);  // the port has its own
+            continue;
+        }
         if (spec.direction == GST_PAD_SINK) {
             SinkPort& p = createSinkPort(spec, tmpl, spec.name);
             gst_element_add_pad(m_raw, p.pad());
@@ -653,6 +719,9 @@ GstStateChangeReturn Element::handleChangeState(GstStateChange transition, GstEl
         case GST_STATE_CHANGE_READY_TO_PAUSED:
             for (auto* s : allSinkPorts()) {
                 s->resetUnblock();
+            }
+            if (isNative()) {
+                native::reset(*this);
             }
             {
                 std::lock_guard<std::mutex> lock(m_prerollMutex);
@@ -708,6 +777,9 @@ GstStateChangeReturn Element::handleChangeState(GstStateChange transition, GstEl
 
     switch (transition) {
         case GST_STATE_CHANGE_READY_TO_PAUSED:
+            if (isNative()) {
+                break;  // the base class has answered: live, waiting for a first buffer, or done
+            }
             if (m_isLive) {
                 std::lock_guard<std::mutex> lock(m_prerollMutex);
                 m_inReadyToPaused = false;
@@ -754,6 +826,9 @@ GstStateChangeReturn Element::handleChangeState(GstStateChange transition, GstEl
             m_eosDeferred.store(false, std::memory_order_release);
             if (!stop()) {
                 return GST_STATE_CHANGE_FAILURE;
+            }
+            if (isNative()) {
+                native::reset(*this);
             }
             for (auto* s : allSinkPorts()) {
                 s->resetState();
@@ -802,12 +877,12 @@ const gchar* const* trampolineUriGetProtocols(GType type) {
 }
 
 gchar* trampolineUriGetUri(GstURIHandler* handler) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(handler);
-    if (!inst || !inst->impl) {
+    Element* impl = Element::of(handler);
+    if (!impl) {
         return nullptr;
     }
     try {
-        std::string uri = inst->impl->currentUri();
+        std::string uri = impl->currentUri();
         return uri.empty() ? nullptr : g_strdup(uri.c_str());
     } catch (...) {
         return nullptr;
@@ -815,13 +890,13 @@ gchar* trampolineUriGetUri(GstURIHandler* handler) {
 }
 
 gboolean trampolineUriSetUri(GstURIHandler* handler, const gchar* uri, GError** error) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(handler);
-    if (!inst || !inst->impl) {
+    Element* impl = Element::of(handler);
+    if (!impl) {
         return FALSE;
     }
     try {
         std::string err;
-        if (inst->impl->setUri(uri ? std::string(uri) : std::string(), err)) {
+        if (impl->setUri(uri ? std::string(uri) : std::string(), err)) {
             return TRUE;
         }
         if (error) {
@@ -858,7 +933,8 @@ void uriHandlerInterfaceInit(gpointer gIface, gpointer /*ifaceData*/) {
 GType Element::registerType(
     const std::string& typeName,
     ElementClassBuilder builder,
-    std::function<std::unique_ptr<Element>(GstElement*)> factory) {
+    std::function<std::unique_ptr<Element>(GstElement*)> factory,
+    NativeBase base) {
     if (GType existing = g_type_from_name(typeName.c_str())) {
         return existing;
     }
@@ -868,14 +944,21 @@ GType Element::registerType(
     meta->builder = std::move(builder);
     meta->factory = std::move(factory);
 
+    const GType parent = native::typeOf(base);
+    GTypeQuery size{};
+    g_type_query(parent, &size);
+    meta->base = base;
+    meta->implOffset = (size.instance_size + alignof(Element*) - 1) / alignof(Element*) * alignof(Element*);
+
     GTypeInfo info{};
-    info.class_size = sizeof(GpsElementClass);
+    info.class_size = static_cast<guint16>(size.class_size);
     info.class_init = &Element::classInit;
     info.class_data = meta;
-    info.instance_size = sizeof(GpsElementInstance);
+    info.instance_size = static_cast<guint16>(meta->implOffset + sizeof(Element*));
     info.instance_init = &Element::instanceInit;
 
-    GType type = g_type_register_static(GST_TYPE_ELEMENT, typeName.c_str(), &info, static_cast<GTypeFlags>(0));
+    GType type = g_type_register_static(parent, typeName.c_str(), &info, static_cast<GTypeFlags>(0));
+    g_type_set_qdata(type, metaQuark(), meta);
 
     if (meta->builder.uriMeta) {
         g_type_set_qdata(type, uriMetaQuark(), meta->builder.uriMeta.get());
@@ -900,9 +983,7 @@ GType Element::registerType(
 }
 
 void Element::classInit(gpointer gClass, gpointer classData) {
-    auto* klass = static_cast<GpsElementClass*>(gClass);
     auto* meta = static_cast<ElementClassMeta*>(classData);
-    klass->meta = meta;
     meta->parentClass = g_type_class_peek_parent(gClass);
 
     GObjectClass* gobjectClass = G_OBJECT_CLASS(gClass);
@@ -933,18 +1014,21 @@ void Element::classInit(gpointer gClass, gpointer classData) {
         gst_element_class_add_pad_template(elementClass, tmpl);
     }
 
+    native::initClass(gClass, meta->base);
     meta->builder.properties.installAll(gobjectClass);
 }
 
 void Element::instanceInit(GTypeInstance* instance, gpointer gClass) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(instance);
-    auto* klass = reinterpret_cast<GpsElementClass*>(gClass);
-    inst->impl = nullptr;
-    if (klass && klass->meta && klass->meta->factory) {
+    const ElementClassMeta* meta = metaOf(G_TYPE_FROM_CLASS(gClass));
+    if (!meta) {
+        return;
+    }
+    Element*& kept = implIn(instance, *meta);
+    kept = nullptr;
+    if (meta->factory) {
         try {
-            auto impl = klass->meta->factory(&inst->parent);
-            inst->impl = impl.release();
-            inst->impl->initAlwaysPorts(klass->meta->builder.ports);
+            kept = meta->factory(reinterpret_cast<GstElement*>(instance)).release();
+            kept->initAlwaysPorts(meta->builder.ports);
         } catch (const std::exception& e) {
             g_critical("Element instanceInit failed: %s", e.what());
         } catch (...) {
@@ -954,65 +1038,65 @@ void Element::instanceInit(GTypeInstance* instance, gpointer gClass) {
 }
 
 void Element::trampolineSetProperty(GObject* object, guint propId, const GValue* value, GParamSpec* pspec) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(object);
-    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(object));
-    if (!inst->impl || !klass || !klass->meta) {
+    ElementClassMeta* meta = metaOf(object);
+    Element* impl = Element::of(object);
+    if (!impl) {
         return;
     }
     try {
-        if (!klass->meta->builder.properties.setProperty(*inst->impl, GST_ELEMENT_CAST(object), propId, value)) {
-            if (propId > klass->meta->builder.properties.entries().size()) {
+        if (!meta->builder.properties.setProperty(*impl, GST_ELEMENT_CAST(object), propId, value)) {
+            if (propId > meta->builder.properties.entries().size()) {
                 G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propId, pspec);
             }
         }
     } catch (const std::exception& e) {
-        inst->impl->reportException("set_property", e.what());
+        impl->reportException("set_property", e.what());
     } catch (...) {
-        inst->impl->reportException("set_property", "unknown C++ exception");
+        impl->reportException("set_property", "unknown C++ exception");
     }
 }
 
 void Element::trampolineGetProperty(GObject* object, guint propId, GValue* value, GParamSpec* pspec) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(object);
-    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(object));
-    if (!inst->impl || !klass || !klass->meta) {
+    ElementClassMeta* meta = metaOf(object);
+    Element* impl = Element::of(object);
+    if (!impl) {
         return;
     }
     try {
-        if (!klass->meta->builder.properties.getProperty(*inst->impl, GST_ELEMENT_CAST(object), propId, value)) {
+        if (!meta->builder.properties.getProperty(*impl, GST_ELEMENT_CAST(object), propId, value)) {
             G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propId, pspec);
         }
     } catch (const std::exception& e) {
-        inst->impl->reportException("get_property", e.what());
+        impl->reportException("get_property", e.what());
     } catch (...) {
-        inst->impl->reportException("get_property", "unknown C++ exception");
+        impl->reportException("get_property", "unknown C++ exception");
     }
 }
 
 void Element::trampolineFinalize(GObject* object) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(object);
-    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(object));
-    delete inst->impl;
-    inst->impl = nullptr;
-    if (klass && klass->meta && klass->meta->parentClass) {
-        G_OBJECT_CLASS(klass->meta->parentClass)->finalize(object);
+    const ElementClassMeta* meta = metaOf(object);
+    if (!meta) {
+        return;
+    }
+    delete std::exchange(implIn(object, *meta), nullptr);
+    if (meta->parentClass) {
+        G_OBJECT_CLASS(meta->parentClass)->finalize(object);
     }
 }
 
 GstStateChangeReturn Element::trampolineChangeState(GstElement* element, GstStateChange transition) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
-    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(element));
-    auto* parentClass = klass && klass->meta ? GST_ELEMENT_CLASS(klass->meta->parentClass) : nullptr;
-    if (!inst->impl || !parentClass) {
+    Element* impl = Element::of(element);
+    if (!impl) {
         return GST_STATE_CHANGE_FAILURE;
     }
+    auto* parentClass = GST_ELEMENT_CLASS(metaOf(element)->parentClass);
     try {
-        return inst->impl->handleChangeState(transition, parentClass);
+        return impl->handleChangeState(transition, parentClass);
     } catch (const std::exception& e) {
-        inst->impl->reportException("change_state", e.what());
+        impl->reportException("change_state", e.what());
         return GST_STATE_CHANGE_FAILURE;
     } catch (...) {
-        inst->impl->reportException("change_state", "unknown C++ exception");
+        impl->reportException("change_state", "unknown C++ exception");
         return GST_STATE_CHANGE_FAILURE;
     }
 }
@@ -1044,70 +1128,70 @@ std::string Element::generateRequestPadName(const gchar* name, GstPadTemplate* t
 }
 
 GstPad* Element::trampolineRequestNewPad(GstElement* element, GstPadTemplate* templ, const gchar* name, const GstCaps* caps) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
-    if (!inst->impl || !templ) {
+    Element* impl = Element::of(element);
+    if (!impl || !templ) {
         return nullptr;
     }
     try {
-        std::string padName = inst->impl->generateRequestPadName(name, templ);
+        std::string padName = impl->generateRequestPadName(name, templ);
         Caps capsCopy = caps ? Caps::borrow(const_cast<GstCaps*>(caps)) : Caps();
         const Caps* capsPtr = caps ? &capsCopy : nullptr;
 
         if (templ->direction == GST_PAD_SINK) {
-            SinkPort* port = inst->impl->onRequestSinkPort(padName, capsPtr);
+            SinkPort* port = impl->onRequestSinkPort(padName, capsPtr);
             if (!port) {
                 PortSpec spec;
                 spec.name = padName;
                 spec.direction = GST_PAD_SINK;
                 spec.presence = Presence::Request;
                 spec.templateCaps = Caps::borrow(GST_PAD_TEMPLATE_CAPS(templ));
-                port = &inst->impl->createSinkPort(spec, templ, padName);
+                port = &impl->createSinkPort(spec, templ, padName);
             }
             GstPad* pad = port->pad();
             gst_pad_set_active(pad, TRUE);
             if (!gst_element_add_pad(element, pad)) {
                 gst_pad_set_active(pad, FALSE);
-                std::lock_guard<std::mutex> lock(inst->impl->m_portsMutex);
-                inst->impl->m_sinkPorts.erase(padName);
+                std::lock_guard<std::mutex> lock(impl->m_portsMutex);
+                impl->m_sinkPorts.erase(padName);
                 return nullptr;
             }
             return pad;
         }
         if (templ->direction == GST_PAD_SRC) {
-            SrcPort* port = inst->impl->onRequestSrcPort(padName, capsPtr);
+            SrcPort* port = impl->onRequestSrcPort(padName, capsPtr);
             if (!port) {
                 PortSpec spec;
                 spec.name = padName;
                 spec.direction = GST_PAD_SRC;
                 spec.presence = Presence::Request;
                 spec.templateCaps = Caps::borrow(GST_PAD_TEMPLATE_CAPS(templ));
-                port = &inst->impl->createSrcPort(spec, templ, padName);
+                port = &impl->createSrcPort(spec, templ, padName);
             }
             GstPad* pad = port->pad();
             gst_pad_set_active(pad, TRUE);
             if (!gst_element_add_pad(element, pad)) {
                 gst_pad_set_active(pad, FALSE);
-                if (inst->impl->m_flowCombiner) {
-                    std::lock_guard<std::mutex> fcLock(inst->impl->m_flowCombinerMutex);
-                    gst_flow_combiner_remove_pad(inst->impl->m_flowCombiner, pad);
+                if (impl->m_flowCombiner) {
+                    std::lock_guard<std::mutex> fcLock(impl->m_flowCombinerMutex);
+                    gst_flow_combiner_remove_pad(impl->m_flowCombiner, pad);
                 }
-                std::lock_guard<std::mutex> lock(inst->impl->m_portsMutex);
-                inst->impl->m_srcPorts.erase(padName);
+                std::lock_guard<std::mutex> lock(impl->m_portsMutex);
+                impl->m_srcPorts.erase(padName);
                 return nullptr;
             }
             return pad;
         }
     } catch (const std::exception& e) {
-        inst->impl->reportException("request_new_pad", e.what());
+        impl->reportException("request_new_pad", e.what());
     } catch (...) {
-        inst->impl->reportException("request_new_pad", "unknown C++ exception");
+        impl->reportException("request_new_pad", "unknown C++ exception");
     }
     return nullptr;
 }
 
 void Element::trampolineReleasePad(GstElement* element, GstPad* pad) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
-    if (!inst->impl || !pad) {
+    Element* impl = Element::of(element);
+    if (!impl || !pad) {
         return;
     }
     try {
@@ -1115,77 +1199,77 @@ void Element::trampolineReleasePad(GstElement* element, GstPad* pad) {
         std::string padName = nameStr ? std::string(nameStr) : std::string();
         g_free(nameStr);
 
-        inst->impl->onReleasePort(padName);
+        impl->onReleasePort(padName);
 
         std::unique_ptr<SinkPort> removedSink;
         std::unique_ptr<SrcPort> removedSrc;
-        if (GST_PAD_DIRECTION(pad) == GST_PAD_SRC && inst->impl->m_flowCombiner) {
-            std::lock_guard<std::mutex> fcLock(inst->impl->m_flowCombinerMutex);
-            gst_flow_combiner_remove_pad(inst->impl->m_flowCombiner, pad);
+        if (GST_PAD_DIRECTION(pad) == GST_PAD_SRC && impl->m_flowCombiner) {
+            std::lock_guard<std::mutex> fcLock(impl->m_flowCombinerMutex);
+            gst_flow_combiner_remove_pad(impl->m_flowCombiner, pad);
         }
         {
-            std::lock_guard<std::mutex> lock(inst->impl->m_portsMutex);
-            inst->impl->m_internalLinks.erase(pad);
-            for (auto& [k, vec] : inst->impl->m_internalLinks) {
+            std::lock_guard<std::mutex> lock(impl->m_portsMutex);
+            impl->m_internalLinks.erase(pad);
+            for (auto& [k, vec] : impl->m_internalLinks) {
                 vec.erase(std::remove(vec.begin(), vec.end(), pad), vec.end());
             }
-            inst->impl->m_linkCookie.fetch_add(1, std::memory_order_acq_rel);
+            impl->m_linkCookie.fetch_add(1, std::memory_order_acq_rel);
 
-            auto sit = inst->impl->m_sinkPorts.find(padName);
-            if (sit != inst->impl->m_sinkPorts.end()) {
+            auto sit = impl->m_sinkPorts.find(padName);
+            if (sit != impl->m_sinkPorts.end()) {
                 removedSink = std::move(sit->second);
-                inst->impl->m_sinkPorts.erase(sit);
+                impl->m_sinkPorts.erase(sit);
             }
-            auto rit = inst->impl->m_srcPorts.find(padName);
-            if (rit != inst->impl->m_srcPorts.end()) {
+            auto rit = impl->m_srcPorts.find(padName);
+            if (rit != impl->m_srcPorts.end()) {
                 removedSrc = std::move(rit->second);
-                inst->impl->m_srcPorts.erase(rit);
+                impl->m_srcPorts.erase(rit);
             }
         }
 
         GST_OBJECT_LOCK(element);
-        ++inst->impl->m_iterCookie;
+        ++impl->m_iterCookie;
         GST_OBJECT_UNLOCK(element);
 
         gst_pad_set_active(pad, FALSE);
         gst_pad_set_element_private(pad, nullptr);
         gst_element_remove_pad(element, pad);
     } catch (const std::exception& e) {
-        inst->impl->reportException("release_pad", e.what());
+        impl->reportException("release_pad", e.what());
     } catch (...) {
-        inst->impl->reportException("release_pad", "unknown C++ exception");
+        impl->reportException("release_pad", "unknown C++ exception");
     }
 }
 
 GstClock* Element::trampolineProvideClock(GstElement* element) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
-    if (!inst->impl || !inst->impl->isClockProvider()) {
+    Element* impl = Element::of(element);
+    if (!impl || !impl->isClockProvider()) {
         return nullptr;
     }
     try {
-        return inst->impl->provideClock();
+        return impl->provideClock();
     } catch (const std::exception& e) {
-        inst->impl->reportException("provide_clock", e.what());
+        impl->reportException("provide_clock", e.what());
         return nullptr;
     } catch (...) {
-        inst->impl->reportException("provide_clock", "unknown C++ exception");
+        impl->reportException("provide_clock", "unknown C++ exception");
         return nullptr;
     }
 }
 
 gboolean Element::trampolineSendEvent(GstElement* element, GstEvent* event) {
-    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
-    if (!inst->impl) {
+    Element* impl = Element::of(element);
+    if (!impl) {
         gst_event_unref(event);
         return FALSE;
     }
     try {
-        return inst->impl->onSentEvent(event) ? TRUE : FALSE;
+        return impl->onSentEvent(event) ? TRUE : FALSE;
     } catch (const std::exception& e) {
-        inst->impl->reportException("send_event", e.what());
+        impl->reportException("send_event", e.what());
         return FALSE;
     } catch (...) {
-        inst->impl->reportException("send_event", "unknown C++ exception");
+        impl->reportException("send_event", "unknown C++ exception");
         return FALSE;
     }
 }

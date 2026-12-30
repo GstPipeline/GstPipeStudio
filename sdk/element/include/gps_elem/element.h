@@ -2,6 +2,7 @@
 
 #include "gps_elem/caps.h"
 #include "gps_elem/interface.h"
+#include "gps_elem/native.h"
 #include "gps_elem/pointer.h"
 #include "gps_elem/port.h"
 #include "gps_elem/property.h"
@@ -87,35 +88,37 @@ struct ElementClassMeta {
     std::string typeName;
     ElementClassBuilder builder;
     std::function<std::unique_ptr<Element>(GstElement*)> factory;
+    NativeBase base = NativeBase::Element;
+    size_t implOffset = 0;  // in an instance: behind what the base class has
     gpointer parentClass = nullptr;
-};
-
-struct GpsElementInstance {
-    GstElement parent;
-    Element* impl;
-};
-
-struct GpsElementClass {
-    GstElementClass parentClass;
-    ElementClassMeta* meta;
 };
 
 class Element {
 public:
+    static constexpr NativeBase kNativeBase = NativeBase::Element;
+
     explicit Element(GstElement* raw);
     virtual ~Element();
+
+    // The element behind a GStreamer object of a type registered here; nullptr: it is none.
+    static Element* of(gpointer instance) noexcept;
 
     Element(const Element&) = delete;
     Element& operator=(const Element&) = delete;
 
     GstElement* raw() const noexcept { return m_raw; }
+    NativeBase nativeBase() const noexcept { return m_base; }
+    bool isNative() const noexcept { return m_base != NativeBase::Element; }
+    native::State& nativeState() noexcept { return *m_native; }
 
     // Lifecycle hooks
     virtual bool open() { return true; }
     virtual bool start() { return true; }
     virtual bool play() { return true; }
     virtual bool pause() { return true; }
+    // Whatever waits (a socket, a clock) ends its wait now; resume(): it may wait again. A pause and a seek ask for both.
     virtual void unblock() {}
+    virtual void resume() {}
     virtual bool stop() { return true; }
     virtual void close() {}
 
@@ -164,6 +167,10 @@ public:
     bool isClockProvider() const noexcept { return m_clockProvider; }
     virtual GstClock* provideClock() { return nullptr; }
 
+    // One buffer's work, asked for by the base class (native.h); in: the one that came, none for a source. What it makes
+    // goes to the src port. The archetypes answer it with produce(), transform() and consume().
+    virtual GstFlowReturn step(Buffer& in);
+
     // Request pads
     virtual SinkPort* onRequestSinkPort(const std::string& name, const Caps* caps);
     virtual SrcPort* onRequestSrcPort(const std::string& name, const Caps* caps);
@@ -194,10 +201,10 @@ public:
 
     // Roles & state helpers
     void setSinkRole(bool isSink);
-    bool isSinkRole() const noexcept { return m_sinkRole; }
+    bool isSinkRole() const noexcept { return m_sinkRole || m_base == NativeBase::BaseSink; }
     // GStreamer sends the end that is asked for to what says it is a source.
     void setSourceRole();
-    void setLive(bool isLive) noexcept { m_isLive = isLive; }
+    void setLive(bool isLive) noexcept;
     bool isLive() const noexcept { return m_isLive; }
 
     void commitPreroll();
@@ -206,6 +213,15 @@ public:
 
     // Flow combiner
     GstFlowReturn updateFlowCombiner(GstPad* pad, GstFlowReturn ret);
+
+    // Tells the program that runs the pipeline, as a GStreamer message on its bus. Each field: its name, its type, its
+    // value: post("line-crossed", "camera", G_TYPE_INT, 3, "label", G_TYPE_STRING, "person").
+    template <typename... Fields>
+    bool post(const char* name, Fields... fields) {
+        return gst_element_post_message(
+                   m_raw, gst_message_new_element(GST_OBJECT_CAST(m_raw),
+                                                  gst_structure_new(name, fields..., nullptr))) != FALSE;
+    }
 
     // Error reporting
     void reportException(const char* where, const char* what);
@@ -217,7 +233,8 @@ public:
     static GType registerType(
         const std::string& typeName,
         ElementClassBuilder builder,
-        std::function<std::unique_ptr<Element>(GstElement*)> factory);
+        std::function<std::unique_ptr<Element>(GstElement*)> factory,
+        NativeBase base = NativeBase::Element);
 
 private:
     static void classInit(gpointer gClass, gpointer classData);
@@ -234,11 +251,14 @@ private:
 
     GstStateChangeReturn handleChangeState(GstStateChange transition, GstElementClass* parentClass);
 
-    SinkPort& createSinkPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName);
-    SrcPort& createSrcPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName);
+    // pad: one the base class made; none: it is made here.
+    SinkPort& createSinkPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName, GstPad* pad = nullptr);
+    SrcPort& createSrcPort(const PortSpec& spec, GstPadTemplate* tmpl, const std::string& padName, GstPad* pad = nullptr);
     std::string generateRequestPadName(const gchar* name, GstPadTemplate* templ);
 
     GstElement* m_raw = nullptr;
+    NativeBase m_base = NativeBase::Element;
+    std::shared_ptr<native::State> m_native;  // empty: a plain GstElement
     mutable std::mutex m_flowCombinerMutex;
     GstFlowCombiner* m_flowCombiner = nullptr;
 

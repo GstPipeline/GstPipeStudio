@@ -263,7 +263,7 @@ void testPullSeekUriClock() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* sinkImpl = static_cast<PullReaderSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+    auto* sinkImpl = static_cast<PullReaderSink*>(gps::elem::Element::of(sink));
     TEST_EQ(sinkImpl->pulledBytes.size(), static_cast<size_t>(256));
     for (size_t i = 0; i < 256; ++i) {
         TEST_EQ(sinkImpl->pulledBytes[i], static_cast<uint8_t>(i & 0xFF));
@@ -292,7 +292,7 @@ void testPullSeekUriClock() {
     TEST_CHECK(gst_pad_send_event(
         srcPad,
         gst_event_new_seek(1.0, GST_FORMAT_BYTES, GST_SEEK_FLAG_FLUSH, GST_SEEK_TYPE_SET, 128, GST_SEEK_TYPE_NONE, 0)));
-    auto* srcImpl = static_cast<SeekPullUriClockSrc*>(reinterpret_cast<gps::elem::GpsElementInstance*>(src)->impl);
+    auto* srcImpl = static_cast<SeekPullUriClockSrc*>(gps::elem::Element::of(src));
     TEST_EQ(srcImpl->seekCount(), 1);
     TEST_CHECK(gst_pad_query_position(srcPad, GST_FORMAT_BYTES, &pos));
     TEST_EQ(pos, 128);
@@ -314,7 +314,7 @@ void testGapAndTags() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* sImpl = static_cast<GapReceiverSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sink)->impl);
+    auto* sImpl = static_cast<GapReceiverSink*>(gps::elem::Element::of(sink));
     TEST_CHECK(sImpl->gapReceived);
     TEST_EQ(sImpl->gapPts, static_cast<GstClockTime>(500 * GST_MSECOND));
     TEST_EQ(sImpl->gapDuration, static_cast<GstClockTime>(100 * GST_MSECOND));

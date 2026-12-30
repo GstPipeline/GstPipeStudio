@@ -166,11 +166,11 @@ void testCustomMetaAndPoolAllocation() {
     TEST_CHECK(gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     TEST_EQ(waitForBusTerminal(pipeline), GST_MESSAGE_EOS);
 
-    auto* fImpl = static_cast<MetaMutatingFilter*>(reinterpret_cast<gps::elem::GpsElementInstance*>(filter)->impl);
+    auto* fImpl = static_cast<MetaMutatingFilter*>(gps::elem::Element::of(filter));
     TEST_CHECK(fImpl->proposedPool);
 
-    auto* mSink = static_cast<MetaCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sinkMut)->impl);
-    auto* oSink = static_cast<MetaCollectorSink*>(reinterpret_cast<gps::elem::GpsElementInstance*>(sinkOrig)->impl);
+    auto* mSink = static_cast<MetaCollectorSink*>(gps::elem::Element::of(sinkMut));
+    auto* oSink = static_cast<MetaCollectorSink*>(gps::elem::Element::of(sinkOrig));
     TEST_EQ(mSink->reports.size(), static_cast<size_t>(2));
     TEST_EQ(oSink->reports.size(), static_cast<size_t>(2));
 
