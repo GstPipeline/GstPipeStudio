@@ -52,6 +52,7 @@ __
 +lost_buffers : std::int64_t
 +out_thread : int
 +output_buffers : std::uint64_t
++passages : std::vector<model::Passage>
 +pending_ms : double
 +processing_cycles : std::uint64_t
 +processing_ms : double
