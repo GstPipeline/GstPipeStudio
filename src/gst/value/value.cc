@@ -107,6 +107,53 @@ std::optional<std::string> why(GObject* object, const std::string& property,
   return reason;
 }
 
+// What an element at work has before it is written to. Many keep their value
+// then and say it in GStreamer's own log only (x264enc's speed-preset).
+class Kept {
+ public:
+  Kept(GObject* object, const std::string& property, const std::string& text)
+      : object_(object), property_(property) {
+    GParamSpec* spec = g_object_class_find_property(G_OBJECT_GET_CLASS(object),
+                                                    property.c_str());
+    if (!GST_IS_ELEMENT(object) || GST_STATE(object) < GST_STATE_PAUSED ||
+        !(spec->flags & G_PARAM_READABLE) ||
+        (spec->flags & GST_PARAM_MUTABLE_PLAYING)) {
+      return;
+    }
+    g_value_init(&was_, spec->value_type);
+    g_object_get_property(object, property.c_str(), &was_);
+    GValue wanted = G_VALUE_INIT;
+    g_value_init(&wanted, spec->value_type);
+    asked_ = Deserialize(&wanted, text, spec) && !Same(&wanted, &was_);
+    g_value_unset(&wanted);
+  }
+  Kept(const Kept&) = delete;
+  Kept& operator=(const Kept&) = delete;
+  ~Kept() {
+    if (G_IS_VALUE(&was_)) g_value_unset(&was_);
+  }
+
+  bool Still() const {  // another value was asked for and it has the old one
+    if (!asked_) return false;
+    GValue now = G_VALUE_INIT;
+    g_value_init(&now, G_VALUE_TYPE(&was_));
+    g_object_get_property(object_, property_.c_str(), &now);
+    const bool same = Same(&now, &was_);
+    g_value_unset(&now);
+    return same;
+  }
+
+ private:
+  static bool Same(const GValue* a, const GValue* b) {
+    return gst_value_compare(a, b) == GST_VALUE_EQUAL;
+  }
+
+  GObject* object_;
+  std::string property_;
+  GValue was_ = G_VALUE_INIT;
+  bool asked_ = false;
+};
+
 }  // namespace
 
 std::optional<std::string> SetProperty(GObject* object,
@@ -116,7 +163,12 @@ std::optional<std::string> SetProperty(GObject* object,
   if (auto reason = why(object, property, text)) {
     return label + ": '" + text + "' is not valid, " + *reason;
   }
+  const Kept kept(object, property, text);
   gst_util_set_object_arg(object, property.c_str(), text.c_str());
+  if (kept.Still()) {
+    return label + ": it kept its value. It takes a new one before the " +
+           "pipeline starts, not while it plays";
+  }
   return std::nullopt;
 }
 

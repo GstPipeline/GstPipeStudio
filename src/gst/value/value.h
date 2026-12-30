@@ -2,7 +2,7 @@
 // of that property; reads caps as values.
 // Secret: text <-> typed value: GType names, ranges, what GStreamer would
 // otherwise accept silently (volume=5 ignored, -5 on an unsigned turned into
-// 4294967291, "" turned into 0).
+// 4294967291, "" turned into 0, a value an element at work does not take).
 // SPDX-License-Identifier: MIT
 #ifndef GPS_GST_VALUE_VALUE_H_
 #define GPS_GST_VALUE_VALUE_H_
@@ -20,9 +20,10 @@
 
 namespace gps::gst {
 
-// nullopt when written; otherwise "<label>: '<text>' is not valid, <reason>"
-// and the object is untouched. label is the name shown for the property:
-// "src.num-buffers", or "mix.sink_%u::xpos" for a pad property.
+// nullopt when written; otherwise "<label>: '<text>' is not valid, <reason>",
+// or that an element at work kept its value; the object is then as it was.
+// label is the name shown for the property: "src.num-buffers", or
+// "mix.sink_%u::xpos" for a pad property.
 std::optional<std::string> SetProperty(GObject* object,
                                        const std::string& property,
                                        const std::string& text,

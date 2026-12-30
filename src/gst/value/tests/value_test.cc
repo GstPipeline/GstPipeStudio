@@ -43,6 +43,36 @@ void Accepted(const char* factory, const std::string& property,
   if (r) std::printf("   %s\n", r->c_str());
 }
 
+// "fixed" is written before it works only; "live" always.
+struct Stubborn {
+  GstElement parent;
+  int values[3];
+};
+
+GType StubbornType() {
+  const auto init = [](gpointer klass, gpointer) {
+    auto* object = G_OBJECT_CLASS(klass);
+    object->set_property = [](GObject* o, guint id, const GValue* v,
+                              GParamSpec*) {
+      if (id == 1 && GST_STATE(o) >= GST_STATE_PAUSED) return;
+      reinterpret_cast<Stubborn*>(o)->values[id] = g_value_get_int(v);
+    };
+    object->get_property = [](GObject* o, guint id, GValue* v, GParamSpec*) {
+      g_value_set_int(v, reinterpret_cast<Stubborn*>(o)->values[id]);
+    };
+    guint id = 0;
+    for (const char* name : {"fixed", "live"}) {
+      g_object_class_install_property(
+          object, ++id,
+          g_param_spec_int(name, name, name, 0, 9, 0, G_PARAM_READWRITE));
+    }
+  };
+  static const GType kType = g_type_register_static_simple(
+      GST_TYPE_ELEMENT, "GpsStubborn", sizeof(GstElementClass), init,
+      sizeof(Stubborn), nullptr, GTypeFlags(0));
+  return kType;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -167,6 +197,22 @@ int main(int argc, char** argv) {
     GPS_CHECK_EQ(gps::gst::PropertyText(G_OBJECT(k), error).value_or("?"),
                  std::string("7"));
     gst_object_unref(k);
+  }
+  // At work, an element may keep its value and tell nobody: it is said here.
+  {
+    auto* e = GST_ELEMENT(g_object_new(StubbornType(), nullptr));
+    const auto set = [e](const char* property, const char* text) {
+      return gps::gst::SetProperty(G_OBJECT(e), property, text, property)
+          .value_or("taken");
+    };
+    GPS_CHECK_EQ(set("fixed", "3"), std::string("taken"));
+    gst_element_set_state(e, GST_STATE_PAUSED);
+    GPS_CHECK_EQ(set("fixed", "3"), std::string("taken"));  // it has it
+    GPS_CHECK(Contains(set("fixed", "4"), "before the pipeline starts"));
+    GPS_CHECK_EQ(set("live", "4"), std::string("taken"));
+    gst_element_set_state(e, GST_STATE_NULL);
+    GPS_CHECK_EQ(set("fixed", "4"), std::string("taken"));
+    gst_object_unref(e);
   }
   return gps::testing::Finish("value_test");
 }
