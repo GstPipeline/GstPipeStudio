@@ -99,11 +99,27 @@ struct ElementMetrics {
   std::vector<model::Tally> found{};
   std::vector<model::Passage> passages{};  // what went through each of its pads
 };
+struct Diagnostic {
+  std::string element, pad, message;
+  bool is_error = true;
+  // Where two formats did not meet, at the link of this src pad: the installed
+  // factories that make them, put between; the usual one first.
+  std::vector<std::string> between{};
+  // It is the caps written on the link that ask: what is put there goes before
+  // them.
+  bool before_caps = false;
+  // The property of the element that gets rid of it, and its value; empty:
+  // none is known.
+  std::string property{};
+  std::string value{};
+  bool operator==(const Diagnostic&) const = default;
+};
+
 // What the stream waits for, in the sentence a check says it in.
 struct Silence {
   std::string element;  // the first one with the stream; "": none stands out
   std::string message;  // "Nothing came from rtspsrc_1 in 10 s. Is …?"
-  std::vector<model::SrcPadKey> queues{};  // the outputs that lack one
+  std::vector<Diagnostic> places{};  // where something helps, with this message
   bool operator==(const Silence&) const = default;
 };
 struct MetricsSample {
@@ -213,21 +229,6 @@ struct LinkRefusal {
   model::SrcPadKey src;
   model::SinkPadKey sink;
   std::string reason;
-};
-
-struct Diagnostic {
-  std::string element, pad, message;
-  bool is_error = true;
-  // Where two formats did not meet, at the link of this src pad: the installed
-  // factories that make them, put between; the usual one first.
-  std::vector<std::string> between{};
-  // It is the caps written on the link that ask: what is put there goes before
-  // them.
-  bool before_caps = false;
-  // The property of the element that gets rid of it, and its value; empty:
-  // none is known.
-  std::string property{};
-  std::string value{};
 };
 
 struct Report {

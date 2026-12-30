@@ -88,6 +88,27 @@ constexpr const char* kSilentStart =
 
 PadReport ReportOf(const gst::PadState& p);
 
+Diagnostic At(const gst::Disagreement& d) {
+  return {d.src.element, model::PadText(d.src), d.message, true,
+          d.between,     d.before_caps};
+}
+
+Silence SilenceBehind(const gst::Disagreement& d) {
+  return {d.src.element, d.message, {At(d)}};
+}
+
+// What a pipeline waits for in vain: a link that no format can pass is a
+// proof, what came through the pads tells the rest.
+Silence WaitsFor(const gst::LivePipeline& pipe, const model::Plan& plan,
+                 const std::vector<model::FactoryEntry>& factories,
+                 double waited_ms, bool ended = false) {
+  if (const auto untold = pipe.UntoldDisagreement()) {
+    return SilenceBehind(*untold);
+  }
+  return SilenceOf(plan, pipe.pads(), factories,
+                   static_cast<std::int64_t>(waited_ms), ended);
+}
+
 class LocalRun : public RunControl {
  public:
   LocalRun(model::Plan plan, model::ParamValues values, RunOptions options,
@@ -167,7 +188,8 @@ class LocalRun : public RunControl {
           metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin));
       if (const auto waited = watch.Waited(now)) {
         if (factories.empty()) factories = gst::Factories();
-        now.silence = SilenceOf(plan_, pipe.pads(), factories, *waited);
+        now.silence =
+            WaitsFor(pipe, plan_, factories, static_cast<double>(*waited));
       }
       silence = now.silence;
       observer_->Sample(now);
@@ -258,12 +280,15 @@ class LocalRun : public RunControl {
         // Of a source that gave nothing this is what is to be said, however
         // short the run was.
         if (options_.measure && GaveNothing(result.element, pipe.pads())) {
-          const auto ms = static_cast<std::int64_t>(os::MsSince(played));
           const Silence all =
-              SilenceOf(plan_, pipe.pads(), gst::Factories(), ms);
+              WaitsFor(pipe, plan_, gst::Factories(), os::MsSince(played));
           result.element = all.element;
           result.message = all.message;
         }
+      } else if (const auto untold = pipe.UntoldDisagreement()) {
+        if (result.end == End::kEos) result.end = End::kError;
+        result.element = untold->src.element;
+        result.message = untold->message;
       }
     }
     if (result.message.empty() &&
@@ -320,11 +345,6 @@ std::string RefusalText(const gst::LinkRefusal& r) {
          r.reason;
 }
 
-Diagnostic At(const gst::Disagreement& d) {
-  return {d.src.element, model::PadText(d.src), d.message, true,
-          d.between,     d.before_caps};
-}
-
 void SetProblem(Report& r, Report::Status status, const std::string& message,
                 const std::string& element = "") {
   r.status = status;
@@ -374,17 +394,22 @@ const char* SettledText(policy::Settled s) {
   return "";
 }
 
-bool NothingCame(const std::vector<gst::PadState>& pads) {
-  return std::ranges::all_of(
-      pads, [](const gst::PadState& p) { return p.passed == 0; });
+// Whether something got to an end of the pipeline: into an element without
+// outputs, or out of an output that is still free.
+bool Arrived(const std::vector<gst::PadState>& pads) {
+  return std::ranges::any_of(pads, [&pads](const gst::PadState& p) {
+    if (p.passed <= 0) return false;
+    return p.is_src ? p.temporary_end
+                    : std::ranges::none_of(pads, [&p](const auto& out) {
+                        return out.is_src && out.element == p.element;
+                      });
+  });
 }
 
-// One for each output that lacks a queue: it goes behind it.
-void AskForQueues(const Silence& silence, Report& r) {
-  for (const model::SrcPadKey& pad : silence.queues) {
-    r.diagnostics.push_back(
-        {pad.element, model::PadText(pad), silence.message, true, {"queue"}});
-  }
+void SetProblem(Report& r, Report::Status status, const Silence& silence) {
+  SetProblem(r, status, silence.message, silence.element);
+  r.diagnostics.insert(r.diagnostics.end(), silence.places.begin(),
+                       silence.places.end());
 }
 
 // The loop: start, then look until the plan settled, failed, timed out or was
@@ -403,11 +428,16 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const std::optional<Silence> part =
       PartOf(plan, pipe.pads(), gst::Factories());
   std::optional<double> unknown_at;
-  double progress_at = 0;
+  double progress_at = 0, looked_at = 0;
   int negotiated = 0;
   const auto silence = [&](double waited, bool ended = false) {
-    return SilenceOf(plan, pipe.pads(), gst::Factories(),
-                     static_cast<std::int64_t>(waited), ended);
+    return WaitsFor(pipe, plan, gst::Factories(), waited, ended);
+  };
+  // Nothing passes a link with no format on both sides, however long one waits.
+  const auto disagree = [&] {
+    const auto untold = pipe.UntoldDisagreement();
+    if (untold) SetProblem(r, Status::kError, SilenceBehind(*untold));
+    return untold.has_value();
   };
   for (bool settled = false; !settled;) {
     lines.Drain(say);
@@ -443,8 +473,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       if (say) say(SettledText(why));
       r.part = why == policy::Settled::kPart;
       if (r.part && !part->element.empty()) {
-        SetProblem(r, Status::kError, part->message, part->element);
-        AskForQueues(*part, r);
+        SetProblem(r, Status::kError, *part);
       } else if (r.part) {
         r.message = part->message;
       } else if (why == policy::Settled::kLiveIdle) {
@@ -460,15 +489,18 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
     // Late, it still reads what the bus holds: an element that failed after a
     // long start said why.
     const bool late = now > static_cast<double>(wait_ms);
+    if (late || now - std::max(progress_at, looked_at) >
+                    static_cast<double>(policy::kRefusedGraceMs)) {
+      looked_at = now;
+      if (disagree()) return;
+    }
     auto event = pipe.PollBus(late ? 0 : kBusPollMs);
     // No event can also be a message that says nothing: look behind it.
     for (int i = 0; late && !event && i < kLateLooks; ++i) {
       event = pipe.PollBus(0);
     }
     if (!event && late) {
-      const Silence silent = silence(static_cast<double>(wait_ms));
-      SetProblem(r, Status::kTimeout, silent.message, silent.element);
-      AskForQueues(silent, r);
+      SetProblem(r, Status::kTimeout, silence(static_cast<double>(wait_ms)));
       return;
     }
     if (!event) {
@@ -482,7 +514,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       case gst::BusEvent::Kind::kAsyncDone:  // an end makes it ready too
       case gst::BusEvent::Kind::kEos:
         settled = !refused;
-        if (settled && NothingCame(pipe.pads())) {
+        if (settled && disagree()) return;
+        if (settled && !Arrived(pipe.pads())) {
           r.message = silence(now, true).message;
         }
         break;

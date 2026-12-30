@@ -210,6 +210,10 @@ class LivePipeline {
   Readiness readiness() const;  // safe from any thread
   std::vector<PadState> pads()
       const;  // every pad in plan order, src before sink; read it before Stop()
+  // A link no format can pass, behind an element that gave nothing on: not
+  // every element that meets one says so, and then nothing comes and nobody
+  // knows why. With Options::meter; read it before Stop().
+  std::optional<Disagreement> UntoldDisagreement() const;
   std::vector<model::MeterReading>
   ReadMeter();  // since the last call, plan order; empty without Options::meter
 

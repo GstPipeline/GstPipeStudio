@@ -120,5 +120,11 @@ int main() {
        "scale gives I420, as the link behind it asks, but show takes only RGB. "
        "Put videoconvert in front of show.");
   Same(Sentence({}, "scale", "show"), "show refused what scale gives.");
+  Same(Sentence(m, "t", {"q", "show"}, {"q2", "tint"}),
+       "t gives the same to all its branches, but show takes only I420 and "
+       "tint takes only RGB. Put videoconvert in front of tint.");
+  Same(Sentence(m, "t", {"q", ""}, {"q2", ""}),
+       "t gives the same to all its branches, but the link behind q asks for "
+       "I420 and the link behind q2 asks for RGB. Put videoconvert behind q2.");
   return gps::testing::Finish("mismatch_test");
 }

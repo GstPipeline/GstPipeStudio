@@ -309,4 +309,22 @@ std::string Sentence(const Mismatch& m, const std::string& giver,
   return out;
 }
 
+std::string Sentence(const Mismatch& m, const std::string& fork,
+                     const Branch& one, const Branch& other) {
+  const auto asks = [](const Branch& b, const std::string& format) {
+    return b.taker.empty()
+               ? "the link behind " + b.giver + " asks for " + format
+               : b.taker + " takes only " + format;
+  };
+  std::string out = fork + " gives the same to all its branches, but " +
+                    asks(one, m.given) + " and " + asks(other, m.asked) + ".";
+  if (!m.between.empty()) {
+    out += " Put " + m.between.front() +
+           (other.taker.empty() ? " behind " + other.giver
+                                : " in front of " + other.taker) +
+           ".";
+  }
+  return out;
+}
+
 }  // namespace gps::model

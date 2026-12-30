@@ -142,10 +142,14 @@ bool LeadsTo(const model::Plan& plan, const std::string& from,
 
 Silence QueueMissing(const std::vector<model::SrcPadKey>& branches) {
   const std::string& fork = branches.front().element;
-  return {fork,
-          "A queue is missing: the branches after " + fork +
-              " wait for each other. Put a queue at the beginning of each.",
-          branches};
+  Silence out{
+      fork, "A queue is missing: the branches after " + fork +
+                " wait for each other. Put a queue at the beginning of each."};
+  for (const model::SrcPadKey& pad : branches) {
+    out.places.push_back(
+        {pad.element, model::PadText(pad), out.message, true, {"queue"}});
+  }
+  return out;
 }
 
 // Sources of the same kind share a sentence and its question.
@@ -155,11 +159,11 @@ struct Sources {
 };
 
 std::string SourcesText(const std::vector<Sources>& kinds,
-                        const std::string& time) {  // "in 3 s"
+                        const std::string& when) {  // "in 3 s"
   std::string text;
   for (const Sources& s : kinds) {
     if (!text.empty()) text += " ";
-    text += "Nothing came from " + Spoken(s.names) + " " + time + ".";
+    text += "Nothing came from " + Spoken(s.names) + " " + when + ".";
     text += s.names.size() > 1 ? s.question.several : s.question.one;
   }
   return text;
@@ -171,7 +175,9 @@ Silence SilenceOf(const model::Plan& plan,
                   const std::vector<gst::PadState>& pads,
                   const std::vector<model::FactoryEntry>& factories,
                   std::int64_t waited_ms, bool ended) {
-  const std::string time = os::InWords(static_cast<double>(waited_ms));
+  const std::string when =
+      ended ? "before its end"
+            : "in " + os::InWords(static_cast<double>(waited_ms));
   const std::vector<const Element*> order = WithTheStream(plan);
 
   Silence unfed;  // the first with an input nothing is linked to
@@ -200,7 +206,7 @@ Silence SilenceOf(const model::Plan& plan,
     kind->names.push_back(e->name);
   }
   if (!kinds.empty()) {
-    return {first, SourcesText(kinds, ended ? "before its end" : "in " + time)};
+    return {first, SourcesText(kinds, when)};
   }
   if (!unfed.element.empty()) return unfed;
 
@@ -224,11 +230,11 @@ Silence SilenceOf(const model::Plan& plan,
     const std::string data = Data(passed.in->caps);
     if (passed.out) {
       return {e->name, e->name + " took " + data + " in but let none out at " +
-                           passed.silent->pad + " in " + time +
+                           passed.silent->pad + " " + when +
                            ". What came in may hold nothing for that output."};
     }
     return {e->name,
-            e->name + " took " + data + " in but let none out in " + time +
+            e->name + " took " + data + " in but let none out " + when +
                 (e->factory == "nvinfer"
                      ? ". The first time it makes its model ready for this "
                        "computer; that can take minutes."
@@ -237,8 +243,8 @@ Silence SilenceOf(const model::Plan& plan,
   if (!unqueued.empty()) return QueueMissing(unqueued);
   return {"",
           "Every element let something through, but the pipeline was not "
-          "ready to play in " +
-              time + ". The log may say what it waits for."};
+          "ready to play " +
+              when + ". The log may say what it waits for."};
 }
 
 std::optional<Silence> PartOf(

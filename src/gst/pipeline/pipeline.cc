@@ -96,7 +96,9 @@ Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
     BadLink bad = WhoRefuses(src, sink, given);
     m = model::MismatchOf(bad.given, bad.asked);
     taker = owner(bad.sink.get());
-    if (bad.of_its_own && !m.given.empty()) further_on = std::move(bad);
+    if ((bad.of_its_own || bad.beside) && !m.given.empty()) {
+      further_on = std::move(bad);
+    }
   }
   gst_caps_unref(made);
   gst_caps_unref(given);
@@ -897,28 +899,42 @@ struct LivePipeline::Impl {
     return bad ? Tell(*bad) : std::nullopt;
   }
 
+  // The plan's output that feeds this pad: itself, or the one before the filter
+  // it belongs to. nullopt: it is inside an element.
+  std::optional<model::SrcPadKey> KeyOf(GstPad* pad) const {
+    GstPad* src =
+        OwnerOf(pad).empty() ? BeforeFilter(pad) : GST_PAD(gst_object_ref(pad));
+    std::optional<model::SrcPadKey> key;
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    for (const PadInfo& info : pads) {
+      if (src && info.pad == src) key = info.key;
+    }
+    if (src) gst_object_unref(src);
+    return key;
+  }
+
   // In the plan's own names. nullopt: it is inside an element.
   std::optional<Disagreement> Tell(const BadLink& bad) const {
-    GstPad* src = GST_PAD(gst_object_ref(bad.src.get()));
-    const bool behind_caps = OwnerOf(src).empty();
-    if (behind_caps) {
-      GstPad* before = BeforeFilter(src);
-      gst_object_unref(src);
-      src = before;
-    }
+    const auto src = KeyOf(bad.src.get());
     if (!src) return std::nullopt;
     model::Mismatch m = model::MismatchOf(bad.given, bad.asked);
     m.between = Installed(m.between);
     const std::string taker = OwnerOf(bad.sink.get());
-    std::optional<Disagreement> out;
-    std::lock_guard<std::recursive_mutex> lock(mutex);
-    for (const PadInfo& info : pads) {
-      if (info.pad != src) continue;
-      out = Disagreement{
-          info.key, model::Sentence(m, info.key.element, taker, behind_caps),
-          m.between, taker.empty()};
+    Disagreement out{*src, "", m.between, taker.empty()};
+    const auto beside =
+        bad.beside ? KeyOf(bad.beside->src.get()) : std::nullopt;
+    if (!beside) {
+      out.message = model::Sentence(m, src->element, taker,
+                                    OwnerOf(bad.src.get()).empty());
+      return out;
     }
-    gst_object_unref(src);
+    const std::string fork = OwnerOf(bad.beside->fork.get());
+    const auto giver = [&fork](const model::SrcPadKey& key) {
+      return key.element == fork ? model::SpokenName(key) : key.element;
+    };
+    out.message = model::Sentence(
+        m, fork, {giver(*beside), OwnerOf(bad.beside->sink.get())},
+        {giver(*src), taker});
     return out;
   }
 
@@ -1156,6 +1172,26 @@ Readiness LivePipeline::readiness() const {
 }
 
 std::vector<PadState> LivePipeline::pads() const { return impl_->PadStates(); }
+
+std::optional<Disagreement> LivePipeline::UntoldDisagreement() const {
+  const std::vector<PadState> all = pads();
+  const auto waits = [&all](const PadState& out) {
+    if (!out.is_src || !out.linked || out.passed != 0) return false;
+    bool source = true, fed = false;
+    for (const PadState& in : all) {
+      if (in.is_src || in.element != out.element) continue;
+      source = false;
+      fed = fed || in.passed > 0;
+    }
+    return source || fed;
+  };
+  for (const PadState& out : all) {
+    GstElement* const from = waits(out) ? impl_->ByName(out.element) : nullptr;
+    const auto bad = from ? FindBadLink(from, true) : std::nullopt;
+    if (auto told = bad ? impl_->Tell(*bad) : std::nullopt) return told;
+  }
+  return std::nullopt;
+}
 
 std::vector<model::MeterReading> LivePipeline::ReadMeter() {
   return impl_->meter ? impl_->meter->Read()

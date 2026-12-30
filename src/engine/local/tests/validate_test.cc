@@ -72,6 +72,52 @@ void HaveLateSink() {
   GPS_CHECK(gst_element_register(nullptr, "latesink", GST_RANK_NONE, type));
 }
 
+// hush: hands on what it gets, and when nobody takes it tells nobody, as some
+// of NVIDIA's elements do.
+GstFlowReturn HandOn(GstPad*, GstObject* its, GstBuffer* buffer) {
+  GstPad* const out = gst_element_get_static_pad(GST_ELEMENT(its), "src");
+  gst_pad_push(out, buffer);
+  gst_object_unref(out);
+  return GST_FLOW_OK;
+}
+
+gboolean SayYes(GstPad* pad, GstObject* its, GstEvent* event) {
+  gst_pad_event_default(pad, its, event);
+  return TRUE;
+}
+
+void HushClass(gpointer its, gpointer) {
+  GstElementClass* const element = GST_ELEMENT_CLASS(its);
+  GstCaps* const any = gst_caps_new_any();
+  gst_element_class_add_pad_template(
+      element, gst_pad_template_new("sink", GST_PAD_SINK, GST_PAD_ALWAYS, any));
+  gst_element_class_add_pad_template(
+      element, gst_pad_template_new("src", GST_PAD_SRC, GST_PAD_ALWAYS, any));
+  gst_caps_unref(any);
+  gst_element_class_set_static_metadata(element, "Hush", "Filter",
+                                        "Tells of no error", "a test");
+}
+
+void HushMade(GTypeInstance* its, gpointer) {
+  GstElementClass* const element = GST_ELEMENT_GET_CLASS(its);
+  for (const char* const name : {"sink", "src"}) {
+    GstPad* const pad = gst_pad_new_from_template(
+        gst_element_class_get_pad_template(element, name), name);
+    if (GST_PAD_IS_SINK(pad)) {
+      gst_pad_set_chain_function(pad, HandOn);
+      gst_pad_set_event_function(pad, SayYes);
+    }
+    gst_element_add_pad(GST_ELEMENT(its), pad);
+  }
+}
+
+void HaveHush() {
+  const GType type = g_type_register_static_simple(
+      GST_TYPE_ELEMENT, "GpsHush", sizeof(GstElementClass), HushClass,
+      sizeof(GstElement), HushMade, GTypeFlags{});
+  GPS_CHECK(gst_element_register(nullptr, "hush", GST_RANK_NONE, type));
+}
+
 std::string g_log;
 
 engine::Report Validate(const Plan& plan, std::int64_t timeout_ms = 10000) {
@@ -675,7 +721,6 @@ void FormatsThatDoNotMeet() {
     p.links.insert(p.links.end(), links.begin(), links.end());
     return Validate(p);
   };
-  HaveLateSink();
   r = late({El("k", "latesink")}, {Ln("tint", "src", "k", "sink")});
   GPS_CHECK(r.message.starts_with("tint gives "));
   GPS_CHECK(Contains(r.message,
@@ -700,10 +745,99 @@ void FormatsThatDoNotMeet() {
        {"audioresample"});
 }
 
+// lens can give either of the formats that screen and tint take, and t gives
+// both the same. hush: with it no element says why nothing comes.
+Plan Forked(bool hush, bool queues, const std::string& buffers) {
+  Plan p;
+  p.elements = {El("s", "videotestsrc", {{"num-buffers", buffers}}),
+                El("lens", "videoconvert"),
+                El("t", "tee", {}, {{"src_%u", 2}}),
+                El("screen", "latesink"),
+                El("tint", "alphacolor"),
+                El("k", "fakesink")};
+  if (hush) {
+    p.elements.push_back(El("hush", "hush"));
+    p.links = {Ln("s", "src", "hush", "sink"),
+               Ln("hush", "src", "lens", "sink")};
+  } else {
+    p.links = {Ln("s", "src", "lens", "sink")};
+  }
+  p.links.push_back(Ln("lens", "src", "t", "sink"));
+  p.links.push_back(Ln("tint", "src", "k", "sink"));
+  if (queues) {
+    p.elements.push_back(El("q", "queue"));
+    p.elements.push_back(El("q2", "queue"));
+    p.links.push_back(Ln("t", "src_%u#0", "q", "sink"));
+    p.links.push_back(Ln("q", "src", "screen", "sink"));
+    p.links.push_back(Ln("t", "src_%u#1", "q2", "sink"));
+    p.links.push_back(Ln("q2", "src", "tint", "sink"));
+  } else {
+    p.links.push_back(Ln("t", "src_%u#0", "screen", "sink"));
+    p.links.push_back(Ln("t", "src_%u#1", "tint", "sink"));
+  }
+  return p;
+}
+
+void ForkOfTwoFormats() {
+  std::puts("-- branches that share no format");
+  const std::string kSaid =
+      "t gives the same to all its branches, but screen takes only I420 and "
+      "tint takes only ";
+  const auto says = [&](const Plan& plan, const std::string& at, bool told) {
+    const auto r = Validate(plan);
+    GPS_CHECK(r.status == Status::kError);
+    GPS_CHECK(Starts(r.message, kSaid));
+    GPS_CHECK(r.message.ends_with(". Put videoconvert in front of tint."));
+    GPS_CHECK_EQ(r.diagnostics.size(), 1u);
+    GPS_CHECK_EQ(r.diagnostics.at(0).element, at);
+    GPS_CHECK(r.diagnostics[0].between ==
+              std::vector<std::string>{"videoconvert"});
+    GPS_CHECK_EQ(Contains(g_log, "not-negotiated"), told);
+    GPS_CHECK(r.ms < 6000);
+  };
+  says(Forked(false, true, "5"), "q2", true);
+  says(Forked(true, true, "5"), "q2", false);   // it ends, and nothing came
+  says(Forked(true, true, "-1"), "q2", false);  // it never ends
+  says(Forked(true, false, "-1"), "t", false);  // the queues lack as well
+  // Where the links themselves ask, and leave the fork at once.
+  Plan asked = Forked(false, false, "5");
+  asked.elements[3] = El("screen", "fakesink");
+  asked.elements[4] = El("tint", "identity");
+  asked.links[3].caps = "video/x-raw,format=RGB";
+  asked.links[4].caps = "video/x-raw,format=I420";
+  GPS_CHECK_EQ(Validate(asked).message,
+               "t gives the same to all its branches, but the link behind "
+               "t.src_0 asks for RGB and the link behind t.src_1 asks for "
+               "I420. Put videoconvert behind t.src_1.");
+
+  // Played, it ends at once and has shown nothing: that is no good end.
+  struct Quiet : engine::RunObserver {
+    void Log(const std::string&) override {}
+    void Finished(const engine::RunResult&) override {}
+  };
+  engine::LocalEngine e;
+  const engine::RunResult played =
+      e.Run(Forked(true, true, "5"), {}, {10000, true},
+            std::make_shared<Quiet>())
+          .Wait();
+  GPS_CHECK(played.end == engine::RunResult::End::kError);
+  GPS_CHECK(Starts(played.message, kSaid));
+  GPS_CHECK_EQ(played.element, "q2");
+
+  // As told, put there: it plays.
+  Plan good = Forked(true, true, "5");
+  good.elements.push_back(El("c", "videoconvert"));
+  good.links.back() = Ln("q2", "src", "c", "sink");
+  good.links.push_back(Ln("c", "src", "tint", "sink"));
+  GPS_CHECK(Validate(good).status == Status::kOk);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
+  HaveLateSink();
+  HaveHush();
   const char* script = std::getenv("GPS_FIXTURES");
   char dir[] = "/tmp/gps-validate-XXXXXX";
   if (!script || !mkdtemp(dir)) return 2;
@@ -720,6 +854,7 @@ int main(int argc, char** argv) {
   Places();
   RefusedLinks();
   FormatsThatDoNotMeet();
+  ForkOfTwoFormats();
   TimingAndLive();
   WhoWasSilent();
   Parts();

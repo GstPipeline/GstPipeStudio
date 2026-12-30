@@ -31,6 +31,16 @@ Mismatch MismatchOf(const std::vector<CapsStructure>& given,
 std::string Sentence(const Mismatch& mismatch, const std::string& giver,
                      const std::string& taker, bool as_asked = false);
 
+// One branch of an element that gives the same to several.
+struct Branch {
+  std::string giver, taker;  // as above, where its format is asked for
+};
+// "t gives the same to all its branches, but screen takes only BGRx and packer
+// only I420. Put videoconvert in front of packer." Of the mismatch, given is
+// what the one takes, asked what the other does.
+std::string Sentence(const Mismatch& mismatch, const std::string& fork,
+                     const Branch& one, const Branch& other);
+
 }  // namespace gps::model
 
 #endif  // GPS_MODEL_MISMATCH_MISMATCH_H_
