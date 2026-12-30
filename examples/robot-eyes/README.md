@@ -6,8 +6,8 @@ plumbing: it gets the people of every picture, and says what to draw and where t
 
 | Program | What you see | Lines |
 |---|---|---|
-| `detect.py` | A box around everyone, and how sure the model is | 18 |
-| `track.py` | Everyone keeps a number and leaves a trail | 29 |
+| `detect.py` | A box around every person, car and bicycle, and how sure the model is | 21 |
+| `track.py` | Everyone, and every vehicle, keeps a number and leaves a trail | 31 |
 | `aim.py` | An arrow to the nearest one, and how far the robot has to turn | 27 |
 | `pick.py` | Click on someone: the picture comes near and goes with them | 39 |
 | `modes.py` | It searches, follows, and waits for who is lost, all by itself | 117 |
@@ -40,6 +40,18 @@ You need [NVIDIA DeepStream](../../docs/guide/deepstream.md) and an NVIDIA card.
    python3 modes.py rtsp://192.168.1.10/stream
    ```
 
+## No camera at hand?
+
+These films may be used freely when you name who made them. Download one, and start a program with it: `file:///home/me/Downloads/<name>`.
+
+| Film | Good for | By, licence |
+|---|---|---|
+| [Cyclists in Montréal](https://commons.wikimedia.org/wiki/File:Bike_Trafic_Montreal.webm) | `detect.py`: people, cars and bicycles | Gerald Fittipaldi, CC BY 2.0 |
+| [A motorway from above](https://commons.wikimedia.org/wiki/File:Motorway_A40_-_on_bridge_above_the_traffic.webm) | `track.py`: every car leaves a trail | Sounds of Changes, CC BY 3.0 |
+| [A marathon in Rome](https://commons.wikimedia.org/wiki/File:Rome-marathon-via-galvani-2017.webm) | `track.py`: many who cover each other | Husky, CC BY 4.0 |
+| [A crossing in Singapore](https://commons.wikimedia.org/wiki/File:Scramble_Crossing_at_Robinson_Road_in_Singapore_-_September_2022.webm) | `aim.py`, `modes.py`: the camera walks through the crowd, as a robot would | Jun Jie Yam, CC BY 4.0 |
+| [MEVA, security cameras of one place](https://mevadata.org/) | `director.py`, `pick.py`: several cameras at the same time | Kitware and IARPA, CC BY 4.0 |
+
 ## How a decision becomes a picture
 
 ```python
@@ -55,6 +67,9 @@ def look(picture):                              # called with every picture, bef
 
 `eye.lens` and `eye.drawing` are two settings of the pipeline that were given a name in the window. The class `Eye` is written from the
 pipeline, and written again when you change it: another camera, model or tracker, and no line of these programs changes.
+
+`eye.left_out` is a third one: the kinds of things `nvinfer` does not tell about. The pipeline leaves out all but people, which is what a
+robot follows; `detect.py` and `track.py` ask for cars and bicycles too, in one line.
 
 `modes.py` is made of functions that say which one comes next. A mode of your own is one more function:
 

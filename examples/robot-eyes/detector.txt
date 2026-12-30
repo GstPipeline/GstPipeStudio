@@ -1,4 +1,4 @@
-# DeepStream's own sample detector: cars, bicycles, people, signs. Here only people are kept.
+# DeepStream's own sample detector: 0 car, 1 bicycle, 2 person, 3 road_sign. Which of them are left out is a setting of the pipeline.
 # The first run prepares it for your card, which takes a few minutes, and keeps the result as model-engine-file.
 [property]
 gpu-id=0
@@ -21,7 +21,6 @@ output-blob-names=output_cov/Sigmoid;output_bbox/BiasAdd
 force-implicit-batch-dim=1
 cluster-mode=2
 infer-dims=3;544;960
-filter-out-class-ids=0;1;3
 
 [class-attrs-all]
 topk=20

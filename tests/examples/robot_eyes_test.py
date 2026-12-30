@@ -19,7 +19,7 @@ sys.path.insert(0, FOLDER)
 class Class:
     """In the place of the class that gps-ship writes."""
     def __init__(self):
-        self.drawing, self.lens, self.shown = "", "", -1
+        self.drawing, self.lens, self.shown, self.left_out = "", "", -1, "0;1;3"
 
     def element(self, name):
         return name
@@ -40,8 +40,8 @@ def started(name):
     return program
 
 
-def person(number, left, top=200, height=300, width=100):
-    return types.SimpleNamespace(id=number, label="person", confidence=0.9, left=left, top=top, width=width, height=height)
+def person(number, left, top=200, height=300, width=100, label="person"):
+    return types.SimpleNamespace(id=number, label=label, confidence=0.9, left=left, top=top, width=width, height=height)
 
 
 def show(*people, time=0.0, camera=0, times=1):
@@ -57,6 +57,16 @@ def simple_ones():
     started("detect")
     check_eq(show(person(4, 100)), "person 90% FIND 1 here", "one person")
     check_eq(show(), "FIND 0 here", "nobody")
+    names = show(person(1, 100), person(2, 400, label="car"), person(3, 700, label="bicycle"))
+    check("car 90%" in names and "bicycle 90%" in names, f"and vehicles: {names}")
+    colours = [e.get("stroke") for e in xml.fromstring(played["pipeline"].drawing).iter("{http://www.w3.org/2000/svg}rect") if e.get("stroke")]
+    check_eq(len(set(colours)), 3, "each kind in its colour")
+    show(person(1, 100, height=40))
+    small = next(e for e in xml.fromstring(played["pipeline"].drawing).iter("{http://www.w3.org/2000/svg}text"))
+    check_eq(small.get("font-size"), "8.0", "who is far away has a small name")
+    with open(os.path.join(FOLDER, "detector.txt")) as f:
+        numbers = dict(re.findall(r"(\d) (\w+)", f.readline()))
+    check_eq([numbers[n] for n in played["pipeline"].left_out.split(";")], ["road_sign"], "what it leaves out")
     started("track")
     show(person(4, 100))
     check_eq(show(person(4, 110), person(5, 700)), "#4 #5 TRACK 2 seen so far", "two that were followed")
