@@ -740,6 +740,25 @@ void elements() {
   GPS_CHECK(Contains(
       c.No("export_pipeline_so", R"({"moduleName":"m","outputDir":"/out"})"),
       "The package kit was not found."));
+  std::puts("-- as code: a file in the folder, and not over one by hand");
+  GPS_CHECK(Contains(
+      c.No("write_pipeline_code", R"({"language":"python","moduleName":"m",)"
+                                  R"("outputDir":"out"})"),
+      "is not a full path"));
+  GPS_CHECK(Contains(
+      c.No("write_pipeline_code", R"({"language":"rust","moduleName":"m",)"
+                                  R"("outputDir":"/out"})"),
+      "python or cpp"));
+  const Folder written;
+  const std::string code_order = R"({"language":"python","moduleName":"m",)"
+                                 R"("outputDir":")" +
+                                 written.path() + "\"}";
+  GPS_CHECK(Contains(c.Tool("write_pipeline_code", code_order),
+                     written.path() + "/m.py"));
+  GPS_CHECK(!gps::os::WriteFileAtomic(written.path() + "/m.py", "mine\n"));
+  c.No("write_pipeline_code", code_order);
+  GPS_CHECK_EQ(gps::os::ReadFile(written.path() + "/m.py").value_or(""),
+               std::string("mine\n"));
   const std::string text = c.Tool(
       "generate_host_integration_prompt",
       R"({"moduleName":"m","targetAudience":"Ayşe","extraNotes":"Soon."})");

@@ -344,6 +344,18 @@ const std::vector<Tool>& Tools() {
        {{"id", Type::kText, "the element's id", kRequired}},
        {},
        TryCustomPlugin},
+      {"write_pipeline_code",
+       "Writes the document as a Python or C++ class that calls GStreamer and "
+       "nothing else: its exposed settings, its elements' commands, open pads "
+       "as pictures in and out, bus messages. The way into a program.",
+       {{"language", Type::kText, "python or cpp", kRequired},
+        {"moduleName", Type::kText, "its name: lowercase letters, digits, _",
+         kRequired},
+        {"outputDir", Type::kText, "the folder it goes to, a full path",
+         kRequired}},
+       {"wrote", "write", "the code {/moduleName}"},
+       WritePipelineCode,
+       Use::kWorks},
       {"export_pipeline_so",
        "Compiles the document into a shared library (.so) for Python, C++ "
        "or GStreamer, with a guide and examples beside it. "

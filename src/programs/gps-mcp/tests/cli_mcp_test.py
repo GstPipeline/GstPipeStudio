@@ -23,7 +23,7 @@ def main():
         names = [t["name"] for t in m.ask("tools/list")["tools"]]
         for name in ("get_studio_manual", "get_pipeline_state", "edit_pipeline", "validate_pipeline", "probe_pipeline_metrics", "search_elements",
                      "inspect_element", "inspect_media", "list_custom_plugins", "scaffold_custom_plugin", "get_custom_plugin_code", "update_custom_plugin_code",
-                     "build_custom_plugin", "export_pipeline_so", "generate_host_integration_prompt", "open_pipeline", "save_pipeline"):
+                     "build_custom_plugin", "write_pipeline_code", "export_pipeline_so", "generate_host_integration_prompt", "open_pipeline", "save_pipeline"):
             check(name in names, f"tools/list has {name}")
 
         ok, manual = m.call("get_studio_manual")

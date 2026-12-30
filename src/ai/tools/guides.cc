@@ -143,18 +143,30 @@ on frame(f):
 ```
 )";
 
-const char* const kRuntime = R"(# Packaged pipelines
+const char* const kRuntime = R"(# The pipeline in a program
 
-`export_pipeline_so` makes the document into a shared library another program loads, with no GstPipeStudio on that machine.
+Neither way needs GstPipeStudio on the machine that runs it.
 
-1. `expose_param` every property the program must set while it runs.
+1. `expose_param` every property the program must set.
 2. `validate_pipeline`: `status` `ok`. Pads left open on purpose become ports: the program pushes frames into an open sink pad and
    gets those of an open src pad.
-3. `export_pipeline_so` with `moduleName` (lowercase letters, digits, `_`) and `outputDir` (a full path). It writes `lib<moduleName>.so`,
-   `INTEGRATION.md`, `example_host.cpp`, `include/gps_runtime/`, `src/pipeline.cpp`, `cpp/`, `python/` and `gps/`.
-   From that folder, try a finite pipeline with `python3 python/example_host.py ./lib<moduleName>.so`.
-   For a filter, use the port names in `gps/manifest.json` with `push_frame` and `read_frame`.
-4. `generate_host_integration_prompt`: the text for whoever builds that program. The program's own windows are theirs to make.
+3. Choose. Code is the default: `write_pipeline_code`. A library is for a program that must not show how the pipeline is made, or is
+   in another language: `export_pipeline_so`.
+
+## Code
+
+`write_pipeline_code` writes one class that calls GStreamer directly; the person may read and change it. It has, in the words of
+the pipeline: the exposed settings, one function per action signal (`recorder_split_now()`), `read_<port>()` / `push_<port>()`,
+`on_message(name, call)` for what elements post on the bus, and `element(id)`, the GStreamer element itself, for all the rest.
+Build the program around the class, not into it: a file that was changed by hand is not written again.
+
+## Library
+
+`export_pipeline_so` with `moduleName` (lowercase letters, digits, `_`) and `outputDir` (a full path). It writes `lib<moduleName>.so`,
+`INTEGRATION.md`, `example_host.cpp`, `include/gps_runtime/`, `src/pipeline.cpp`, `cpp/`, `python/` and `gps/`.
+From that folder, try a finite pipeline with `python3 python/example_host.py ./lib<moduleName>.so`.
+For a filter, use the port names in `gps/manifest.json` with `push_frame` and `read_frame`.
+`generate_host_integration_prompt`: the text for whoever builds that program. The program's own windows are theirs to make.
 
 ```cpp
 #include "gps_runtime/pipeline.hpp"
