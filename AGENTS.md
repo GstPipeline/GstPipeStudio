@@ -7,7 +7,7 @@ module in the [module guide](docs/development/modules.md).
 
 Answer these four questions in your reply first:
 
-1. **Scope:** which product pillar does it serve ([product scope](.agents/rules/product-scope.md))? When something goes away:
+1. **Scope:** what does it do for a Computer Vision developer ([product scope](.agents/rules/product-scope.md))? When it goes away:
    what stops working, and who still uses it?
 2. **Job:** the one sentence of its header's first line (`// name.h – <job>.`). A sentence that needs "and" is two modules.
 3. **Home** ("what is part of what"): the folder follows what a module belongs to, never who uses it. What decision does it

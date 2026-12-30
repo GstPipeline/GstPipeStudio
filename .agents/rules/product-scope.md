@@ -1,16 +1,33 @@
 # Product scope
 
-GstPipeStudio is for people who build real-time GStreamer and DeepStream pipelines. Everything in it serves one of five jobs:
+**One purpose:** make the work of a Computer Vision developer easier, and do it in one standard way, from the camera to the
+product that acts on what was seen. A program and a library, on GStreamer and NVIDIA DeepStream.
 
-1. **Build** a pipeline: elements found, linked and set, by hand, from a `gst-launch` command or by an AI client.
-2. **Understand** it: what does not fit and why, what flows on each link, which element is slow, where pictures are lost.
-3. **Extend** it: an element of one's own, in a script or C++ (`sdk/element`).
-4. **Ship** it: a library other programs load (`sdk/runtime`), a file others can open.
-5. **Show** it: a picture, a text or a link that explains a pipeline to someone else.
+A change names what it does for that person in one sentence. If the sentence is only about the program itself, leave it out.
 
-What does not serve one of them does not come in. In particular:
+## The jobs, in the order that person meets them
 
-- No end-user application for one trade (a broadcaster's console, a surveillance wall): export the pipeline and let that
-  application load it.
-- No training of models, no timeline editing of video.
-- No cloud, account or tracking: everything works on the user's computer, without a network.
+1. **Draw** the way of the picture: cameras, model, tracker, screen, file, network; by hand, from a command or with an AI.
+2. **Know early** what does not fit: a link, a file, a setting that contradicts another, a limit the product will meet later.
+3. **See** it work: the picture, what was found, which element holds the others up.
+4. **Step in** where no element does the job: an element of one's own, in a script, C++ or CUDA.
+5. **Drive** it from the product: a class in Python or C++ that hears what was seen and changes the pipeline while it plays.
+
+## Three questions for every idea
+
+1. Do GStreamer or DeepStream already have it? Use theirs: properties, action signals, bus messages, probes, `appsink`,
+   base classes. Never build a second one beside it.
+2. Is it drawing, connecting or checking early? If not, it is not our work.
+3. Does it make a real vision project easier? If not, do not stand in its way, and spend no work on it.
+
+## How it treats the person
+
+- **A value is theirs.** A threshold, a size or an interval is never refused or called wrong. A note may say what follows from
+  it. Only what cannot play is an error.
+- **Nothing is closed.** Below every name of ours is the GStreamer element itself, and it can be reached.
+
+## What does not come in
+
+- An end-user application for one trade, such as a surveillance wall: that is what people build with this.
+- Training a model, labelling pictures, editing video on a timeline.
+- A cloud, an account or tracking. Everything works on the user's computer, without a network.
