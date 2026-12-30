@@ -243,6 +243,25 @@ int main() {
   GPS_CHECK(found.size() == 1 && found[0].is_error &&
             Contains(found[0].message, "was not found"));
 
+  std::puts("-- a batch of cameras changed as it is crashes at the end");
+  Plan ends;
+  ends.elements = {{"cams", "nvmultiurisrcbin", {{"port", "0"}}, {}},
+                   {"find", "nvinfer", {}, {}},
+                   {"grid", "nvmultistreamtiler", {}, {}},
+                   {"change", "nvvideoconvert", {}, {}}};
+  ends.links = {{{"cams", "src", -1}, {"find", "sink"}, "", {}},
+                {{"find", "src", -1}, {"change", "sink"}, "", {}}};
+  found = CheckDeepStream(ends, {{"nvinfer", "", "", "not installed", ""}});
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            found[0].element == "find" && found[0].pad == "src" &&
+            found[0].between ==
+                std::vector<std::string>{"nvmultistreamtiler"} &&
+            Contains(found[0].message, "change gets the pictures"));
+  ends.links[1].sink = {"grid", "sink"};
+  ends.links.push_back({{"grid", "src", -1}, {"change", "sink"}, "", {}});
+  GPS_CHECK(CheckDeepStream(ends, {{"nvinfer", "", "", "not installed", ""}})
+                .empty());
+
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
       CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());

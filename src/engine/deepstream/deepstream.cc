@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "os/packages/packages.h"
@@ -156,9 +157,11 @@ bool IsLive(const model::Plan::Element& e) {
   return false;
 }
 
-// What the data of an element has gone through, the nearest first.
-std::vector<const model::Plan::Element*> Before(const model::Plan& plan,
-                                                const std::string& target) {
+// What the data of an element has gone through, the nearest first; not what
+// lies before one of the factories in until.
+std::vector<const model::Plan::Element*> Before(
+    const model::Plan& plan, const std::string& target,
+    const std::set<std::string>& until = {}) {
   std::vector<const model::Plan::Element*> out;
   std::deque<std::string> todo{target};
   std::set<std::string> seen{target};
@@ -167,7 +170,9 @@ std::vector<const model::Plan::Element*> Before(const model::Plan& plan,
     todo.pop_front();
     for (const model::Plan::Link& l : plan.links) {
       if (l.sink.element != at || !seen.insert(l.src.element).second) continue;
-      if (const auto* e = plan.Find(l.src.element)) out.push_back(e);
+      const auto* e = plan.Find(l.src.element);
+      if (e != nullptr && until.contains(e->factory)) continue;
+      if (e != nullptr) out.push_back(e);
       todo.push_back(l.src.element);
     }
   }
@@ -499,6 +504,32 @@ void CheckTiler(const model::Plan& plan, const model::Plan::Element& e,
   }
 }
 
+// Changing the batch of nvmultiurisrcbin ends in a SIGSEGV when the pipeline is
+// stopped (measured with 6.4; one that nvstreammux made does not).
+void CheckConvert(const model::Plan& plan, const model::Plan::Element& e,
+                  std::vector<Diagnostic>& out) {
+  const auto way =
+      Before(plan, e.name, {"nvmultistreamtiler", "nvstreamdemux"});
+  const auto desk = std::ranges::find(way, std::string_view(kDesk),
+                                      &model::Plan::Element::factory);
+  const auto link = std::ranges::find(
+      plan.links, e.name,
+      [](const model::Plan::Link& l) { return l.sink.element; });
+  if (desk == way.end() || link == plan.links.end()) return;
+  Diagnostic d;
+  d.element = link->src.element;
+  d.pad = model::PadText(link->src);
+  d.message =
+      "When this pipeline stops, DeepStream can crash and take your "
+      "program with it: " +
+      e.name + " gets the pictures of all cameras of " + (*desk)->name +
+      " in one batch. Put nvmultistreamtiler before it, for one "
+      "picture of them all, or nvstreamdemux, for each on its own.";
+  d.is_error = false;
+  d.between = {"nvmultistreamtiler"};
+  out.push_back(d);
+}
+
 }  // namespace
 
 std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
@@ -566,6 +597,8 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
       CheckTiler(plan, e, out);
     } else if (e.factory == "nvdsanalytics") {
       CheckAnalytics(plan, e, out);
+    } else if (e.factory == "nvvideoconvert") {
+      CheckConvert(plan, e, out);
     } else if (e.factory == kDesk) {
       CheckDoor(plan, e, out);
     }
