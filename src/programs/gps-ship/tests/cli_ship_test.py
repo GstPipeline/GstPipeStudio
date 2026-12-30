@@ -16,8 +16,8 @@ from clitest import check, check_eq, conf, finish
 
 bin = os.path.abspath(sys.argv[1])
 tmp = tempfile.mkdtemp(prefix="gps-ship-test-")
-USAGE = "gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]"
-KEYS = ["status", "message", "name", "library", "guide", "example", "params", "ports", "diagnostics", "readable"]
+USAGE = "gps-ship <pipeline.conf> <name> <folder> [--code python|cpp] [--version <text>] [--description <text>] [--plugins <folder>]"
+KEYS = ["status", "message", "name", "library", "guide", "example", "params", "ports", "diagnostics", "readable", "files"]
 FILES = [
     "INTEGRATION.md",
     "example_host.cpp",

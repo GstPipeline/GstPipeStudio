@@ -1,0 +1,63 @@
+// native.h – a pipeline written as the source of a program: one Python or C++
+// class.
+// Secret: that text. It calls GStreamer and nothing of ours, so whoever gets it
+// can read it, change it and keep it: how elements are made and linked in
+// GStreamer's own calls, what the class calls a setting, a command and a
+// picture, and which file is the user's once it is written.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_SHIP_NATIVE_NATIVE_H_
+#define GPS_SHIP_NATIVE_NATIVE_H_
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "engine/api/api.h"
+#include "ship/package/package.h"
+#include "wire/wire.h"
+
+namespace gps::ship {
+
+enum class Language { kPython, kCpp };
+std::optional<Language> LanguageOf(std::string_view word);  // "python", "cpp"
+
+struct CodeFile {
+  std::string name, text;
+  bool yours = false;  // somebody's own once it is there: never written again
+};
+
+struct Code {
+  std::string class_name;             // "ShopCameras" of shop_cameras
+  std::vector<CodeFile> files;        // the class's own first
+  std::vector<std::string> plugins;   // your own elements' files, for plugins/
+  std::vector<std::string> readable;  // what is private in it: "the password …"
+};
+
+// The name is the order's; its version and description are not used. The
+// string: it cannot be written, and why.
+std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
+                                       const Order& order, Language language);
+
+// The lines of a class file that make an element, from 1; {0, 0}: none do.
+struct Lines {
+  int first = 0, last = 0;
+  bool operator==(const Lines&) const = default;
+};
+Lines LinesOf(const std::string& text, Language language,
+              const std::string& element);
+
+// Writes them into folder, made if it is not there. A class file somebody has
+// changed since it was written is not touched: then nothing is written, and the
+// string names it. Otherwise the paths, the class's own first.
+std::variant<std::vector<std::string>, std::string> Save(
+    const Code& code, const std::string& folder);
+
+// Both, as gps-ship and the AI's tool answer.
+wire::ShipReply WriteCode(engine::Catalog& catalog, const Order& order,
+                          Language language, const std::string& folder);
+
+}  // namespace gps::ship
+
+#endif  // GPS_SHIP_NATIVE_NATIVE_H_

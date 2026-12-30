@@ -36,8 +36,9 @@ struct Order {
 };
 
 // Public port and parameter names before the package has a name.
-std::variant<Manifest, std::string> InterfaceOf(engine::Catalog& catalog,
-                                                const model::Plan& plan);
+std::variant<Manifest, std::string> InterfaceOf(
+    engine::Catalog& catalog, const model::Plan& plan,
+    const std::map<std::string, std::string>& port_names = {});
 
 struct Places {        // absolute folders
   std::string kit;     // what a package is built with (ship/module/kit)

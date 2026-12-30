@@ -143,10 +143,11 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
   return manifest;
 }
 
-std::variant<Manifest, std::string> InterfaceOf(engine::Catalog& catalog,
-                                                const model::Plan& plan) {
+std::variant<Manifest, std::string> InterfaceOf(
+    engine::Catalog& catalog, const model::Plan& plan,
+    const std::map<std::string, std::string>& port_names) {
   if (auto why = model::Check(plan)) return why->message;
-  return Describe(catalog, Order{"", "", "", plan, {}});
+  return Describe(catalog, Order{"", "", "", plan, {}, port_names});
 }
 
 }  // namespace gps::ship

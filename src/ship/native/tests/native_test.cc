@@ -1,0 +1,84 @@
+// native_test.cc – ship.native: where an element is in the text, and whose a
+// file is; with a catalog that is a stand-in. That the code runs is tested on
+// gps-ship.
+// SPDX-License-Identifier: MIT
+#include "ship/native/native.h"
+
+#include <cstdio>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "engine/api/tests/fake.h"
+#include "model/plan/plan.h"
+#include "os/files/files.h"
+#include "ship/package/package.h"
+#include "testing/check.h"
+#include "wire/wire.h"
+
+namespace model = gps::model;
+namespace os = gps::os;
+namespace ship = gps::ship;
+using gps::testing::Contains;
+
+namespace {
+
+std::vector<std::string> Split(const std::string& text) {
+  std::vector<std::string> lines;
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = text.find('\n', at);
+    lines.push_back(text.substr(at, end - at));
+    at = end == std::string::npos ? text.size() : end + 1;
+  }
+  return lines;
+}
+
+ship::Order Demo() {
+  model::Plan plan;
+  plan.elements = {{"cam", "videotestsrc", {{"pattern", "ball"}}, {}},
+                   {"out", "fakesink", {}, {}}};
+  plan.links = {{{"cam", "src", -1}, {"out", "sink"}, "", {}}};
+  return {"demo", "", "", plan, {}};
+}
+
+}  // namespace
+
+int main() {
+  gps::testing::FakeEngine engine;
+  engine.Knows("videotestsrc", "<src", {"pattern"});
+  engine.Knows("fakesink", "sink", {"sync"});
+
+  std::puts("-- the lines that make an element");
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto made = ship::CodeOf(engine, Demo(), language);
+    GPS_CHECK(std::holds_alternative<ship::Code>(made));
+    if (!std::holds_alternative<ship::Code>(made)) continue;
+    const std::string& text = std::get<ship::Code>(made).files.front().text;
+    const auto lines = Split(text);
+    const ship::Lines cam = ship::LinesOf(text, language, "cam");
+    GPS_CHECK(cam.first > 0 && cam.last >= cam.first);
+    GPS_CHECK(Contains(lines[cam.first - 1], "\"cam\""));
+    std::string all;
+    for (int i = cam.first; i <= cam.last; ++i) all += lines[i - 1] + "\n";
+    GPS_CHECK(Contains(all, "pattern") && Contains(all, "ball"));
+    const ship::Lines out = ship::LinesOf(text, language, "out");
+    GPS_CHECK(out.first == cam.last + 1 && out.last == out.first);
+    GPS_CHECK(ship::LinesOf(text, language, "ca") == ship::Lines{});
+  }
+
+  std::puts("-- written again, but not over what a person changed");
+  const os::TempFolder folder("gps-native");
+  const auto write = [&] {
+    return ship::WriteCode(engine, Demo(), ship::Language::kPython,
+                           folder.path());
+  };
+  const std::string file = folder.path() + "/demo.py";
+  GPS_CHECK_EQ(write().status, std::string("ok"));
+  GPS_CHECK_EQ(write().status, std::string("ok"));
+  const std::string by_hand = *os::ReadFile(file) + "# mine\n";
+  GPS_CHECK(!os::WriteFileAtomic(file, by_hand));
+  GPS_CHECK(write().status != "ok");
+  GPS_CHECK_EQ(*os::ReadFile(file), by_hand);
+  return gps::testing::Finish("native_test");
+}

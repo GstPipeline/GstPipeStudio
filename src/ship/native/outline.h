@@ -1,0 +1,73 @@
+// outline.h – ship.native's own part: what the class holds, before it is said
+// in a language. Names are already ones both languages take.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_SHIP_NATIVE_OUTLINE_H_
+#define GPS_SHIP_NATIVE_OUTLINE_H_
+
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "engine/api/api.h"
+#include "model/change/change.h"
+#include "ship/native/native.h"
+#include "ship/package/package.h"
+
+namespace gps::ship {
+
+struct Value {  // of a setting, as its text and its kind (model.catalog)
+  std::string name, kind, text;
+};
+
+struct Piece {  // an element
+  std::string variable, factory, name;
+  std::vector<Value> settings;
+};
+
+struct Joint {
+  std::string from_variable, from, from_pad;
+  int late = -1;  // the pad comes while it starts: as number `late` of from_pad
+  std::string to_variable, to, to_pad;
+  std::vector<Value> settings;  // of the pad it leads to
+};
+
+struct Setting {  // a run-time parameter
+  std::string name, element, property, kind, words, range;
+  model::Change change = model::Change::kNotSaid;
+};
+
+struct Command {  // an action signal
+  std::string name, element, factory, signal, returns;
+  std::vector<std::string> params;  // type names
+};
+
+struct Picture {  // an open pad: the program takes from it or gives to it
+  std::string name, element, pad;
+  bool is_src = false;
+};
+
+struct Outline {
+  std::string name, class_name;
+  std::vector<Piece> pieces;
+  std::vector<Joint> joints;
+  std::vector<Setting> settings;
+  std::vector<Command> commands;
+  std::vector<Picture> pictures;
+  std::string cameras;  // the element cameras come and go at; "": none
+  bool own_elements = false;
+  bool nvidia = false;
+};
+
+std::variant<Outline, std::string> OutlineOf(engine::Catalog& catalog,
+                                             const Order& order);
+
+std::vector<CodeFile> PythonOf(const Outline& outline);
+std::vector<CodeFile> CppOf(const Outline& outline);
+
+// A text of the element's author on one line, fit for a comment.
+std::string OneLine(const std::string& text);
+bool IsNumber(const Value& value);  // written in code as it stands
+
+}  // namespace gps::ship
+
+#endif  // GPS_SHIP_NATIVE_OUTLINE_H_

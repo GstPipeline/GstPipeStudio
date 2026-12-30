@@ -1,6 +1,7 @@
-// main.cc – gps-ship: makes a .conf into a shared library for other programs.
-//   gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description
-//   <text>] [--plugins <folder>]
+// main.cc – gps-ship: makes a .conf into something other programs use: the
+// source of a class, or a shared library.
+//   gps-ship <pipeline.conf> <name> <folder> [--code python|cpp] [--version
+//   <text>] [--description <text>] [--plugins <folder>]
 // --plugins: the custom elements' folder (gps-element's), otherwise the user's
 // own; those the pipeline uses go into the package. One JSON line on stdout;
 // the compiler's output and logs on stderr. Exit: 0 done, 1 not done, 2 usage.
@@ -24,6 +25,7 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "ship/native/native.h"
 #include "ship/package/package.h"
 #include "wire/wire.h"
 
@@ -39,14 +41,20 @@ namespace ship = gps::ship;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-ship <pipeline.conf> <name> <folder> [--version <text>]
-                [--description <text>] [--plugins <folder>]
+    R"(Usage: gps-ship <pipeline.conf> <name> <folder> [--code python|cpp]
+                [--version <text>] [--description <text>] [--plugins <folder>]
                 [--only <element[,element...]>]
 
-Makes a shared library with Python and C++ examples and a guide.
+Makes the pipeline into something your program uses.
 
-<name>               The library's: lib<name>.so
-<folder>             Where the library and INTEGRATION.md go
+--code python        Writes <name>.py: a class that needs GStreamer and nothing
+                     of ours. Read it, change it, keep it.
+--code cpp           Writes <name>.hpp, with a main.cpp and a CMakeLists.txt
+Without --code       Makes a shared library, lib<name>.so, with Python and C++
+                     examples and a guide
+
+<name>               What it is called
+<folder>             Where it goes
 --only <elements>    Package only these elements (comma-separated or repeated)
 --port <element.pad=name>   Name an open runtime port. Repeat for each pad.
 --plugins <folder>   Where your own elements are; otherwise your own folder.
@@ -57,8 +65,8 @@ Exit: 0 made, 1 not made and the folder is as it was, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-ship <pipeline.conf> <name> <folder> [--version <text>] "
-    "[--description <text>] [--plugins <folder>]";
+    "gps-ship <pipeline.conf> <name> <folder> [--code python|cpp] "
+    "[--version <text>] [--description <text>] [--plugins <folder>]";
 // How long stopping may take: the compiler 2 s, then the line on stdout.
 constexpr std::int64_t kForceEndMs = 5000;
 
@@ -80,8 +88,10 @@ Reply answer(const std::vector<std::string>& arguments) {
   std::vector<std::string> words;
   std::vector<std::string> only;
   std::map<std::string, std::string> ports;
-  std::map<std::string, std::string> options{
-      {"--version", ""}, {"--description", ""}, {"--plugins", ""}};
+  std::map<std::string, std::string> options{{"--code", ""},
+                                             {"--version", ""},
+                                             {"--description", ""},
+                                             {"--plugins", ""}};
   for (size_t i = 0; i < arguments.size(); ++i) {
     if (arguments[i] == "--port" && i + 1 < arguments.size()) {
       const auto& spec = arguments[++i];
@@ -101,7 +111,10 @@ Reply answer(const std::vector<std::string>& arguments) {
       words.push_back(arguments[i]);
     }
   }
-  if (words.size() != 3) return Usage();
+  const auto language = ship::LanguageOf(options["--code"]);
+  if (words.size() != 3 || (!options["--code"].empty() && !language)) {
+    return Usage();
+  }
 
   const os::Places own = os::places();
   auto planned = doc::PlanOfFile(words[0], own.template_path);
@@ -132,6 +145,11 @@ Reply answer(const std::vector<std::string>& arguments) {
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);
   engine::SupervisorEngine engine(engine_options);
+  if (language) {
+    const wire::ShipReply reply =
+        ship::WriteCode(engine, order, *language, places.folder);
+    return {reply.status == "ok" ? 0 : 1, wire::ToJson(reply)};
+  }
   const ship::Outcome outcome = ship::package(
       engine, order, places,
       [](const std::string& line) {

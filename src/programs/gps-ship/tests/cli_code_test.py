@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""gps-ship --code: the class it writes is run as a program of its own, in Python and in C++, with nothing of ours beside
+it: it plays to the end, its settings, commands, pictures and messages work, and somebody's change is never written over.
+argv: bin/, make_fixtures.sh."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+from clitest import *
+
+HAS_GI = subprocess.run([sys.executable, "-c", "import gi; gi.require_version('Gst', '1.0'); from gi.repository import Gst"],
+                        capture_output=True).returncode == 0
+KEEP = """# Two ways out of one picture.
+[gstpipestudio]
+version=1
+name=camera
+complete=true
+[element:source]
+factory=videotestsrc
+prop.num-buffers=40
+prop.is-live=true
+[element:t]
+factory=tee
+[element:small]
+factory=videoscale
+[element:q1]
+factory=queue
+[element:look]
+factory=videoconvert
+[element:q2]
+factory=queue
+[element:mix]
+factory=compositor
+[element:enc]
+factory=jpegenc
+[element:files]
+factory=splitmuxsink
+prop.muxer-factory=matroskamux
+prop.location=@OUT@/part%02d.mkv
+[link:1]
+src=source
+srcpad=src
+sink=t
+sinkpad=sink
+[link:2]
+src=t
+srcpad=src_%u#0
+sink=q1
+sinkpad=sink
+[link:3]
+src=q1
+srcpad=src
+sink=small
+sinkpad=sink
+[link:4]
+src=small
+srcpad=src
+sink=look
+sinkpad=sink
+caps=video/x-raw,width=65,height=48
+[link:5]
+src=t
+srcpad=src_%u#1
+sink=q2
+sinkpad=sink
+[link:6]
+src=q2
+srcpad=src
+sink=mix
+sinkpad=sink_%u
+padprop.xpos=8
+[link:7]
+src=mix
+srcpad=src
+sink=enc
+sinkpad=sink
+[link:8]
+src=enc
+srcpad=src
+sink=files
+sinkpad=video
+[expose:pattern]
+target=source.pattern
+[expose:quality]
+target=enc.quality
+[expose:frames]
+target=source.num-buffers
+"""
+
+
+def code(t, conf, name, folder, language, *more):
+    return t.json("gps-ship", conf, name, folder, "--code", language, *more)
+
+
+def main():
+    t = Tools(sys.argv[1], sys.argv[2])
+    out = t.path("out")
+    os.makedirs(out)
+    with open(t.path("camera.conf"), "w") as f:
+        f.write(KEEP.replace("@OUT@", out))
+
+    # ---- Python
+    app = t.path("app")
+    code_, reply, _ = code(t, t.path("camera.conf"), "door", app, "python", "--port", "look.src=picture")
+    check_eq((code_, reply["status"], reply["message"]), (0, "ok", ""), "door.py")
+    check_eq((reply["name"], reply["files"]), ("Door", [os.path.join(app, "door.py")]), "its class and file")
+    with open(os.path.join(app, "door.py")) as f:
+        text = f.read()
+    check("gps_runtime" not in text, "it needs nothing of ours")
+    use = f"""
+import door
+p = door.Door()
+assert p.pattern == 0, p.pattern
+p.pattern = "ball"
+assert int(p.pattern) == 18, p.pattern
+p.quality = 40
+heard = []
+p.on_message("splitmuxsink-fragment-closed", heard.append)
+p.start()
+first = door.array(p.read_picture())
+assert first.shape[:2] == (48, 65), first.shape
+p.files_split_now()
+n = 1
+while True:
+    sample = p.read_picture()
+    if sample is None: break
+    n += 1
+assert p.wait(20)
+p.stop()
+assert 20 <= n <= 40, n
+assert len(heard) == 2 and heard[0]["location"].endswith("part00.mkv"), heard
+print("fine", n)
+"""
+    if HAS_GI:
+        r = subprocess.run([sys.executable, "-c", use], cwd=app, capture_output=True, text=True, timeout=60)
+        check(r.returncode == 0 and "fine" in r.stdout, "the Python class: " + r.stdout + r.stderr[-1500:])
+        check_eq(sorted(os.listdir(out)), ["part00.mkv", "part01.mkv"], "the command cut the recording in two")
+    else:
+        print("no GStreamer for Python here: the class is only compiled")
+        compile(text, "door.py", "exec")
+
+    # What is not changed is written again; what somebody changed stays.
+    check_eq(code(t, t.path("camera.conf"), "door", app, "python")[0], 0, "again")
+    with open(os.path.join(app, "door.py"), "a") as f:
+        f.write("# mine\n")
+    code_, reply, _ = code(t, t.path("camera.conf"), "door", app, "python")
+    check(code_ == 1 and "has been changed" in reply["message"], "a changed file: " + json.dumps(reply))
+    with open(os.path.join(app, "door.py")) as f:
+        check(f.read().endswith("# mine\n"), "it is as somebody left it")
+
+    # ---- C++
+    host = t.path("host")
+    code_, reply, _ = code(t, t.path("camera.conf"), "door", host, "cpp", "--port", "look.src=picture")
+    check_eq((code_, reply["message"]), (0, ""), "door.hpp")
+    check_eq([os.path.basename(p) for p in reply["files"]], ["door.hpp", "main.cpp", "CMakeLists.txt"], "its files")
+    with open(os.path.join(host, "main.cpp"), "w") as f:
+        f.write(r"""#include <atomic>
+#include <iostream>
+#include "door.hpp"
+int main() {
+  Door p;
+  p.set_pattern("ball");
+  p.set_quality(40);
+  if (p.quality() != 40) return 2;
+  std::atomic<int> heard{0};
+  p.on_message("splitmuxsink-fragment-closed", [&](const GstStructure* s) { heard += gst_structure_has_field(s, "location"); });
+  p.start();
+  int n = 0;
+  while (GstSample* sample = p.read_picture()) {
+    if (n++ == 0) p.files_split_now();
+    gst_sample_unref(sample);
+  }
+  p.wait();
+  p.stop();
+  std::cout << "fine " << n << " " << heard << std::endl;
+  return n >= 20 && heard == 2 ? 0 : 3;
+}
+""")
+    shutil.rmtree(out)
+    os.makedirs(out)
+    check_eq(code(t, t.path("camera.conf"), "door", host, "cpp", "--port", "look.src=picture")[1]["files"],
+             [os.path.join(host, "door.hpp")], "your own files are left alone")
+    build = os.path.join(host, "build")
+    for step in (["cmake", "-S", host, "-B", build, "-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror"], ["cmake", "--build", build],
+                 [os.path.join(build, "door")]):
+        r = subprocess.run(step, capture_output=True, text=True, timeout=120)
+        check(r.returncode == 0, " ".join(step[:2]) + ": " + (r.stdout + r.stderr)[-1500:])
+        if r.returncode:
+            break
+    check_eq(sorted(os.listdir(out)), ["part00.mkv", "part01.mkv"], "the command cut the recording in two, in C++")
+
+    # A pad that comes only when the file is read, and a file that is not there.
+    with open(t.path("film.conf"), "w") as f:
+        f.write(f"""[gstpipestudio]
+version=1
+[element:file]
+factory=filesrc
+prop.location={t.path("av.avi")}
+[element:parts]
+factory=avidemux
+[element:end]
+factory=fakesink
+[link:1]
+src=file
+srcpad=src
+sink=parts
+sinkpad=sink
+[link:2]
+src=parts
+srcpad=video_%u#0
+sink=end
+sinkpad=sink
+[expose:film]
+target=file.location
+""")
+    film = t.path("film")
+    check_eq(code(t, t.path("film.conf"), "film", film, "python")[0], 0, "film.py")
+    if HAS_GI:
+        r = subprocess.run([sys.executable, "film.py"], cwd=film, capture_output=True, text=True, timeout=60)
+        check_eq((r.returncode, r.stderr), (0, ""), "film.py plays by itself to the end")
+        r = subprocess.run([sys.executable, "-c", "import film; p = film.Film(); p.film = '/none.avi'\ntry: p.start()\nexcept RuntimeError as e: print(e)"],
+                           cwd=film, capture_output=True, text=True, timeout=60)
+        check("file: Resource not found" in r.stdout, "it says what is wrong: " + r.stdout + r.stderr)
+
+    code_, reply, _ = code(t, t.path("film.conf"), "My-Film", film, "python")
+    check(code_ == 1 and "my_film" in reply["message"], "a name that cannot be one: " + reply["message"])
+    code_, _, _ = t.run("gps-ship", t.path("film.conf"), "film", film, "--code", "rust")
+    check_eq(code_, 2, "a language it does not write")
+    return finish("cli_code_test")
+
+
+sys.exit(main())
