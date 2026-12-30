@@ -4,18 +4,18 @@
   <metadata_license>MIT</metadata_license>
   <project_license>MIT AND LGPL-3.0-only</project_license>
   <name>GstPipeStudio</name>
-  <summary>Build, check, measure and ship GStreamer pipelines</summary>
+  <summary>Draw vision pipelines and drive them from your code</summary>
   <description>
     <p>
-      GStreamer moves video and sound: from a camera to a screen, from a file to the network, through a neural network and on.
-      GstPipeStudio is a window to build such a pipeline in, without writing it.
+      NVIDIA DeepStream and GStreamer move video from cameras through neural networks and on to a screen, a file or the network.
+      GstPipeStudio is a window to draw such a pipeline in, watch it work, and take it into your own program.
     </p>
     <ul>
       <li>Put elements together and see at once what does not fit, and why</li>
       <li>Play the pipeline and see which element is slow and where pictures are lost</li>
       <li>Make elements of your own from a small script or C++</li>
       <li>Work with NVIDIA DeepStream's elements when they are installed</li>
-      <li>Export a pipeline as a library for your own programs</li>
+      <li>Take the pipeline as a Python or C++ class: your program hears what it sees, and changes it while it plays</li>
     </ul>
     <p>
       Everything can be done without the window too: gps-check, gps-run, gps-monitor and others answer in JSON.
@@ -39,7 +39,7 @@
   </developer>
   <screenshots>
     <screenshot type="default">
-      <caption>A pipeline that plays: the slowest element is marked, and one sentence says why</caption>
+      <caption>A pipeline that counts people, and beside its Python class what a program can do while it plays</caption>
       <image>https://gstpipeline.github.io/GstPipeStudio/media/window.png</image>
     </screenshot>
   </screenshots>

@@ -60,6 +60,8 @@
   const target=compact?380:320;
   const rows=1+2*Math.max(1,Math.floor(H/(2*scale*target)));
   const pitch=H/rows;
+  // Of the page's two, the one that is shown.
+  const branch=[...document.querySelectorAll('.flow')].find(f=>f.getClientRects().length);
   let example;
   function graph(row){
     const middle=(rows-1)/2;
@@ -108,22 +110,15 @@
       for(const other of others)boxes.push(node(...other,boxes.at(-1)));
       example={boxes,at:(x,y)=>[offset*scale+x*scale,centerY+y*scale]};
     }
-    // The last row has the page's own example in it, drawn as all the others.
+    // The last row has the page's own pipeline in it, drawn as all the others.
     if(row===rows-1){
-      if(compact){
-        const decode=node('decodebin','filter',120,70,input('filesrc',-120,190));
-        const convert=node('videoconvert','filter',525,60,node('queue','queue',325,150,decode));
-        node('appsink','sink',875,140,convert);
-        stay(input('videotestsrc',165,372),['videoscale','filter',410,305],['fakesink','sink',650,398]);
-      }else{
-        const demux=node('qtdemux','tee',81,140,input('filesrc',-120,180));
-        node('appsink','sink',482,272,node('queue','queue',290,226,demux));
-        const parse=node('h264parse','filter',500,40,node('queue','queue',300,92,demux));
-        const convert=node('videoconvert','filter',940,44,node('avdec_h264','filter',722,112,parse));
-        node('glimagesink','sink',1345,62,node('queue','queue',1135,118,convert));
-        stay(input('videotestsrc',690,252),['videoscale','filter',930,188],['fakesink','sink',1170,262]);
-        node('autoaudiosink','sink',1650,150,input('audiotestsrc',1405,206));
-      }
+      const whole=branch.querySelectorAll('g').length===5;
+      const y=whole?[212,150,230,142,220]:[240,318,226];
+      const x=whole?[240,474,684,920,1172]:[140,392,626];
+      const names=whole?['nvmultiurisrcbin','nvinfer','nvtracker','nvdsanalytics','your program']:['cameras','nvinfer','your program'];
+      const [first,...others]=names.map((label,i)=>[label,i===0?'source':label[0]==='n'?'ai':'sink',x[i],y[i]]);
+      stay(input(first[0],first[2],first[3]),...others);
+      if(whole)node('autoaudiosink','sink',1660,150,input('audiotestsrc',1425,206));
     }else if(compact){
       if(row===middle){
         const decode=node('decodebin','filter',73,120,input('filesrc',-120,310));
@@ -186,10 +181,9 @@
     }
   }
   for(let row=0;row<rows;row++)graph(row);
-  const branch=document.querySelector('#branch');
   branch.style.opacity=0;
   const reveal=document.createElement('style');
-  reveal.textContent='.pitch,.scenarios,.showcase,.story,.try,footer,.top nav,.top button{opacity:var(--arrive,0)}.art:before{opacity:calc(.34*var(--arrive,0))}.result,.proof{opacity:var(--told,0)}.pitch{transform:translateY(var(--lift,12px))}';
+  reveal.textContent='.pitch,.story,footer,.top nav,.top button{opacity:var(--arrive,0)}.art:before{opacity:calc(.34*var(--arrive,0))}.film{opacity:var(--told,0)}.pitch{transform:translateY(var(--lift,12px))}';
   document.head.append(reveal);
   const word=document.createElement('span');
   word.style.cssText='display:inline-block;white-space:nowrap;transform-origin:0 0';
@@ -228,7 +222,7 @@
   const set=(item,attrs)=>{for(const key in attrs)item.setAttribute(key,attrs[key])};
   // Takes the example out of the background, where it stands, and returns what
   // draws it at a time: box by box it goes to its place in the page and takes on
-  // the page's look; that its last link fails is seen when it is there.
+  // the page's look.
   function lift(){
     const view=branch.getScreenCTM(), size=view.a;
     // A browser puts the picture on whole pixels.
@@ -263,39 +257,32 @@
         wide:+card.querySelector('rect').getAttribute('width'),font:parseFloat(getComputedStyle(title).fontSize)};
     });
     const pins=wires.map(()=>[0,1].map(()=>svg(stage,'circle',{})));
-    const sign=branch.querySelector('circle:not(.pin)');
-    const cross=svg(stage,'g',{});
-    svg(cross,'circle',{r:11,fill:'var(--ground)',stroke:'var(--error)'});
-    svg(cross,'path',{d:'M-4 -4l8 8m0 -8l-8 8',stroke:'var(--error)','stroke-width':2});
-    const [cx,cy]=place(+sign.getAttribute('cx'),+sign.getAttribute('cy'));
     return (t,f)=>{
       const go=i=>{const u=Math.min(1,Math.max(0,(t-2220-i*120)/1400));return u*u*u*(u*(6*u-15)+10)};
-      const day=f(2380,2880), ink=f(2570,2710), plain=f(2240,2760), fault=f(3680,3980);
+      const day=f(2380,2880), ink=f(2570,2710), plain=f(2240,2760);
       stage.style.opacity=lerp(.42,1,f(2080,2680));
       cards.forEach((c,i)=>{
-        const k=go(i), s=lerp(scale,size,k), bad=i===cards.length-1?fault:0;
+        const k=go(i), s=lerp(scale,size,k);
         const w=lerp(c.w*scale,c.wide*size,k)/s, h=lerp(tall*scale,66*size,k)/s;
         set(c.mount,{transform:'translate('+lerp(c.from[0],c.to[0],k)+' '+lerp(c.from[1],c.to[1],k)+') scale('+s+')'});
         const rect={x:-w/2,y:-h/2,width:w,height:h};
         set(c.shadow,{...rect,y:5-h/2,opacity:.55*(1-plain)});
-        set(c.card,{...rect,style:'fill:'+mix('#191d21','var(--panel)',day)+';stroke:'+mix(mix('#495158','var(--edge)',day),'var(--error)',bad)});
+        set(c.card,{...rect,style:'fill:'+mix('#191d21','var(--panel)',day)+';stroke:'+mix('#495158','var(--edge)',day)});
         set(c.line,{d:'M'+(1-w/2)+' '+lerp(3,1,k)+'h'+(w-2),style:'stroke:'+mix('#30383e','var(--line)',day)});
         set(c.name,{x:lerp(c.left,0,k),y:lerp(-9,-8,k),style:'font-size:'+lerp(15,c.font,k)+'px;fill:'+mix('#f2f4f5','var(--text)',ink)});
         for(const item of [c.icon,c.kind,c.idle,c.active])item.style.opacity=1-plain;
-        set(c.says,{style:'opacity:'+f(2760,3160)+';fill:'+mix(mix('#a2a8b0','var(--muted)',ink),'var(--error)',bad)});
+        set(c.says,{style:'opacity:'+f(2760,3160)+';fill:'+mix('#a2a8b0','var(--muted)',ink)});
       });
       wires.forEach(({points,line,dot,on,shown,turns},i)=>{
-        const bad=i===wires.length-1?fault:0, last=points.length-1;
+        const last=points.length-1;
         const at=points.map(([a,b],j)=>{const k=lerp(go(i),go(i+1),j/last);return [lerp(a[0],b[0],k),lerp(a[1],b[1],k)]});
         const k=go(i+.5), s=lerp(scale,size,k);
-        set(line,{d:'M'+at.map(p=>p.join(' ')).join('L'),'stroke-width':lerp(2.1*scale,2.4*size,k),style:'stroke:'+mix(mix('#76964b','var(--wire)',day),'var(--error)',bad)});
+        set(line,{d:'M'+at.map(p=>p.join(' ')).join('L'),'stroke-width':lerp(2.1*scale,2.4*size,k),style:'stroke:'+mix('#76964b','var(--wire)',day)});
         const [px,py]=at[Math.round(on*last)]||at[0];
         set(dot,{cx:px,cy:py,r:3.6*s,opacity:shown*(1-f(2080,2300))});
         [at[0],at[last]].forEach(([x,y],j)=>set(pins[i][j],{cx:x,cy:y,r:lerp(5.5,4.5,k)*s,'stroke-width':2*s,opacity:turns?Math.max(0,1-6*k,6*k-5):1,
-          style:'stroke:'+mix('#192111','var(--panel)',day)+';fill:'+mix(mix('#92b65b','var(--run)',day),'var(--error)',bad)}));
+          style:'stroke:'+mix('#192111','var(--panel)',day)+';fill:'+mix('#92b65b','var(--run)',day)}));
       });
-      const u=Math.min(1,Math.max(0,(t-3720)/360))-1;
-      set(cross,{transform:'translate('+cx+' '+cy+') scale('+size*Math.max(0,1+2.7*u*u*u+1.7*u*u)+')'});
     };
   }
   function start(){
@@ -387,7 +374,7 @@
       shade.style.opacity=1-f(2350,2900);
       document.documentElement.style.setProperty('--arrive',f(2700,3150));
       document.documentElement.style.setProperty('--lift',12*(1-f(2700,3150))+'px');
-      document.documentElement.style.setProperty('--told',f(3540,3960));
+      document.documentElement.style.setProperty('--told',f(3300,3760));
       name.style.visibility='visible';
       if(t<4120)raf=requestAnimationFrame(draw);else {clearTimeout(safety);finish()}
     }

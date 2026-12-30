@@ -1,224 +1,130 @@
 <section class="opening">
-<div class="pitch">
-<h1>GStreamer pipelines<br>you can see.</h1>
-<p>The desktop studio for GStreamer and NVIDIA DeepStream. Drag a pipeline together, see exactly which link fails and which element is
-slow, fix it on the spot, and ship it to Python or C++.</p>
-<div class="actions">
-  <a class="button main" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-x86_64.deb"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Ubuntu</a>
-  <a class="button" href="#try">Paste a pipeline <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
-</div>
-{{not-yet}}<small><a href="{{root}}guide/install/">How to install, and for ARM</a> <span>·</span> Free and open source <span>·</span> {{release}}</small>
-</div>
-<div class="demo">
-<div class="scenarios" role="group" aria-label="Choose a scenario">
-<button type="button" aria-pressed="true">Broken link</button><button type="button" aria-pressed="false">Slow element</button><button type="button" aria-pressed="false">In your code</button>
-<a id="viewer" href="{{root}}view/#example=broken">Open in Viewer ↗</a></div>
-<div class="art"><svg id="branch" viewBox="0 0 640 200" role="img" aria-label="Pipeline example"></svg></div>
-<div class="result"><div aria-live="polite"><strong id="diagnosis"></strong><p id="detail"></p></div><div id="act"></div></div>
-<div id="codebox" hidden></div></div>
+  <div class="pitch">
+    <h1>Draw the vision pipeline. Drive it from your code.</h1>
+    <div>
+      <p>The desktop studio for NVIDIA DeepStream and GStreamer. Put cameras, a model and a tracker on a canvas, watch them work, and take
+      home a Python or C++ class that your product talks to while it plays.</p>
+      <div class="actions">
+        <a class="button main" id="first-get" href="#get"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 15v5h16v-5"/></svg><span>Download for Ubuntu</span></a>
+        <a class="button" href="#project">Build what you see here</a>
+      </div>
+    </div>
+  </div>
+  <div class="art">{{flow}}</div>
+  <figure class="film">
+    <video src="{{root}}media/people.mp4" poster="{{root}}media/people.webp" width="1280" height="640" muted loop playsinline controls preload="metadata" aria-label="Five rooms, each seen by a camera. People are followed with coloured boxes. In the sixth place the program app.py writes what it hears: one inside, someone went out, the corridor's camera joined."></video>
+    <figcaption>DeepStream follows people on real recordings of an office. The sixth tile is <b>your program</b>: it hears every count, and
+    adds the fifth camera while the other four play.</figcaption>
+  </figure>
 </section>
-<script src="{{root}}branch.js"></script><script src="{{root}}intro.js"></script>
-
-<ul class="proof">
-  <li><b>0.2 s</b><span>to check a local pipeline, after each change you make, on a laptop from 2020</span></li>
-  <li><b>15</b><span>examples to begin with: cameras, recording, streaming, four pictures in one</span></li>
-  <li><b>26</b><span>tools for your AI, so it can build, check and measure in your window</span></li>
-  <li><b>4,000+</b><span>automatic checks run on every change we make to the program</span></li>
-</ul>
+<script src="{{root}}intro.js"></script>
 
 <div class="story">
 
-<section class="step">
-  <h2>“Internal data stream error.” Where, though?</h2>
-  <p>GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio checks the pipeline after every change,
-  follows the data to <strong>the link that refused it</strong> and says what belongs there, often with a button that puts it in. It is safe to try anything:
-  a check writes no file and sends nothing, and a plugin that crashes does not take the window with it.</p>
-  <div class="exhibit pair">
-    <figure class="same" style="margin:0"><figcaption>A video to small pictures, for a detector</figcaption>
-<pre>filesrc location=film.mp4 ! qtdemux ! h264parse ! avdec_h264 ! videoscale ! video/x-raw,format=RGB,width=320 ! fakesink</pre></figure>
-    <figure style="margin:0"><figcaption>gst-launch-1.0</figcaption>
-<pre>ERROR: from element <span class="wrong">/GstPipeline:pipeline0/GstQTDemux:qtdemux0</span>:
-Internal data stream error.
-Additional debug info:
-../gst/isomp4/qtdemux.c(6762): gst_qtdemux_loop ():
-/GstPipeline:pipeline0/GstQTDemux:qtdemux0:
-streaming stopped, reason not-negotiated (-4)</pre></figure>
-    <figure style="margin:0"><figcaption>GstPipeStudio, the same pipeline</figcaption>
-<p class="finding"><b>videoscale_4</b> gives I420, but the link behind it asks for RGB. Put <b>videoconvert</b> behind videoscale_4.</p></figure>
-  </div>
-  <figure class="exhibit film">
-    <video aria-label="Mending a pipeline that GStreamer refuses" controls muted playsinline preload="none" width="1280" height="800" poster="{{root}}media/film-still.webp" src="{{root}}media/film.mp4"></video>
-    <figcaption>A line that GStreamer refuses is pasted, mended with one click and played. 19 seconds, no sound.</figcaption>
-  </figure>
-  <p class="more"><a href="{{root}}guide/problems/">Mend what a check finds</a></p>
-</section>
-
-<section class="step">
-  <h2>It plays, but it stutters. Which element is it?</h2>
-  <p>Press Run, and every box shows how long it works on a picture and how many pass each second. <strong>One sentence says which one holds
-  the rest up</strong>, and where a button can mend it, there is one.</p>
-  <div class="screens">
-  <img class="window light" src="{{root}}media/window-light.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
-  <img class="window dark" src="{{root}}media/window-dark.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
-  </div>
-  <p class="more"><a href="{{root}}guide/slow/">Find what is slow</a></p>
-</section>
-
-<section class="step">
-  <h2>It works on your screen. Now it has to work in your product</h2>
-  <p>A pipeline is one small text file. Run it as it is, use it as a GStreamer element in any language, or export <strong>a library for
-  Python and C++ that needs no GstPipeStudio</strong> where it runs. Your program sends a picture in and gets the matching result back.</p>
-  <div class="exhibit">
-    <div class="tabs" role="tablist" aria-label="Ways to use a pipeline">
-      <button type="button" role="tab" aria-controls="ship-python">In Python</button>
-      <button type="button" role="tab" aria-controls="ship-cpp">In C++</button>
-      <button type="button" role="tab" aria-controls="ship-run">In a terminal</button>
-      <button type="button" role="tab" aria-controls="ship-element">As an element</button>
+<section class="step" id="drive">
+  <h2>Your pipeline becomes a class</h2>
+  <p>Not a command that starts and stops. <strong>It tells your program what it sees, and does what your program asks</strong>, while it
+  plays. There is nothing of ours in between: below the names are GStreamer's own signals, messages and settings, so whatever C++ could
+  reach, you reach.</p>
+  <div class="exhibit pair wide-left">
+    <div>
+      <div class="tabs" role="tablist" aria-label="The language of your program">
+        <button type="button" role="tab" aria-controls="drive-python">Python</button>
+        <button type="button" role="tab" aria-controls="drive-cpp">C++</button>
+      </div>
+      <div class="stack">
+        <div class="tab" id="drive-python" role="tabpanel">{{code:drive.py}}</div>
+        <div class="tab" id="drive-cpp" role="tabpanel">{{code:drive.cpp}}</div>
+      </div>
     </div>
-    <div class="tab" id="ship-python" role="tabpanel"><pre><span class="c"># gps-ship detector.conf detector ./exported --port videoconvert_0.sink=image --port nvinfer_0.src=detections</span>
-<span class="k">from</span> gps_runtime <span class="k">import</span> Pipeline
-
-<span class="k">with</span> Pipeline(<span class="s">"./exported/libdetector.so"</span>, metadata_only=True) <span class="k">as</span> pipe:
-    pipe.start()
-    result = pipe.process(<span class="s">"image"</span>, <span class="s">"detections"</span>, image, timeout_ms=2000)
-    <span class="k">for</span> obj <span class="k">in</span> result.objects:
-        print(obj.label, obj.confidence, obj.track_id)
-    print(pipe.metrics())</pre></div>
-    <div class="tab" id="ship-cpp" role="tabpanel"><pre><span class="c">// gps-ship detector.conf detector ./exported --port videoconvert_0.sink=image --port nvinfer_0.src=detections</span>
-std::string why;
-auto pipe = gps::runtime::Pipeline::open(<span class="s">"./exported/libdetector.so"</span>, &amp;why);
-pipe-&gt;enableMetadataReader(<span class="s">"detections"</span>);
-pipe-&gt;start(&amp;why);
-auto result = pipe-&gt;process(<span class="s">"image"</span>, <span class="s">"detections"</span>, input, 2000, &amp;why);
-auto snap = pipe-&gt;metrics(); <span class="c">// per-element time, latency and drops</span></pre></div>
-    <div class="tab" id="ship-run" role="tabpanel"><pre><span class="c"># the address was made a parameter in the window</span>
-gps-run door.conf address=rtsp://192.168.1.10/stream1</pre></div>
-    <div class="tab" id="ship-element" role="tabpanel"><pre><span class="c"># every .conf in this folder is an element with the file's name</span>
-export GPS_PIPELINE_PATH=~/pipelines
-gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink</pre></div>
+    <dl class="doors">
+      <div><dt>Events</dt><dd>A line was crossed, an area is full: whatever an element says becomes a call.</dd></div>
+      <div><dt>Settings</dt><dd>Turn them while it plays. The ones that need a new start say so.</dd></div>
+      <div><dt>Cameras</dt><dd>They come and go without a stop.</dd></div>
+      <div><dt>Pictures</dt><dd>Take them out as numpy arrays, or push your own in.</dd></div>
+      <div><dt>All the rest</dt><dd><code>element("detector")</code> is the GStreamer element itself.</dd></div>
+    </dl>
   </div>
+  <div class="screens">
+  <img class="window light" src="{{root}}media/window-light.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. Above, the pipeline with its eight elements; below, a list of what a program can do while it plays, beside the Python class.">
+  <img class="window dark" src="{{root}}media/window-dark.webp" width="1440" height="900" loading="lazy" alt="The window of GstPipeStudio. Above, the pipeline with its eight elements; below, a list of what a program can do while it plays, beside the Python class.">
+  </div>
+  <p><strong>You see the limits while you draw, not after you ship.</strong> Room for five cameras? The list beside the code says so, and
+  changes when you change the pipeline.</p>
   <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
 </section>
 
 <section class="step">
-  <h2>Ask an AI, and watch it build</h2>
-  <p>Claude Code, Codex and Antigravity connect with one click and work on the pipeline in front of you. They see the elements your computer
-  really has and get GStreamer's own answer to every check, <strong>so they work from facts, not from memory</strong>. You watch each
-  change appear, and Ctrl+Z takes it back.</p>
-  <div class="exhibit talk">
-    <p class="you">Put the time on the picture, and tell me if the pipeline keeps up.</p>
-    <ol>
-      <li><b>search_elements</b> clock</li>
-      <li><b>inspect_element</b> clockoverlay</li>
-      <li><b>edit_pipeline</b> add_after videoconvert_1: clockoverlay</li>
-      <li><b>validate_pipeline</b> ok, complete</li>
-      <li><b>probe_pipeline_metrics</b> 3 seconds, 90 pictures</li>
-    </ol>
-    <p>The time is on the picture now, and it keeps up: all 30 pictures a second pass, and the clock takes 0.3 ms for each.</p>
+  <h2>See which link does not fit</h2>
+  <p>GStreamer reports many errors far from where they began. The studio asks both ends of every link what they accept, and marks the one
+  where they part. <strong>Here a decoder keeps its pictures in the graphics card, and the next element looks for them in the computer's
+  memory.</strong> One click puts the missing element in.</p>
+  <figure class="exhibit film">
+    <video src="{{root}}media/mend.mp4" poster="{{root}}media/mend.webp" width="1280" height="800" muted loop playsinline controls preload="none" aria-label="In the window of GstPipeStudio one link is red. A click on the proposed element puts it in, the check turns green, and the pipeline plays."></video>
+  </figure>
+  <p class="more"><a href="{{root}}guide/problems/">When a pipeline does not play</a> · <a href="{{root}}view/">See a gst-launch line of yours, in the browser</a></p>
+</section>
+
+<section class="step">
+  <h2>Write only the part nobody has written</h2>
+  <p>When no element does what you need, write what it should do. The studio adds what every plugin has to have, on top of GStreamer's own
+  base classes, compiles it and shows the picture before and after. <strong>Nothing is closed:</strong> the whole C++ is there to read, and
+  yours to extend.</p>
+  <div class="exhibit">
+    <div class="tabs" role="tablist" aria-label="Ways to write an element">
+      <button type="button" role="tab" aria-controls="own-script">A few lines of script</button>
+      <button type="button" role="tab" aria-controls="own-cpp">C++, with all of DeepStream</button>
+    </div>
+    <div class="stack">
+      <div class="tab" id="own-script" role="tabpanel"><p class="what">Hide every person the detector finds.</p>{{code:hide-people.txt}}</div>
+      <div class="tab" id="own-cpp" role="tabpanel"><p class="what">Tell the program each time a line is crossed. This element is the one in the film above.</p>{{code:line-crossed.cpp}}</div>
+    </div>
   </div>
+  <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
+</section>
+
+<section class="step">
+  <h2>An AI that sees what you see</h2>
+  <p>Claude Code, Codex and Antigravity work in the window in front of you. They use the elements your computer really has, get GStreamer's own
+  answer to every check, <strong>and look at the picture that comes out</strong>. You watch each change appear, and Ctrl+Z takes it back.</p>
+  <figure class="exhibit eyes">
+    <div class="talk">
+      <p class="you">Does everybody have a box?</p>
+      <p>Not everybody. I looked at the picture behind <code>drawing</code>: in the fourth room, the person at the cabinet has a box, and the
+      one beside them, at the edge of the picture, has none. Shall I lower the detector's threshold and look again?</p>
+    </div>
+    <img src="{{root}}media/eyes.webp" width="1024" height="512" loading="lazy" alt="The picture the AI was given: four rooms side by side, two people with coloured boxes, and yellow lines round the counted areas.">
+  </figure>
   <p class="more"><a href="{{root}}guide/ai/">Let an AI work with you</a></p>
 </section>
 
-</div>
-
-<section class="try canvas" id="try" aria-labelledby="try-title">
-  <div class="inner">
-    <div class="ask"><h2 id="try-title">Try it here: paste a pipeline</h2><p>It is drawn in your browser. What you type stays on this page.</p></div>
-    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line">{{first}}</textarea>
-    <div class="samples">
-      <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
-      <button class="button small" type="button" data-example="four-in-one">Four pictures in one</button>
-      <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
-      <span class="push"><a class="button small" id="larger" href="{{root}}view/{{first-link}}">Open it large</a></span>
-    </div>
-    <div class="drawing" id="drawing">{{first-picture}}</div>
-    <p class="said" id="said" role="status"></p>
-    <noscript><p class="said">To draw one of your own, the page needs JavaScript.</p></noscript>
-  </div>
-</section>
-
-<div class="story">
-
-<section class="step">
-  <h2>Begin with one that works</h2>
-  <p>Each example says what it does and which values are yours to change.</p>
-  {{gallery:webcam,network-camera,four-in-one,live-on-a-web-page,time-on-the-picture,find-the-slow-one}}
-  <p class="more"><a href="{{root}}examples/">All {{examples}} examples</a></p>
-</section>
-
-</div>
-
-<section class="showcase"><div class="wrap">
-<div class="bar">
-  <div class="tabs tour" role="tablist" aria-label="More it can do">
-    <button type="button" role="tab" aria-controls="more-own">Your own elements</button>
-    <button type="button" role="tab" aria-controls="more-cli">In a terminal</button>
-  </div>
-</div>
-
-<div role="tabpanel" id="more-own"><section class="step">
-  <h2>No element does what you need? Write what it should do</h2>
-  <p>A few lines of script become a native GStreamer plugin: GstPipeStudio writes the C++, compiles it and shows before and after beside each
-  other. Prefer C++? <strong>The script and the C++ are the same file</strong>, and you can write in either.</p>
-  <div class="exhibit pair">
-    <figure style="margin:0"><figcaption>You write: hide the people a detector found</figcaption>
-<pre><span class="k">on</span> frame(f):
-    <span class="k">for</span> o <span class="k">in</span> f.objects():
-        <span class="k">if</span> o.label == <span class="s">"person"</span>:
-            <span class="k">for</span> p <span class="k">in</span> o.pixels():
-                p.r = 0
-                p.g = 0
-                p.b = 0</pre></figure>
-    <figure style="margin:0"><figcaption>It writes: C++, shortened here</figcaption>
-<pre>{{file:hide-people.cpp}}</pre></figure>
-  </div>
-  <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
-</section></div>
-
-<div role="tabpanel" id="more-cli"><section class="step">
-  <h2>Everything works in a terminal too</h2>
-  <p>On a server, over SSH, in a script: the window has nothing the commands do not have.</p>
-  <dl class="commands">
-    <div><dt>gps-check</dt><dd>says whether it would play, and why not</dd></div>
-    <div><dt>gps-run</dt><dd>plays it</dd></div>
-    <div><dt>gps-monitor</dt><dd>measures every element</dd></div>
-    <div><dt>gps-import</dt><dd>takes one from a gst-launch command</dd></div>
-    <div><dt>gps-edit</dt><dd>changes it, and draws it for your README</dd></div>
-    <div><dt>gps-element</dt><dd>makes elements of your own</dd></div>
-    <div><dt>gps-ship</dt><dd>makes a library</dd></div>
-    <div><dt>gps-mcp</dt><dd>serves AI helpers</dd></div>
-  </dl>
-  <p class="more"><a href="{{root}}guide/commands/">All commands</a></p>
-</section></div>
-
-</div></section>
-
-<div class="story">
-
-<section class="step">
-  <h2>Made to fit in with what you have</h2>
-  <dl class="facts">
-    <div><dt>Your computer</dt><dd>One package for Ubuntu 22.04, 24.04 and 26.04, on a PC or on ARM. Each is installed and tested on a clean system first.</dd></div>
-    <div><dt>Your elements</dt><dd>Everything GStreamer finds on your computer, your own plugins too, and
-      <a href="{{root}}guide/deepstream/">NVIDIA DeepStream</a> from 6.4 on.</dd></div>
-    <div><dt>Your files</dt><dd>Plain text, made for git. Bring any gst-launch line in, and take one out again.</dd></div>
-    <div><dt>Your privacy</dt><dd>No account and no tracking. What you build stays yours until you share it.</dd></div>
-    <div><dt>Your product</dt><dd>MIT licence: use it at work, change it, ship what you make with it.</dd></div>
-  </dl>
+<section class="step" id="project">
+  <h2>Build what you saw above</h2>
+  <p>The whole project is yours to take: the pipeline, the model's settings, the element that counts and the program. It is small enough to
+  read in ten minutes. You need <a href="{{root}}guide/deepstream/">DeepStream</a> and an NVIDIA card.</p>
+  <ol class="way">
+    <li><b>Take the folder</b><span><a href="https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter">examples/people-counter</a>, with a step by step README.</span></li>
+    <li><b>Open the pipeline</b><span>Move a line, choose another model, make room for more cameras.</span></li>
+    <li><b>Take the class</b><span><b>Code</b> in the window, or <code>gps-ship</code> in a terminal.</span></li>
+    <li><b>Start your program</b><span>Give it the addresses of your cameras.</span></li>
+  </ol>
+  <p class="more">No card at hand? <a href="{{root}}guide/first-pipeline/">Make your first pipeline</a> on any computer, or begin with
+  <a href="{{root}}examples/">an example</a>.</p>
 </section>
 
 <section class="step" id="get">
-  <h2>See your first pipeline play in five minutes</h2>
-  <p>Download one file, install it with one command, and <code>apt</code> brings GStreamer with it.</p>
+  <h2>Get GstPipeStudio</h2>
+  <p>Free and open source, under the MIT licence: use it at work, change it, ship what you make with it. No account and no tracking.</p>
   {{not-yet}}
-  <div class="get">
-    <div class="do">
-      <a class="button main" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-x86_64.deb">Download for a PC</a>
-      <a class="button" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-aarch64.deb">For ARM</a>
-    </div>
-    <div class="code"><pre>sudo apt install ./GstPipeStudio-x86_64.deb</pre></div>
+  <div class="machines">
+    <div data-machine="pc"><h3>PC</h3><p>Ubuntu 22.04, 24.04 or 26.04 on Intel or AMD.</p>
+      <a class="button" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-x86_64.deb">Download for a PC</a></div>
+    <div data-machine="arm"><h3>ARM</h3><p>The same Ubuntu versions on a 64-bit ARM processor.</p>
+      <a class="button" href="https://github.com/GstPipeline/GstPipeStudio/releases/latest/download/GstPipeStudio-aarch64.deb">Download for ARM</a></div>
   </div>
-  <p class="more"><a href="{{root}}guide/first-pipeline/">Make your first pipeline, no camera needed</a></p>
+  <p>Open the file, or type <code>sudo apt install ./GstPipeStudio-x86_64.deb</code>. GStreamer comes with it. <strong>For DeepStream's
+  elements</strong> you also need an NVIDIA card and <a href="{{root}}guide/deepstream/">DeepStream 6.4 or later</a>.</p>
+  <p class="more"><a href="{{root}}guide/install/">More about installing</a></p>
 </section>
 
 </div>

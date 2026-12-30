@@ -1,4 +1,4 @@
-// site.js – what the pages do: the theme, the tabs, copying.
+// site.js – what the pages do: the theme, the tabs, copying, the films.
 "use strict";
 
 const root = document.documentElement;
@@ -47,6 +47,15 @@ for (const pre of document.querySelectorAll(".code pre")) {
   pre.after(button);
 }
 
+// Code that is wider than its place is reached with the keyboard too.
+const wide = new ResizeObserver((all) => {
+  for (const { target } of all) {
+    if (target.scrollWidth > target.clientWidth) target.tabIndex = 0;
+    else target.removeAttribute("tabindex");
+  }
+});
+document.querySelectorAll("pre").forEach((pre) => wide.observe(pre));
+
 for (const tabs of document.querySelectorAll(".tabs")) {
   const buttons = [...tabs.querySelectorAll("button")];
   for (const b of buttons) {
@@ -72,4 +81,19 @@ for (const tabs of document.querySelectorAll(".tabs")) {
     next.focus();
   });
   show(buttons[0]);
+}
+
+// A film plays while it is in sight, until somebody stops it.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const seen = new WeakSet();
+const sight = new IntersectionObserver((films) => {
+  for (const { target, isIntersecting } of films) {
+    if (isIntersecting) seen.add(target); else seen.delete(target);
+    if (isIntersecting && !calm.matches) target.play().catch(() => {});
+    else target.pause();
+  }
+}, { threshold: .3 });
+for (const film of document.querySelectorAll("video[loop]")) {
+  film.addEventListener("pause", () => { if (seen.has(film) && !document.hidden) sight.unobserve(film); });
+  sight.observe(film);
 }

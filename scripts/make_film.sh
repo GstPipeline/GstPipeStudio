@@ -2,10 +2,13 @@
 # make_film.sh – films the window at work and takes its pictures, on a screen
 # nobody sees: for the README and the website.
 #
-# Usage: scripts/make_film.sh shoot <build folder> <folder>    into <folder>,
-#            with Xvfb, openbox, xdotool, ImageMagick
-#        scripts/make_film.sh cut <folder>            out of it, into docs/media,
-#            with ffmpeg
+# Usage: scripts/make_film.sh shoot <build folder> <recording.mp4> <folder>
+#            into <folder>, with Xvfb, openbox, xdotool, ImageMagick, ffmpeg, on
+#            a computer with NVIDIA DeepStream
+#        scripts/make_film.sh cut <folder>            out of it, into docs/media
+#
+# The recording is one that may be published, 4:3, with something that moves.
+# people.mp4 is not made here: it is examples/people-counter at work.
 #
 # Where it clicks is counted in pixels of a 1280x800 window. When the window
 # has changed, look at the film before you commit it.
@@ -15,13 +18,12 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 size=1440x900    # of the screen and the pictures
 filmed=1280x800
-rate=15        # pictures a second
 display=:97
-line="gst-launch-1.0 videotestsrc horizontal-speed=4 ! video/x-raw,format=I420,width=1280,height=720 ! videoscale ! video/x-raw,width=384,height=216 ! autovideosink"
 
 shoot() {
-  mkdir -p "$2/film"
-  shots=$(cd "$2" && pwd)
+  recording=$(realpath "$2")
+  mkdir -p "$3"
+  shots=$(cd "$3" && pwd)
   bin=$(cd "$1" && pwd)/bin
   work=$(mktemp -d)
   export DISPLAY=$display QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1
@@ -34,6 +36,12 @@ shoot() {
   HOME=$work openbox --config-file "$work/rc.xml" >"$work/openbox.log" 2>&1 &
   started+=($!)
   film
+  local task
+  for task in "import $root/examples/people-counter/visionevents" \
+      "build visionevents" "install visionevents"; do
+    # shellcheck disable=SC2086 # a command and what it is about
+    gps-element $task >/dev/null
+  done
   pictures light
   pictures dark
 }
@@ -68,7 +76,7 @@ END
   <theme><name>Plain</name><titleLayout>LC</titleLayout></theme>
   <applications>
     <application title="GstPipeStudio">
-      <position force="yes"><x>868</x><y>232</y></position>
+      <position force="yes"><x>308</x><y>56</y></position>
     </application>
   </applications>
 </openbox_config>
@@ -78,7 +86,6 @@ END
 window() {  # <light|dark> <width>x<height> [<file> …]
   local theme=$1 wide=$2
   shift 2
-  rm -rf "$GPS_USER_DIR"  # nothing left over from the last one
   mkdir -p "$GPS_USER_DIR/config"
   printf '[General]\ntheme=%s\n' "$theme" >"$GPS_USER_DIR/config/settings.ini"
   gstpipestudio "$@" >"$work/window.log" 2>&1 &
@@ -90,6 +97,7 @@ window() {  # <light|dark> <width>x<height> [<file> …]
     [ -n "$id" ] && break
     sleep 0.1
   done
+  sleep 1  # until it has its own size and place
   xdotool windowmove "$id" 0 0 windowsize "$id" "${wide%x*}" "${wide#*x}"
   sleep 2
 }
@@ -109,70 +117,73 @@ glide() {  # <x> <y>: the mouse goes there as a hand does
 click() { glide "$1" "$2"; sleep 0.25; xdotool click 1; }
 shot() { import -window root "$shots/$1.png"; }
 
-# A command that GStreamer refuses is pasted, mended with one click and played.
+# A decoder's pictures are in the graphics card, and the next element cannot take
+# them there: found, mended with one click, played.
 film() {
-  window light "$filmed"
-  xdotool mousemove 640 640
-  gst-launch-1.0 -q ximagesrc display-name="$display" use-damage=false \
-    endx=$((${filmed%x*} - 1)) endy=$((${filmed#*x} - 1)) \
-    ! "video/x-raw,framerate=$rate/1" ! videoconvert ! pngenc compression-level=1 \
-    ! multifilesink location="$shots/film/%04d.png" >"$work/camera.log" 2>&1 &
+  ffmpeg -loglevel error -y -i "$recording" -vf scale=960:720 -c:v libx264 \
+    -preset veryfast -g 25 "$work/film.mp4"
+  gps-import --output "$work/lab.conf" "filesrc location=$work/film.mp4 ! qtdemux ! h264parse ! nvv4l2decoder ! ximagesink" >/dev/null
+  window light "$filmed" "$work/lab.conf"
+  xdotool mousemove 640 500
+  ffmpeg -loglevel error -y -f x11grab -framerate 25 -video_size "$filmed" \
+    -i "$display" -c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv420p \
+    "$shots/mend.mp4" &
   local camera=$!
   started+=("$camera")
-  sleep 1.5
-  xdotool key ctrl+shift+i
-  sleep 0.7
-  xdotool type --delay 9 -- "$line"
-  sleep 0.8
-  xdotool key ctrl+Return
-  sleep 3.4         # the refused link, in red
-  click 1108 566    # what mends it
-  sleep 2.4
+  sleep 1.6
+  click 1003 24     # Check
+  sleep 3.6         # the refused link, in red
+  click 1153 566    # what mends it
+  sleep 3.4
   click 1097 24     # Run
-  sleep 6
-  click 1097 24     # Stop
-  sleep 1.2
+  sleep 9
   kill -INT "$camera"
   wait "$camera" || true
   close
+  rm -rf "$GPS_USER_DIR"  # what was not saved would be there again
 }
 
-# The slow element of an example, found while it plays.
+# What a program can do with a pipeline, beside its class.
 pictures() {  # <light|dark>
-  window "$1" "$size" "$root/examples/find-the-slow-one.conf"
-  xdotool key F5  # it is new here: nothing starts before Check
-  sleep 2
-  xdotool key ctrl+Return
-  sleep 8
-  xdotool mousemove 760 560
+  window "$1" "$size" "$root/examples/people-counter/people-counter.conf"
+  sleep 3
+  click 24 74       # the elements' list goes
+  click 215 882     # Code
+  sleep 2.5
+  xdotool mousemove 740 626 mousedown 1
+  glide 740 410     # more room for it
+  xdotool mouseup 1 mousemove 900 700
+  xdotool click --repeat 20 --delay 30 5
+  xdotool mousemove 1300 60
+  sleep 0.6
   shot "window-$1"
   close
 }
 
 cut() {
   local media=$root/docs/media
-  ffmpeg -loglevel error -y -framerate "$rate" -i "$1/film/%04d.png" \
-    -c:v libx264 -preset veryslow -crf 24 -pix_fmt yuv420p \
-    -movflags +faststart "$media/film.mp4"
-  ffmpeg -loglevel error -y -framerate "$rate" -i "$1/film/%04d.png" \
-    -vf "fps=8,scale=960:-1:flags=lanczos" -c:v libwebp_anim -loop 0 \
-    -quality 72 -compression_level 6 "$media/film.webp"
+  ffmpeg -loglevel error -y -ss 0.8 -t 16.5 -i "$1/mend.mp4" -c:v libx264 \
+    -preset veryslow -crf 25 -pix_fmt yuv420p -movflags +faststart \
+    "$media/mend.mp4"
   # What stands there until it plays: the refused link.
-  ffmpeg -loglevel error -y -i "$1/film/0100.png" -c:v libwebp -lossless 1 \
-    "$media/film-still.webp"
+  ffmpeg -loglevel error -y -ss 5.4 -i "$1/mend.mp4" -frames:v 1 \
+    -c:v libwebp -quality 86 "$media/mend.webp"
   local theme
   for theme in light dark; do
     ffmpeg -loglevel error -y -i "$1/window-$theme.png" -c:v libwebp \
-      -lossless 1 -compression_level 6 "$media/window-$theme.webp"
+      -quality 88 "$media/window-$theme.webp"
   done
   # For the software centres, which want this kind.
-  ffmpeg -loglevel error -y -i "$1/window-light.png" -pred mixed \
-    "$media/window.png"
+  cp "$1/window-light.png" "$media/window.png"
+  # For the README, where no film plays by itself.
+  ffmpeg -loglevel error -y -i "$media/people.mp4" \
+    -vf "fps=8,scale=880:-1:flags=lanczos" -c:v libwebp_anim -loop 0 \
+    -quality 58 -compression_level 6 "$media/people-film.webp"
   ls -l "$media"
 }
 
 case "${1:-}" in
-  shoot) shoot "$2" "$3" ;;
+  shoot) shoot "$2" "$3" "$4" ;;
   cut) cut "$2" ;;
-  *) sed -n '3,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

@@ -11,7 +11,6 @@ built. No page loads anything from another server.
 """
 # SPDX-License-Identifier: MIT
 
-import datetime
 import html
 import json
 import os
@@ -130,12 +129,8 @@ class Site:
     self.wasm = wasm
     self.examples = {n: Example(n) for n in EXAMPLES}
     every = list(self.examples.values())
-    self.first = (HERE / 'parts/first.txt').read_text().strip()
-    *answers, first = drawn(wasm, [e.text for e in every] + [self.first])
-    for example, answer in zip(every, answers):
+    for example, answer in zip(every, drawn(wasm, [e.text for e in every])):
       example.picture, example.launch = answer['svg'], answer['launch']
-    self.first_picture = first['svg']
-    self.first_link = first['link'][first['link'].index('#'):]
     self.not_yet = not_yet()
     left = {f.stem for f in (REPO / 'examples').glob('*.conf')} - set(EXAMPLES)
     if left:
@@ -152,7 +147,7 @@ class Site:
     extra_head = ''
     if kind == 'first':
       extra_head = (f'<link rel="stylesheet" href="{root}home.css">\n'
-                    f'<script defer src="{root}view.js"></script>\n')
+                    f'<script defer src="{root}get.js"></script>\n')
     elif kind == 'viewer':
       extra_head = f'<script defer src="{root}view.js"></script>\n'
     values = {'root': root, 'site': SITE, 'url': SITE + path, 'kind': kind,
@@ -170,16 +165,14 @@ class Site:
       self.pages.append(path)
 
   def made(self):
-    values = {'examples': str(len(self.examples)),
-              'first': html.escape(self.first),
-              'first-picture': inline(self.first_picture),
-              'first-link': html.escape(self.first_link),
-              'not-yet': self.not_yet, 'release': release()}
+    values = {'flow': flow(PROJECT, 1128, 'wide') + flow(
+        [('cameras', 'five rooms', 104), ('nvinfer', 'finds people', 118),
+         ('your program', 'acts on it', 126)], 420, 'small'),
+              'not-yet': self.not_yet}
     for file in (HERE / 'parts').glob('*'):
-      values[f'file:{file.name}'] = html.escape(file.read_text().rstrip())
-    text = (HERE / 'index.html').read_text()
-    for names in re.findall(r'\{\{gallery:([^{}]+)\}\}', text):
-      values[f'gallery:{names}'] = self.gallery(names.split(','), './')
+      language = {'.cpp': 'cpp', '.py': 'python'}.get(file.suffix, 'script')
+      text = html.escape(file.read_text().rstrip())
+      values[f'code:{file.name}'] = f'<pre>{coloured(text, language)}</pre>'
     return values
 
   def gallery(self, names, root):
@@ -225,6 +218,7 @@ class Site:
       return f'href="{root}guide/{page}{"#" + name if name else ""}"'
 
     body = re.sub(r'href="([^"]*)"', link, body)
+    body = body.replace('src="../media/', f'src="{root}media/')
     body = re.sub(r'<table>.*?</table>', r'<div class="wide">\g<0></div>',
                   body, flags=re.S)
     return re.sub(r'<pre><code(?: class="language-(\w+)")?>(.*?)</code></pre>',
@@ -303,10 +297,8 @@ class Site:
   # ---- the rest
 
   def files(self):
-    for name in ('site.js', 'view.js', 'home.css', 'branch.js', 'intro.js', 'menu.js'):
+    for name in ('site.js', 'view.js', 'home.css', 'get.js', 'intro.js', 'menu.js'):
       shutil.copy(HERE / name, self.out / name)
-    if (HERE / 'sample').is_dir():
-      shutil.copytree(HERE / 'sample', self.out / 'sample', dirs_exist_ok=True)
     some = next(iter(self.examples.values()))
     # First the picture's own, so that a page can say otherwise.
     (self.out / 'style.css').write_text(
@@ -322,13 +314,6 @@ class Site:
     shutil.copy(self.wasm, self.out / 'viewer.wasm')
     ex_json = {n: {'title': e.title, 'text': e.text, 'launch': e.launch}
                for n, e in self.examples.items()}
-    ex_json.update({
-        'broken': {'launch': 'videotestsrc num-buffers=3 ! video/x-raw,format=I420 ! videoscale ! video/x-raw,format=RGB ! fakesink'},
-        'fixed': {'launch': 'videotestsrc num-buffers=3 ! video/x-raw,format=I420 ! videoscale ! videoconvert ! video/x-raw,format=RGB ! fakesink'},
-        'slow': {'launch': 'videotestsrc is-live=true num-buffers=60 ! video/x-raw,framerate=30/1 ! queue max-size-buffers=5 ! identity sleep-time=80000 ! fakesink'},
-        'fast': {'launch': 'videotestsrc is-live=true num-buffers=60 ! video/x-raw,framerate=30/1 ! queue max-size-buffers=5 ! identity sleep-time=0 ! fakesink'},
-        'demo': {'launch': 'videotestsrc num-buffers=60 ! tee name=t ! queue ! fakesink t. ! queue ! fakesink'},
-    })
     (self.out / 'examples.json').write_text(json.dumps(ex_json))
     (self.out / '.nojekyll').touch()
     (self.out / 'sitemap.xml').write_text(
@@ -338,10 +323,10 @@ class Site:
         '</urlset>\n')
 
   def build(self):
-    self.write('', f'{TITLE}: GStreamer pipelines you can see',
-               'The desktop studio for GStreamer and NVIDIA DeepStream. See '
-               'which link fails and which element is slow, fix it, and ship '
-               'it to Python or C++. Free.',
+    self.write('', f'{TITLE}: draw the vision pipeline, drive it from your code',
+               'The desktop studio for NVIDIA DeepStream and GStreamer. Put '
+               'cameras, a model and a tracker on a canvas, watch them work, '
+               'and take home a Python or C++ class. Free and open source.',
                (HERE / 'index.html').read_text(), 'first')
     self.guide()
     self.gallery_pages()
@@ -372,18 +357,6 @@ def plain(text):
   return text if len(text) < 158 else text[:155].rsplit(' ', 1)[0] + ' …'
 
 
-def release():
-  """The newest release that is out, and its day: whether somebody still works
-  on this is what many ask first."""
-  told, = (REPO / 'packaging').glob('*.metainfo.xml')
-  days = dict(re.findall(r'<release version="([\d.]+)" date="([\d-]+)"',
-                         told.read_text()))
-  newest = os.environ.get('GPS_RELEASED', '').strip().removeprefix('v')
-  version = newest if newest in days else next(iter(days))
-  day = datetime.date.fromisoformat(days[version])
-  return f'Version {version}, {day.day} {day:%B %Y}'
-
-
 def not_yet():
   """What is said while the version of these pages cannot be downloaded."""
   about = re.search(r'^project\(GstPipeStudio VERSION ([\d.]+)',
@@ -397,19 +370,66 @@ def not_yet():
           f'{html.escape(newest)}: it lacks some of what they show.</p>')
 
 
+# The project of the first page: its elements, what each one does, how wide it is
+# drawn. intro.js has the same pipeline in its background, and brings it here.
+PROJECT = [('nvmultiurisrcbin', 'your cameras', 178),
+           ('nvinfer', 'finds people', 132),
+           ('nvtracker', 'follows them', 132),
+           ('nvdsanalytics', 'counts them', 150),
+           ('your program', 'acts on it', 148)]
+
+
+def flow(boxes, width, name):
+  """A pipeline in one row, with data that moves along it."""
+  gap = (width - 4 - sum(w for *_, w in boxes)) / (len(boxes) - 1)
+  links, cards, pins, left = '', '', '', 2
+  for i, (title, words, wide) in enumerate(boxes):
+    if i:
+      path = f'd="M{left - gap:.0f} 36H{left:.0f}" pathLength="1"'
+      links += (f'<path {path} class="wire"/><path {path} class="wire packet" '
+                f'style="animation-delay:{i * .3:.1f}s"/>')
+      pins += ''.join(f'<circle cx="{x:.0f}" cy="36" r="4.5" class="pin"/>'
+                      for x in (left - gap, left))
+    cards += (f'<g transform="translate({left + wide / 2:.0f} 36)"'
+              f'{" class=yours" if i == len(boxes) - 1 else ""}>'
+              f'<rect class="card" x="{-wide / 2}" y="-33" width="{wide}" '
+              f'height="66" rx="9"/><text y="-8" class="title">{title}</text>'
+              f'<path stroke="var(--line)" d="M{1 - wide / 2} 1h{wide - 2}"/>'
+              f'<text y="22" class="value">{words}</text></g>')
+    left += wide + gap
+  told = ', '.join(f'{title}: {words}' for title, words, _ in boxes)
+  return (f'<svg class="flow {name}" viewBox="0 0 {width} 72" role="img" '
+          f'aria-label="The pipeline. {told}.">{links}{cards}{pins}</svg>')
+
+
 def literal(text):
   """Text that is no template, however it looks."""
   return text.replace('{{', '&#123;&#123;')
 
 
-def code(text, language):
-  """Code with its notes and texts coloured. text is escaped already."""
-  if language in ('sh', 'python', 'ini', 'cpp'):
+WORDS = {
+    'python': 'from import for in if else return with as def class lambda while',
+    'cpp': 'for if const auto return int struct class void while continue',
+    'script': 'on for in if else',
+}
+
+
+def coloured(text, language):
+  if language in ('sh', 'python', 'ini', 'cpp', 'script'):
     note = r'//[^\n]*' if language == 'cpp' else r'(?<![\w$&])#[^\n]*'
     text = re.sub(rf'({note})|(&quot;[^\n]*?&quot;)',
                   lambda m: f'<span class="{"c" if m[1] else "s"}">{m[0]}'
                   '</span>', text)
-  return f'<div class="code"><pre>{text.rstrip()}</pre></div>'
+  if language in WORDS:
+    words = '|'.join(WORDS[language].split())
+    text = re.sub(rf'(<span.*?</span>)|\b({words})\b',
+                  lambda m: m[1] or f'<span class="k">{m[2]}</span>', text)
+  return text
+
+
+def code(text, language):
+  """Code with its notes, texts and words coloured. text is escaped already."""
+  return f'<div class="code"><pre>{coloured(text, language).rstrip()}</pre></div>'
 
 
 def main():

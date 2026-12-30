@@ -1,0 +1,7 @@
+on frame(f):
+    for o in f.objects():
+        if o.label == "person":
+            for p in o.pixels():
+                p.r = 0
+                p.g = 0
+                p.b = 0

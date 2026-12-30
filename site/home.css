@@ -1,11 +1,11 @@
-/* home.css – what only the first page has: the opening with its small pipeline,
-   the picture of the window, the tabs. It goes over style.css. */
+/* home.css – what only the first page has: the opening with its pipeline and
+   film, the picture of the window, the tabs. It goes over style.css. */
 :root {
   --wide: 1260px; --space: clamp(22px, 5vw, 66px);
   --run: #89bf24; --wire: #719d33;
   --edge: color-mix(in srgb, var(--text) 21%, var(--panel));
 }
-.top, .opening, .wrap, .story, .try .inner, .bottom p { max-width: var(--wide); margin-inline: auto; padding-inline: var(--space); }
+.top, .opening, .story, .bottom p { max-width: var(--wide); margin-inline: auto; padding-inline: var(--space); }
 
 /* the bar at the top */
 .top { height: 80px; gap: 26px; flex-wrap: nowrap; }
@@ -17,54 +17,36 @@
 .top button:hover { background: var(--raised); }
 .top .hamb { display: none; }
 
-/* what it is, beside a pipeline to try it on */
-.opening { display: grid; grid-template-columns: 45% 55%; align-items: center; padding-block: clamp(54px, 6.3vw, 100px) clamp(48px, 5vw, 80px); }
-.pitch h1 { font-size: clamp(31px, 4vw, 52px); letter-spacing: -.05em; line-height: 1.06; text-wrap: initial; }
-.pitch p { font-size: clamp(17px, 1.46vw, 19px); line-height: 1.55; color: var(--muted); max-width: 39ch; margin: 23px 8% 28px 0; }
-.pitch small { display: block; margin-top: 18px; font-size: 14px; color: var(--muted); }
-.pitch small span { padding: 0 4px; }
+/* what it is, its pipeline, and the picture that comes out of it */
+.opening { padding-block: clamp(34px, 4.4vw, 64px) 0; }
+.pitch { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 76px); align-items: end; }
+.pitch h1 { font-size: clamp(33px, 4.5vw, 58px); letter-spacing: -.045em; line-height: 1.04; }
+.pitch p { font-size: clamp(16.5px, 1.4vw, 18.5px); line-height: 1.55; color: var(--muted); margin: 0 0 20px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .actions a { gap: 9px; min-height: 48px; padding: 12px 17px; font-size: 15px; border-color: var(--edge); }
 .actions .main { border-color: var(--run); }
+.art { position: relative; margin-top: clamp(30px, 3.6vw, 50px); }
+.art::before { content: ""; position: absolute; inset: -22px 0; background: radial-gradient(circle, var(--strong) .85px, transparent 1px) center / 17px 17px; opacity: .34; mask-image: radial-gradient(ellipse, #000 25%, transparent 75%); }
+.opening .film { margin: 20px 0 0; }
+.film video { display: block; width: 100%; height: auto; border-radius: 12px; background: #17181c; }
+.opening .film video { border: 1px solid var(--edge); }
+.opening .film figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; max-width: 62em; }
+.opening .film b { color: var(--text); font-weight: 600; }
 
-.demo { min-width: 0; }
-.demo a { color: var(--muted); font-size: 14px; text-underline-offset: 4px; }
-.demo button { background: none; font: 500 15px var(--sans); cursor: pointer; color: var(--muted); padding: 12px 0; border: 0; border-bottom: 2px solid transparent; }
-.demo button:hover { color: var(--text); }
-.demo button[aria-pressed="true"] { border-color: var(--run); color: var(--text); }
-.scenarios { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); }
-#viewer { margin-left: auto; text-decoration: none; }
-#viewer:hover { text-decoration: underline; }
-.art { position: relative; aspect-ratio: 640 / 200; }
-.art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--strong) .85px, transparent 1px) center / 17px 17px; opacity: .34; mask-image: radial-gradient(ellipse, #000 25%, transparent 75%); }
-.result { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 110px; border-top: 1px solid var(--line); padding-top: 18px; }
-#detail, #codebox p { font-size: 15px; color: var(--muted); margin: 3px 0; line-height: 1.45; }
-#act { display: flex; align-items: center; gap: 10px; }
-#act button { border: 1px solid var(--edge); background: var(--panel); color: var(--text); padding: 11px 14px; border-radius: 7px; white-space: nowrap; font-size: 14px; }
-#act button:hover, #act button[aria-pressed="true"] { border-color: var(--wire); }
-#codebox { margin-top: 20px; }
-#codebox pre { overflow: auto; font-size: 13px; background: var(--panel); padding: 12px; border-radius: 8px; margin: 8px 0; }
-
-/* the small pipeline (branch.js); intro.js has it among those of the opening, and brings it here */
-#branch { display: block; position: relative; width: 100%; height: auto; overflow: visible; transform-origin: 0 0; font-family: var(--mono); }
-#branch .card { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
-#branch text { text-anchor: middle; font-size: 15px; fill: var(--text); }
-#branch .value { fill: var(--muted); font-size: 14px; }
-#branch .pin { fill: var(--run); stroke: var(--panel); stroke-width: 2; }
-#branch .wire { stroke: var(--wire); stroke-width: 2.4; fill: none; }
-#branch .ok .card { stroke: var(--wire); }
-#branch .fault .card, #branch .fault.wire { stroke: var(--error); }
-#branch .fault .value, #branch .fault.pin { fill: var(--error); }
-#branch .slow .card, #branch .slow.wire { stroke: var(--warning); }
-#branch .slow .value { fill: var(--warning); }
-#branch .packet { stroke: var(--run); stroke-width: 5; stroke-linecap: round; stroke-dasharray: .025 1; animation: flow 1.4s 2 linear both; }
-@keyframes flow { from { stroke-dashoffset: .04; } to { stroke-dashoffset: -1; } }
-
-/* a few numbers, right under the opening */
-.proof { max-width: var(--wide); margin: 0 auto; padding: 0 var(--space); list-style: none; display: grid; gap: 22px 36px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.proof li { border-top: 2px solid var(--run); padding-top: 14px; }
-.proof b { display: block; font-size: clamp(26px, 2.6vw, 34px); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
-.proof span { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+/* the pipeline (build.py); intro.js has it among those of the opening, and brings it here */
+.flow { display: block; position: relative; width: 100%; height: auto; overflow: visible; font-family: var(--mono); }
+.flow.small { display: none; max-width: 460px; margin: auto; }
+.flow .card { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
+.flow text { text-anchor: middle; font-size: 14px; fill: var(--text); }
+.flow .value { fill: var(--muted); font-size: 13px; }
+.flow .pin { fill: var(--run); stroke: var(--panel); stroke-width: 2; }
+.flow .wire { stroke: var(--wire); stroke-width: 2.4; fill: none; }
+.flow .yours .card { stroke: var(--accent); }
+.flow .packet { stroke: var(--run); stroke-width: 5; stroke-linecap: round; stroke-dasharray: .05 1.2; animation: flow 2.4s infinite linear both; }
+@keyframes flow { from { stroke-dashoffset: .06; } to { stroke-dashoffset: -1.19; } }
+@media (prefers-reduced-motion: reduce) { .flow .packet { display: none; } }
+/* as intro.js asks */
+@media (max-aspect-ratio: 93/100) { .flow.wide { display: none; } .flow.small { display: block; } }
 
 /* the problems, one under the other */
 .step { padding: clamp(56px, 6vw, 88px) 0 0; }
@@ -80,25 +62,39 @@
   :root:not([data-theme="light"]) .screens .dark { display: block; }
 }
 
-.try { margin-top: clamp(56px, 6vw, 88px); }
-.try .inner { padding-block: 46px; }
-.try .ask h2 { font-size: 24px; }
+/* Several texts in one place, as high as the highest: nothing moves when another one is chosen. */
+.stack { display: grid; }
+.stack > .tab { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+.stack > .tab[hidden] { display: block; visibility: hidden; }
+.stack .what { margin: 0; padding: 16px 20px 0; color: var(--muted); font-size: .9375rem; }
 
-/* what else it can do, in tabs */
-.showcase { margin-top: clamp(56px, 6vw, 88px); border-block: 1px solid var(--line); padding: 24px 0 54px; background: color-mix(in srgb, var(--panel) 62%, var(--ground)); }
-.showcase .step { padding-top: 34px; }
-.tour { padding: 0; gap: clamp(16px, 2vw, 30px); border: 0; }
-.tour button { padding: 9px 3px; font-size: 16px; }
-.tour button[aria-selected="true"] { border-bottom: 2px solid var(--run); box-shadow: none; }
+/* what a program can do, beside how it does it */
+@media (min-width: 860px) { .exhibit.wide-left { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
+.doors { margin: 0; padding: 8px 22px 14px; }
+.doors div { padding: 11px 0; }
+.doors div + div { border-top: 1px solid var(--line); }
+.doors dt { font-weight: 600; }
+.doors dd { margin: 0; color: var(--muted); font-size: .96875rem; line-height: 1.5; }
+
+.eyes img { display: block; width: 100%; height: auto; }
+
+.way { margin: 30px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px 34px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.way li { counter-increment: step; border-top: 2px solid var(--run); padding-top: 12px; }
+.way li > b::before { content: counter(step) ". "; }
+.way li > b { display: block; font-weight: 600; }
+.way span { color: var(--muted); font-size: .96875rem; line-height: 1.5; display: block; }
+
+.machines { display: grid; gap: 16px; margin: 28px 0 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.machines > div { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 18px 20px 20px; }
+.machines h3 { font-size: 1.12rem; }
+.machines p { margin: 6px 0 16px; color: var(--muted); font-size: .96875rem; }
+.machines .yours { border-color: var(--run); }
+.machines .yours h3::after { content: "This computer"; margin-left: 10px; font: 500 .8125rem/1 var(--sans); letter-spacing: 0; color: var(--link); }
+.machines .yours .button { background: var(--run); border-color: var(--run); color: var(--on-run); }
 
 @media (max-width: 960px) {
-  .proof { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
-  .opening { grid-template-columns: 1fr; gap: 30px; padding-block: 40px 20px; }
-  .pitch { max-width: 580px; margin: auto; text-align: center; }
-  .pitch h1 { font-size: clamp(31px, 7.4vw, 52px); }
-  .pitch p { margin: 18px auto 22px; }
+  .pitch { grid-template-columns: minmax(0, 1fr); max-width: 640px; margin: auto; text-align: center; }
   .actions { justify-content: center; }
-  .demo { width: min(100%, 620px); margin: auto; }
 }
 @media (max-width: 720px) {
   .top { height: 66px; gap: 5px; }
@@ -109,25 +105,9 @@
   .top nav a[aria-current] { box-shadow: none; font-weight: 600; }
   .actions { gap: 8px; }
   .actions a { font-size: 14px; padding: 10px 12px; gap: 5px; }
-  .pitch small { font-size: 12px; margin-top: 14px; }
-  .pitch small span { padding: 0 1px; }
-  .tour { gap: 16px; }
-  .tour button { font-size: 15px; }
 }
-@media (max-width: 600px) {
-  .opening { padding-top: 22px; }
-  .scenarios { gap: 13px; }
-  .scenarios button, #viewer { font-size: 14px; }
-  .result { display: grid; gap: 9px; padding-top: 13px; }
-}
-@media (max-width: 540px) {
-  .art { aspect-ratio: 390 / 224; }
-  .scenarios { gap: 12px; }
-  #branch text { font-size: 14px; }
-}
-@media (max-width: 480px) { #viewer { display: none; } }
 @media (max-width: 370px) {
   .actions svg { display: none; }
-  .actions a, .scenarios button { font-size: 13px; }
+  .actions a { font-size: 13px; }
   .pitch h1 { font-size: 28px; }
 }
