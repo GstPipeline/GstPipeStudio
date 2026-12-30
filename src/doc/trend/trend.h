@@ -74,6 +74,9 @@ struct Row {
   Point point;
   std::uint64_t qos_processed = 0, qos_dropped = 0;
   std::vector<model::Tally> found{};  // as the sample had it
+  // It gives on another thread than it takes on: a part of the time it has a
+  // picture for may be waiting.
+  bool aside = false;
 };
 
 class Trend {

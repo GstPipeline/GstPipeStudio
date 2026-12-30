@@ -235,10 +235,19 @@ Peek PeekOf(const std::string& box, const Trend& trend,
     return true;
   };
   const Pace pace = PacesOf(trend, owners).at(box);
+  const bool aside = std::ranges::any_of(trend.rows(), [&](const Row& row) {
+    return row.element == element && row.aside;
+  });
   if (time(Metric::kWaiting, "Keeps each " + piece)) {
     if (const double held = lately(Metric::kQueue); held > 0) {
       peek.facts.push_back(
           {who + "Holds now", Said(Metric::kQueue, held), "of playing time"});
+    }
+  } else if (aside && pace.share < kAllItsTime) {
+    if (time(Metric::kProcessing, "Has each " + piece + " for")) {
+      std::string& more = peek.facts.back().more;
+      more += (more.empty() ? "" : ". ") +
+              std::string("On a thread of its own: it may also wait then");
     }
   } else if (time(Metric::kProcessing, "Works on each " + piece) &&
              pace.share >= 0) {

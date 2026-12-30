@@ -17,8 +17,9 @@ In a terminal: `gps-monitor examples/find-the-slow-one.conf`, with [a copy of th
 ## Look at one element
 
 Rest the mouse on a box while it plays. A card says what comes in, what goes out and what the element changed on the way, how long it works
-on each picture and how much of its time that takes. A queue says how long it keeps them, and a model what it finds. After a **Check** the card
-says what will flow, before anything plays.
+on each picture and how much of its time that takes. An element with a thread of its own, as DeepStream's have, says how long it has each
+picture: a part of that may be waiting for the next one. A queue says how long it keeps them, and a model what it finds. After a **Check**
+the card says what will flow, before anything plays.
 
 In a terminal: `gps-monitor examples/find-the-slow-one.conf --element vp8enc_3`.
 

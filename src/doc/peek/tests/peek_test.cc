@@ -81,6 +81,8 @@ int main() {
                               {{"sink", false, "open", kCard, n, n * 64},
                                {"src", true, "scale", kCard, n, n * 64}});
     model.found = {{0, "person", 3}};
+    model.in_thread = 2;
+    model.out_thread = 3;
     trend.Add(MetricsSample{
         250.0 * i,
         {Of("cam", -1, {{"src", true, "open", kFile, n, n * 20'000}}),
@@ -133,6 +135,10 @@ int main() {
   GPS_CHECK(wait.out.at(0).same);
   GPS_CHECK_EQ(Said(wait.facts), std::string("Keeps each picture=80 ms; Holds "
                                              "now=120 ms (of playing time)"));
+  GPS_CHECK_EQ(Said(PeekOf("eyes", trend, {}).facts),
+               std::string("Has each picture for=10 ms (On a thread of its "
+                           "own: it may also wait then); Finds now=3 × "
+                           "person"));
   GPS_CHECK_EQ(PeekOf("eyes", trend, {}).facts.back().value,
                std::string("3 × person"));
   const Peek cam = PeekOf("cam", trend, {});
@@ -151,7 +157,7 @@ int main() {
   GPS_CHECK(part.in.size() == 1 && part.in[0].with == "cam");
   GPS_CHECK(part.out.size() == 1 && part.out[0].with == "scale");
   GPS_CHECK_EQ(part.facts.at(0).name,
-               std::string("eyes: Works on each picture"));
+               std::string("eyes: Has each picture for"));
   GPS_CHECK_EQ(PeekOf("scale", trend, owners).in.at(0).with,
                std::string("part"));
 
