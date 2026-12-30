@@ -76,13 +76,17 @@ std::map<std::string, Pace> PacesOf(
   return paces;
 }
 
-std::string PaceHelp() {
-  return "Left: how long it works on one picture (or piece of sound).\n"
-         "Right: how many pass in a second.\n"
-         "The bar: how much of the time between two pictures it needs. Full "
-         "means it cannot keep up, and the others wait for it.\n"
-         "– means it is not known.\n"
-         "Below it, where a model works: what it finds on the picture now.";
+std::string Telling(const Trend& trend,
+                    const std::vector<std::string>& elements) {
+  std::string telling;
+  Load most;
+  for (const std::string& element : elements) {
+    const Load load = LoadOf(trend, element);
+    if (!telling.empty() && !Before(load, most)) continue;
+    telling = element;
+    most = load;
+  }
+  return telling;
 }
 
 }  // namespace gps::doc

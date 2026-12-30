@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 
+#include "doc/peek/peek.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "model/plan/plan.h"
@@ -157,5 +158,34 @@ int main() {
       table, std::string(gps::doc::TitleOf(Metric::kProcessing))));
   GPS_CHECK(gps::testing::Contains(table, "\ncamera   0   30 "));
   GPS_CHECK(gps::testing::Contains(table, "\nq       28    8 "));
+
+  std::puts(
+      "-- one element: what comes in, what goes out, what is known of it");
+  doc::Peek peek;
+  peek.box = "small";
+  peek.about = "videoscale: Another size";
+  peek.in = {{"cam",
+              "Pictures, not compressed",
+              {{"1280×720", false}},
+              false,
+              "25 pictures a second"}};
+  peek.out = {
+      {"show",
+       "Pictures, not compressed",
+       {{"640×360", true}, {"I420", false}},
+       false,
+       ""},
+      {"", "Pictures, not compressed", {{"1280×720", false}}, true, ""}};
+  peek.facts = {{"Works on each picture", "6.1 ms", "mostly 5 to 9 ms"},
+                {"Busy", "15 %", ""}};
+  GPS_CHECK_EQ(doc::Said(peek),
+               std::string("small – videoscale: Another size"
+                           "\n\nComes in from cam\n  Pictures, not compressed"
+                           "\n  1280×720\n  25 pictures a second"
+                           "\n\nGoes out to show\n  Pictures, not compressed"
+                           "\n  640×360, I420"
+                           "\n\nGoes out\n  The same, unchanged"
+                           "\n\nWorks on each picture  6.1 ms, mostly 5 to 9 ms"
+                           "\nBusy                   15 %"));
   return gps::testing::Finish("answer_test");
 }

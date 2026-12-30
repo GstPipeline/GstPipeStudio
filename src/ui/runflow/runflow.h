@@ -19,6 +19,7 @@
 #include <QTimer>
 
 #include "doc/pace/pace.h"
+#include "doc/peek/peek.h"
 #include "doc/problems/problems.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
@@ -77,11 +78,14 @@ class RunFlow : public QObject {
   bool running() const { return run_.has_value(); }
   bool idle() const;                   // nothing runs and no check is due
   void Fill(doc::Facts& facts) const;  // all it knows: not the state
+  // What there is to tell of a box: as it plays, or as it was last checked.
+  doc::Peek PeekAt(const std::string& box) const;
 
  signals:
   void Changed();  // checking or running is not what it was
   void Ticked();   // another second of the run has gone
   void Checked(bool asked, bool problems);  // the document has a new answer
+  void Measured();                          // PeekAt tells something else
   void RunBegan();
   void RunEnded();
 

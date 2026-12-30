@@ -60,6 +60,15 @@ struct Point {
     return all;
   }
 };
+// What goes through one of an element's pads, by the last second.
+struct Flow {
+  std::string pad;
+  bool out = false;
+  std::string other;  // the element at its other end; "": none that is known
+  std::string caps;   // "": not known yet
+  double rate = -1;   // pictures (or pieces) a second; negative: unknown
+  double bytes = -1;  // a second
+};
 struct Row {
   std::string element;
   Point point;
@@ -95,6 +104,8 @@ class Trend {
   // The mean of the last second, as numbers that jump cannot be read; negative
   // when nothing is known of it.
   double Lately(const std::string& element, Metric metric) const;
+  // Its pads, in the order they came; none: nothing was told of them.
+  std::vector<Flow> Flows(const std::string& element) const;
 
  private:
   double last_elapsed_ms_ = 0;
@@ -102,6 +113,12 @@ class Trend {
   std::vector<Row> rows_;
   std::vector<std::string> order_;
   std::map<std::string, std::deque<Point>> kept_;
+  struct Passed {  // between two samples
+    double ms = 0;
+    double seconds = 0;
+    std::vector<model::Passage> pads;
+  };
+  std::map<std::string, std::deque<Passed>> passed_;  // the last second's
 };
 
 }  // namespace gps::doc

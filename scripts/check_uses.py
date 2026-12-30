@@ -44,7 +44,6 @@ INTERACTIVE = {
     "doc.hotexit": "when a backup is written: a second after the last change",
     "doc.known": "whether a file may be checked when it is opened; in a terminal the check is what was asked for",
     "doc.lookup": "the boxes that fit what is being typed over the canvas; a file is searched with grep",
-    "doc.pace": "how fast each box works, in words short enough for the box",
     "doc.panechoice": "which pane below the canvas is open",
     "doc.standing": "how the pipeline in front is just then: checked, running, being checked",
     "forge.draft": "what was typed in an element's tab while other programs may write its file",

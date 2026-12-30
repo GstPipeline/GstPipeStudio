@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 KEYS = ["element", "ageMs", "queueMs", "queueFull", "processingMs", "pendingMs", "waitingMs", "processingCycles", "dropRatePercent",
-        "qosProcessed", "qosDropped", "lostBuffers", "inputBuffers", "outputBuffers", "inThread", "outThread"]
+        "qosProcessed", "qosDropped", "lostBuffers", "inputBuffers", "outputBuffers", "inThread", "outThread", "pads"]
 failures = 0
 
 
@@ -57,6 +57,15 @@ def main():
         code, lines = run(live, "--timeout-ms", "400")
         check(code == 0 and lines[-1].get("status") == "timeout", f"timeout: {code} {lines[-1:]}")
         check(lines[-1]["explanation"] is None, "too short to say what sets the pace")
+        # one element: only its numbers, with what goes through its pads
+        code, lines = run(live, "--timeout-ms", "900", "--element", "k", "--json")
+        alone = [l for l in lines if l.get("type") == "sample"]
+        check(code == 0 and alone and all([e["element"] for e in s["elements"]] == ["k"] for s in alone), f"--element: {code} {lines[:1]}")
+        pads = alone[-1]["elements"][0]["pads"]
+        check([(p["pad"], p["out"], p["other"]) for p in pads] == [("sink", False, "v")], f"its pads: {pads}")
+        check(pads[0]["caps"].startswith("video/x-raw") and pads[0]["buffers"] > 0, f"what flows: {pads}")
+        code, lines = run(live, "--timeout-ms", "400", "--element", "nobody", "--json")
+        check(code != 0 and not any(l.get("type") == "sample" for l in lines), f"--element of whom: {code} {lines}")
         code, lines = run(live, "--timeout-ms", "2600")
         why = lines[-1]["explanation"]
         check(code == 0 and why["kind"] == "fine" and why["what"].startswith("It keeps up."), f"what sets the pace: {why}")

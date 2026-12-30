@@ -1,7 +1,8 @@
 // canvas.h – the view of a document's pipeline, and the hands on it.
 // Secret: what the mouse and the keys do on it (choose, move, link, drop, pan,
-// zoom), which part of the drawing is seen when it, the view or what lies over
-// the view changes, and how often a flowing link is drawn.
+// zoom), how long it rests on a box before that is told, which part of the
+// drawing is seen when it, the view or what lies over the view changes, and how
+// often a flowing link is drawn.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_CANVAS_CANVAS_H_
 #define GPS_UI_CANVAS_CANVAS_H_
@@ -17,6 +18,7 @@
 #include <QObject>
 #include <QPoint>
 #include <QPointF>
+#include <QRect>
 #include <QSize>
 #include <QString>
 #include <QTimer>
@@ -109,11 +111,15 @@ class CanvasView : public QGraphicsView {
   std::optional<QPoint> PadPoint(const std::string& box,
                                  const std::string& row) const;
   std::optional<QPoint> Where(const Selection& selection) const;
+  std::optional<QRect> BoxRect(const std::string& box) const;
+  QRect Free() const;  // of the view: what nothing lies over
 
  signals:
   void Selected(const gps::ui::Selection& selection);
   void LetGo();
   void Seen();  // another part of it, or in another size
+  // The mouse rests on this box; "": no more.
+  void Rested(const std::string& box);
   // sink_pad "": the box, not one of its pads.
   void LinkWanted(const std::string& src, const std::string& src_pad,
                   const std::string& sink, const std::string& sink_pad);
@@ -144,7 +150,7 @@ class CanvasView : public QGraphicsView {
   void dragLeaveEvent(QDragLeaveEvent* event) override;
   void dropEvent(QDropEvent* event) override;
   void contextMenuEvent(QContextMenuEvent* event) override;
-  bool viewportEvent(QEvent* event) override;  // its tooltips
+  bool viewportEvent(QEvent* event) override;  // its tooltips, the mouse gone
   void drawBackground(QPainter* painter, const QRectF& rect) override;
   void resizeEvent(QResizeEvent* event) override;
   void showEvent(QShowEvent* event) override;
@@ -180,6 +186,8 @@ class CanvasView : public QGraphicsView {
   void TellLetGo();
   void Choose(const Selection& selection);  // Select, and told if it changed
   void Hover(const Selection& over);        // where a dragged one would go
+  void RestOn(const std::string& box);      // the mouse is there; "": on none
+  void TellRest();
   void Pass();  // the dashes go on, where they are seen
   void RunTimer();
 
@@ -203,6 +211,11 @@ class CanvasView : public QGraphicsView {
   bool pressed_ = false;
   std::string clicked_;  // the box the last press was on
   QTimer let_go_;
+  std::string under_;   // the box the mouse is on
+  std::string rested_;  // the one told as Rested
+  std::string pushed_;  // the one last pressed: it is not told of again before
+                        // the mouse has left it
+  QTimer rest_;
 
   bool flowing_ = false;
   bool moves_ = true;  // the desktop lets things move

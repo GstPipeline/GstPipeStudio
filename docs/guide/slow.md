@@ -14,6 +14,14 @@ otherwise. The button sets its `deadline` to 1, plays again, and all 30 pictures
 
 In a terminal: `gps-monitor examples/find-the-slow-one.conf`, with [a copy of the examples](install.md#the-examples).
 
+## Look at one element
+
+Rest the mouse on a box while it plays. A card says what comes in, what goes out and what the element changed on the way, how long it works
+on each picture and how much of its time that takes. A queue says how long it keeps them, and a model what it finds. After a **Check** the card
+says what will flow, before anything plays.
+
+In a terminal: `gps-monitor examples/find-the-slow-one.conf --element vp8enc_3`.
+
 ## What the numbers mean
 
 | Number | Says |

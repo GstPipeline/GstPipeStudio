@@ -56,8 +56,6 @@ constexpr double kOverWords = 3;
 constexpr double kLifted = 4;
 constexpr double kOverAll = 5;
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
-
 // What the box is: an element's factory, a reference's template.
 std::string What(const model::Graph& graph, const std::string& id) {
   if (const model::Graph::Element* e = graph.Find(id)) return e->factory;
@@ -579,16 +577,7 @@ std::string Drawing::TipAt(QPointF point) const {
     return HelpOf(pad->box,
                   *std::ranges::find(rows, pad->id, &doc::PadRow::id));
   }
-  if (const auto id = BoxAt(point)) {
-    const Box* box = Find(*id);
-    if (box->Face().pace && (box->Form().pace | box->Form().found)
-                                .translated(box->pos())
-                                .contains(point)) {
-      return doc::PaceHelp();
-    }
-    return "<b>" + Q(*id).toHtmlEscaped().toStdString() + "</b><br>" +
-           Q(box->Face().what).toHtmlEscaped().toStdString();
-  }
+  if (BoxAt(point)) return "";
   if (const auto link = LinkAt(point)) {
     const auto note = notes_.find(*link);
     if (note != notes_.end()) return note->second.help;

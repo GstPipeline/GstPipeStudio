@@ -50,6 +50,7 @@ class Inspector;
 class LivePane;
 class LogPane;
 class ProblemsPane;
+class PeekCard;
 class Stage;
 
 class Document : public QWidget {
@@ -193,6 +194,7 @@ class Document : public QWidget {
   DiskNotice* disk_;  // its file was changed by another program
   CanvasView* canvas_;
   Stage* stage_;
+  PeekCard* peek_;  // over the stage
   Dock* dock_;
   ProblemsPane* problems_;
   LivePane* live_;

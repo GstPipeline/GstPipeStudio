@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "doc/answer/answer.h"
+#include "doc/peek/peek.h"
 #include "doc/planning/planning.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
@@ -28,6 +29,8 @@
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
+#include "model/everyday/everyday.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/clock/clock.h"
@@ -51,7 +54,7 @@ using gps::programs::Values;
 
 const char* const kHelp =
     R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>]
-                   [--played | --only <elements>] [--json]
+                   [--played | --only <elements>] [--element <name>] [--json]
        gps-monitor <pipeline.conf> --picture <file.jpg> [--at <element>]
                    [--after-ms <N>]
 
@@ -62,6 +65,8 @@ what would help. Ctrl+C ends it.
 --timeout-ms <N>   Ends it after this long
 --played           Monitor only the part a source leads to
 --only <elements>  Monitor only these elements (comma-separated or repeated)
+--element <name>   All of it plays, and only this element is told of: what comes
+                   in, what goes out, how long it takes
 --json             The answer for a program, in a terminal too
 
 --picture <file>   Writes one picture of what the pipeline shows into this file
@@ -104,10 +109,17 @@ int ExitCode(const engine::RunResult& result) {
 
 // Its samples come on the run's thread, one after another.
 struct Print : engine::RunObserver {
-  Print(os::JsonOut& out, std::string title, const model::Plan& plan)
-      : out(out), title(std::move(title)), explainer(plan) {}
+  // alone: the only element that is told of; "": all are.
+  Print(os::JsonOut& out, std::string title, std::string alone,
+        const model::Plan& plan)
+      : out(out),
+        title(std::move(title)),
+        alone(std::move(alone)),
+        explainer(plan) {}
   os::JsonOut& out;
   const std::string title;
+  const std::string alone;
+  std::string about;  // what that one does
   doc::Trend trend;
   engine::Explainer explainer;
   // The last there were: while it ends, nothing moves and nothing is said.
@@ -124,13 +136,23 @@ struct Print : engine::RunObserver {
     explainer.Add(s);
     if (auto now = explainer.AllNow(); !now.empty()) findings = std::move(now);
     if (!out.ForPerson()) {
-      out.Line(wire::ToJson(s));
+      engine::MetricsSample told = s;
+      std::erase_if(told.elements, [this](const engine::ElementMetrics& e) {
+        return !alone.empty() && e.element != alone;
+      });
+      out.Line(wire::ToJson(told));
       return;
     }
     trend.Add(s);
     if (s.elapsed_ms - drawn_ms < kDrawEveryMs) return;
     drawn_ms = s.elapsed_ms;
-    table = doc::Said(trend);
+    if (alone.empty()) {
+      table = doc::Said(trend);
+    } else {
+      doc::Peek peek = doc::PeekOf(alone, trend, {});
+      peek.about = about;
+      table = doc::Said(peek);
+    }
     words = doc::Said(explainer.AllNow(), explainer.Incidents());
     out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it.", table,
              words);
@@ -226,6 +248,7 @@ int main(int argc, char** argv) {
       wanted.sight.after_ms = static_cast<double>(std::get<std::int64_t>(ms));
     }
   }
+  const std::string alone = Taken(given, "--element").value_or("");
   auto words = TargetOf(given, Values::kNone, kUsage);
   if (const auto* bad = std::get_if<std::string>(&words)) {
     return Usage(out, *bad);
@@ -249,8 +272,18 @@ int main(int argc, char** argv) {
       doc::SelectTarget(std::get<model::Plan>(planned), engine, played, only);
   if (auto* bad = std::get_if<std::string>(&picked)) return Usage(out, *bad);
   const model::Plan plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
+  if (!alone.empty() && plan.Find(alone) == nullptr) {
+    return Usage(out, "--element " + alone + ": it is not in " + path);
+  }
   if (!wanted.file.empty()) return Picture(out, plan, wanted);
-  const auto print = std::make_shared<Print>(out, path, plan);
+  const auto print = std::make_shared<Print>(out, path, alone, plan);
+  if (!alone.empty()) {
+    print->about = plan.Find(alone)->factory;
+    const auto asked = engine.Factory(print->about);
+    if (const auto* info = std::get_if<model::FactoryInfo>(&asked)) {
+      print->about += ": " + model::WhatItDoes(info->entry);
+    }
+  }
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);

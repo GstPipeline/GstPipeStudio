@@ -19,6 +19,7 @@
 #include <Qt>
 
 #include "doc/pace/pace.h"
+#include "doc/peek/peek.h"
 #include "doc/problems/problems.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
@@ -29,6 +30,7 @@
 #include "engine/explain/explain.h"
 #include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
+#include "model/everyday/everyday.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -215,6 +217,40 @@ void RunFlow::Fill(doc::Facts& facts) const {
   facts.ended = ended_;
 }
 
+doc::Peek RunFlow::PeekAt(const std::string& box) const {
+  const model::Graph& graph = session_.graph();
+  doc::Peek peek;
+  if (trend_.empty()) {
+    const auto flows = doc::FlowsOf(session_);
+    std::vector<doc::Carried> links;
+    for (const model::Graph::Link& link : graph.links()) {
+      const auto caps = flows.find(link.src);
+      links.push_back({link.src.element, link.sink.element,
+                       caps == flows.end() ? "" : caps->second});
+    }
+    peek = doc::PeekOf(box, links);
+    if (running()) peek.hint = "Its first numbers come in a moment.";
+  } else {
+    peek = doc::PeekOf(box, trend_, owners_);
+  }
+  if (explanation_ && !explanation_->element.empty()) {
+    const auto owner = owners_.find(explanation_->element);
+    const std::string about =
+        owner == owners_.end() ? explanation_->element : owner->second;
+    if (about == box) peek.hint = explanation_->what;
+  }
+  if (const model::Graph::Element* e = graph.Find(box)) {
+    peek.about = e->factory;
+    const auto asked = engine_.Factory(e->factory);  // known: it is drawn
+    if (const auto* info = std::get_if<model::FactoryInfo>(&asked)) {
+      peek.about += ": " + model::WhatItDoes(info->entry);
+    }
+  } else {
+    peek.about = "A template: several elements in one box";
+  }
+  return peek;
+}
+
 void RunFlow::ShowProblems(std::vector<doc::Problem> problems,
                            const std::string& otherwise) {
   problems_ = std::move(problems);
@@ -289,6 +325,7 @@ void RunFlow::Check() {
             ShowProblems(doc::ProblemsOf(*kept),
                          "No problems: every link agrees on a format.");
             views_.canvas.ShowWords(WordsOnLinks(session_));
+            emit Measured();
             emit Checked(std::exchange(asked_, false), !problems_.empty());
           }
         } else if (!schedule_.DueIn(os::Now())) {
@@ -354,6 +391,7 @@ void RunFlow::ShowNumbers() {
   views_.live.Show(trend_);
   views_.canvas.ShowPaces(doc::PacesOf(trend_, owners_));
   if (explainer_) Tell(explainer_->Now());  // else: another document now
+  emit Measured();
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {

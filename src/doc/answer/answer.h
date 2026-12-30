@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "doc/peek/peek.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
@@ -29,6 +30,8 @@ std::string Said(const engine::RunResult& result);
 std::string Said(const Trend& trend);
 // What sets the pace, then what helps.
 std::string Said(const engine::Explanation& explanation);
+// One element: what comes in, what goes out, then what is known of it.
+std::string Said(const Peek& peek);
 // Every active finding, then any source silence incidents from the run.
 std::string Said(const std::vector<engine::Explanation>& findings,
                  const std::vector<engine::Incident>& incidents = {});

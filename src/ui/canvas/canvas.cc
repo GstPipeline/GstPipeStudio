@@ -66,6 +66,9 @@ constexpr double kSnap = 6;  // near another's edge a dragged box jumps to it
 constexpr double kZoomStep = 1.15;  // a wheel's notch, a button's press
 constexpr double kNotch = 120;      // of a wheel, as Qt counts
 constexpr double kLine = 1.0 / 20;  // of the view: what a wheel's line moves
+// The mouse on a box: one looks while it plays, and works while it does not.
+constexpr int kRestPlayingMs = 220;
+constexpr int kRestMs = 700;
 
 routing::Rect RectOf(const QRectF& r) {
   return {r.x(), r.y(), r.width(), r.height()};
@@ -86,6 +89,9 @@ CanvasView::CanvasView(QWidget* parent) : QGraphicsView(parent) {
   flow_timer_.setInterval(kFlowMs);
   let_go_.setSingleShot(true);
   connect(&let_go_, &QTimer::timeout, this, [this] { TellLetGo(); });
+  viewport()->setMouseTracking(true);
+  rest_.setSingleShot(true);
+  connect(&rest_, &QTimer::timeout, this, [this] { TellRest(); });
   for (QScrollBar* bar : {horizontalScrollBar(), verticalScrollBar()}) {
     connect(bar, &QScrollBar::sliderMoved, this, [this] { ByHand(); });
     connect(bar, &QScrollBar::sliderReleased, this, [this] { LookAt(Now()); });
@@ -101,6 +107,7 @@ CanvasView::~CanvasView() = default;
 void CanvasView::Show(const model::Graph& graph, const Pads& pads,
                       const Kinds& kinds, const gps::ui::Seen& seen) {
   StopDrag();
+  RestOn("");
   over_ = std::monostate{};
   graph_ = graph;
   drawing_.Show(graph, pads, kinds, seen);
@@ -248,6 +255,7 @@ void CanvasView::ZoomBy(double steps) {
 
 void CanvasView::wheelEvent(QWheelEvent* event) {
   event->accept();
+  RestOn("");
   if (event->modifiers() & Qt::ControlModifier) {
     ByHand();
     const double steps = event->angleDelta().y() / kNotch;
@@ -315,6 +323,16 @@ std::optional<QPoint> CanvasView::PadPoint(const std::string& box,
   return dot ? std::optional(mapFromScene(*dot)) : std::nullopt;
 }
 
+std::optional<QRect> CanvasView::BoxRect(const std::string& box) const {
+  const auto at = drawing_.RectOf(box);
+  if (!at) return std::nullopt;
+  return mapFromScene(*at).boundingRect();
+}
+
+QRect CanvasView::Free() const {
+  return viewport()->rect().adjusted(0, 0, -covered_, -foot_);
+}
+
 std::optional<QPoint> CanvasView::Where(const Selection& selection) const {
   if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
     const auto at = drawing_.MiddleOf(*key);
@@ -329,7 +347,30 @@ std::optional<QPoint> CanvasView::Where(const Selection& selection) const {
 
 // ---- the mouse
 
+void CanvasView::RestOn(const std::string& box) {
+  if (box != pushed_) pushed_.clear();
+  const std::string on = pushed_.empty() ? box : "";
+  if (on == under_) return;
+  under_ = on;
+  if (!rested_.empty()) {
+    TellRest();  // one is told of: the next follows at once
+  } else if (on.empty()) {
+    rest_.stop();
+  } else {
+    rest_.start(flowing_ ? kRestPlayingMs : kRestMs);
+  }
+}
+
+void CanvasView::TellRest() {
+  if (under_ == rested_) return;
+  rested_ = under_;
+  emit Rested(rested_);
+}
+
 void CanvasView::mousePressEvent(QMouseEvent* event) {
+  RestOn("");
+  pushed_ = drawing_.BoxAt(mapToScene(event->position().toPoint()))
+                .value_or(std::string());
   if (event->button() == Qt::MiddleButton) {
     pan_ = event->position().toPoint();
     viewport()->setCursor(Qt::ClosedHandCursor);
@@ -393,6 +434,8 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event) {
   } else if (link_from_) {
     drawing_.ShowDrawn(link_from_->dot, at);
   } else {
+    // Its pads tell of themselves.
+    RestOn(drawing_.PadAt(at) ? "" : drawing_.BoxAt(at).value_or(""));
     QGraphicsView::mouseMoveEvent(event);
   }
 }
@@ -567,6 +610,7 @@ void CanvasView::contextMenuEvent(QContextMenuEvent* event) {
 }
 
 bool CanvasView::viewportEvent(QEvent* event) {
+  if (event->type() == QEvent::Leave) RestOn("");
   if (event->type() == QEvent::ToolTip) {
     const auto* help = static_cast<QHelpEvent*>(event);
     const std::string tip = drawing_.TipAt(mapToScene(help->pos()));
@@ -583,6 +627,7 @@ bool CanvasView::viewportEvent(QEvent* event) {
 
 void CanvasView::keyPressEvent(QKeyEvent* event) {
   if (event->key() == Qt::Key_Escape) {
+    RestOn("");
     if (!StopDrag()) Choose(std::monostate{});
     if (!held()) TellLetGo();
     return;

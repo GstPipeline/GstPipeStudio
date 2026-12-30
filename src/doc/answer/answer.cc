@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "doc/found/found.h"
+#include "doc/peek/peek.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
@@ -257,6 +258,39 @@ std::string Said(const Trend& trend) {
   }
   const std::string found = FoundNow(trend);
   return found.empty() ? text : text + "\n\n" + found;
+}
+
+std::string Said(const Peek& peek) {
+  std::string text = peek.box + (peek.about.empty() ? "" : " – " + peek.about);
+  const auto say = [&text](const Side& side, const std::string& how) {
+    text += "\n\n" + how + (side.with.empty() ? "" : " " + side.with) + "\n  ";
+    text += side.kind.empty() ? "Nothing yet"
+            : side.same       ? "The same, unchanged"
+                              : side.kind;
+    if (!side.same && !side.traits.empty()) {
+      text += "\n  ";
+      for (const Trait& trait : side.traits) {
+        text += (&trait == &side.traits.front() ? "" : ", ") + trait.text;
+      }
+    }
+    if (!side.rate.empty()) text += "\n  " + side.rate;
+  };
+  for (const Side& side : peek.in) {
+    say(side, side.with.empty() ? "Comes in" : "Comes in from");
+  }
+  for (const Side& side : peek.out) {
+    say(side, side.with.empty() ? "Goes out" : "Goes out to");
+  }
+  std::size_t width = 0;
+  for (const Fact& fact : peek.facts) {
+    width = std::max(width, Width(fact.name));
+  }
+  if (!peek.facts.empty()) text += "\n";
+  for (const Fact& fact : peek.facts) {
+    text += "\n" + fact.name + Room(width, fact.name) + "  " + fact.value +
+            (fact.more.empty() ? "" : ", " + fact.more);
+  }
+  return text;
 }
 
 }  // namespace gps::doc

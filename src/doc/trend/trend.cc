@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "model/meter/meter.h"
 
 namespace gps::doc {
 namespace {
@@ -165,6 +166,11 @@ void Trend::Add(const engine::MetricsSample& sample) {
       if (!without_.contains({m.element, metric})) continue;
       row.point.values[static_cast<std::size_t>(metric)] = -1;
     }
+    std::deque<Passed>& passed = passed_[m.element];
+    passed.push_back({sample.elapsed_ms, seconds, m.passages});
+    while (sample.elapsed_ms - passed.front().ms >= kReadableMs) {
+      passed.pop_front();
+    }
     std::deque<Point>& kept = kept_[m.element];
     if (kept.empty()) order_.push_back(m.element);
     kept.push_back(row.point);
@@ -180,6 +186,31 @@ std::vector<Trend::Timed> Trend::Series(const std::string& element,
   if (it == kept_.end()) return out;
   for (const Point& p : it->second) out.push_back({p.ms, p.of(metric)});
   return out;
+}
+
+std::vector<Flow> Trend::Flows(const std::string& element) const {
+  std::vector<Flow> flows;
+  const auto it = passed_.find(element);
+  if (it == passed_.end() || it->second.empty()) return flows;
+  for (const model::Passage& now : it->second.back().pads) {
+    Flow& flow =
+        flows.emplace_back(Flow{now.pad, now.out, now.other, now.caps, -1, -1});
+    double seconds = 0, buffers = 0, bytes = 0;
+    for (const Passed& then : it->second) {
+      const auto pad =
+          std::ranges::find_if(then.pads, [&now](const model::Passage& p) {
+            return p.pad == now.pad && p.out == now.out;
+          });
+      if (pad == then.pads.end()) continue;  // it came later
+      seconds += then.seconds;
+      buffers += static_cast<double>(pad->buffers);
+      bytes += static_cast<double>(pad->bytes);
+    }
+    if (seconds <= 0) continue;
+    flow.rate = buffers / seconds;
+    flow.bytes = bytes / seconds;
+  }
+  return flows;
 }
 
 double Trend::Lately(const std::string& element, Metric metric) const {

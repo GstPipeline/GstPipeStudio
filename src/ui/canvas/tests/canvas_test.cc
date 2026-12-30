@@ -549,6 +549,22 @@ int main(int argc, char** argv) {
   canvas.Zoom(1);
   GPS_CHECK(*canvas.PadPoint("k", "sink") == before ||
             canvas.PadPoint("k", "sink").has_value());
+  std::puts("-- it tells of the box the mouse rests on, and when it left");
+  std::vector<std::string> rested;
+  QObject::connect(
+      &canvas, &CanvasView::Rested,
+      [&rested](const std::string& box) { rested.push_back(box); });
+  canvas.Fit();
+  canvas.Flow(true);
+  QTest::mouseMove(canvas.viewport(), canvas.BoxRect("q")->center());
+  GPS_CHECK(rested.empty());
+  GPS_CHECK(QTest::qWaitFor([&rested] { return !rested.empty(); }, 2000));
+  QTest::mouseMove(canvas.viewport(), QPoint(1, 1));
+  GPS_CHECK(rested == std::vector<std::string>({"q", ""}));
+  GPS_CHECK(!canvas.BoxRect("nobody"));
+  GPS_CHECK(canvas.rect().contains(canvas.Free()));
+  canvas.Flow(false);
+
   std::puts("-- clicks and the wheel leave the boxes where they are");
   Still(canvas);
   return gps::testing::Finish("canvas_test");

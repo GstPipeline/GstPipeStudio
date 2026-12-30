@@ -8,6 +8,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include "doc/trend/trend.h"
 
@@ -25,7 +26,9 @@ struct Pace {
 // By box. owners: element -> its box; one not there is its own box.
 std::map<std::string, Pace> PacesOf(
     const Trend& trend, const std::map<std::string, std::string>& owners);
-std::string PaceHelp();  // what the numbers mean
+// The one of a box's elements that is told of; "": there are none.
+std::string Telling(const Trend& trend,
+                    const std::vector<std::string>& elements);
 
 }  // namespace gps::doc
 

@@ -6,7 +6,7 @@ Everything the window does can be done in a terminal, on a computer without a sc
 |---|---|
 | `gps-run` | Play a pipeline |
 | `gps-check` | Say whether it would play, and why not |
-| `gps-monitor` | Play it, measure every element and say what the models find; `--picture now.jpg` writes down what it shows |
+| `gps-monitor` | Play it, measure every element and say what the models find; `--element detector` tells of one, `--picture now.jpg` writes down what it shows |
 | `gps-edit` | Make and change one, step by step; draw it |
 | `gps-import` | Take one from a `gst-launch` command |
 | `gps-ship` | Write it as Python or C++ code, or make it a library |

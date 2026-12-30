@@ -49,6 +49,7 @@
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
+#include "ui/peek/peekcard.h"
 #include "ui/runflow/runflow.h"
 #include "ui/shareflow/shareflow.h"
 #include "ui/stage/stage.h"
@@ -152,6 +153,9 @@ Document::Document(Shared shared)
     const doc::Places places = arrangement.Place(graph, sizes, width);
     return Layout{places, arrangement.ByHand()};
   });
+  peek_ = new PeekCard(
+      canvas_, [this](const std::string& box) { return runs_.PeekAt(box); },
+      stage_);
   Lay();
   Connect();
   ConnectInspector();
@@ -197,6 +201,7 @@ void Document::Connect() {
   connect(dock_, &Dock::CancelWanted, this, [this] { emit CancelWanted(); });
   connect(&runs_, &RunFlow::Changed, this, [this] { emit StateChanged(); });
   connect(&runs_, &RunFlow::Ticked, this, [this] { emit Ticked(); });
+  connect(&runs_, &RunFlow::Measured, peek_, [this] { peek_->Refresh(); });
   connect(&runs_, &RunFlow::Checked, this, [this](bool asked, bool problems) {
     Choose([&](doc::PaneChoice& p) { p.Checked(asked, problems); });
     ShowSeen();

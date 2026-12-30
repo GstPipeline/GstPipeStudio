@@ -13,7 +13,7 @@ What the other modules speak in: a document, a plan, caps, pads. No GStreamer, n
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`model.caps`](../../src/model/caps) | 0 | A caps structure as plain values: what a pad can carry, readable without GStreamer. | How a caps structure is shown to the other modules. |
-| [`model.capswords`](../../src/model/capswords) | 0 | Says fixed caps in a person's words. | Which of the many fields matter at a glance (the size, the format, the rate, whose memory), and how each is written. |
+| [`model.capswords`](../../src/model/capswords) | 0 | Says fixed caps in a person's words. | Which of the many fields matter at a glance (the size, the format, the rate, whose memory), how each is written, and what kind of thing flows, for someone who does not know GStreamer's names. |
 | [`model.catalog`](../../src/model/catalog) | 1 | What the registry tells about element factories, as plain values. | How factory information is shown to the other modules (entries, pad templates, properties, the registry's summary). |
 | [`model.change`](../../src/model/change) | 2 | When a setting of an element takes a new value. | How GStreamer's flags on a property are read, and what is said of an element that sets none. |
 | [`model.everyday`](../../src/model/everyday) | 2 | The elements one meets every day, by what one wants to do. | Which they are, their groups and the order of both (a pipeline's, from its beginning to its end), what each does in a few plain words, and what else one would type to find it. |
@@ -53,7 +53,7 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 |---|--:|---|---|
 | [`engine.api`](../../src/engine/api) | 2 | What every engine offers, wherever it runs (in this process or in a child process). | – |
 | [`engine.copies`](../../src/engine/copies) | 3 | Unnecessary GPU-to-CPU memory round-trips across a validated pipeline. | Which memory domains live on an accelerator (NVMM, CUDAMemory, GLMemory, DMABuf) versus host RAM (SystemMemory), and when a contiguous uncompressed video path downloads to host memory only to re-upload later. |
-| [`engine.deepstream`](../../src/engine/deepstream) | 3 | DeepStream element configuration problems caught before a run. | How DeepStream elements interpret their properties and INI config files (nvinfer paths relative to config-file-path, nvtracker library/config paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid capacity, which element lets cameras come and go and what limits them), and where two of them contradict each other. |
+| [`engine.deepstream`](../../src/engine/deepstream) | 3 | DeepStream element configuration problems caught before a run. | How DeepStream elements interpret their properties and INI config files (nvinfer paths relative to config-file-path, nvtracker library/config paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid capacity, which element lets cameras come and go, what limits them and what it leaves behind at the end), and where two of them contradict each other. |
 | [`engine.explain`](../../src/engine/explain) | 4 | What sets a running pipeline's pace, in a plain sentence. | Which measured numbers mean which trouble, how sure they must be before anything is said, and what helps against it. |
 | [`engine.glimpse`](../../src/engine/glimpse) | 4 | One picture of what goes through a playing pipeline. | How a picture is got out without disturbing it: a branch beside the place looked at that drops what it cannot take, whose memory the pictures are in, how several cameras in one buffer are laid side by side, and that nothing is shown, written or sent meanwhile: each end of the pipeline only counts the time. |
 | [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
@@ -69,7 +69,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`doc.answer`](../../src/doc/answer) | 5 | Tells a person at a terminal what a command found out. | The signs, the words and the columns: what is said first, what is left out because it says nothing, and which of the measured numbers fit beside each other. |
+| [`doc.answer`](../../src/doc/answer) | 7 | Tells a person at a terminal what a command found out. | The signs, the words and the columns: what is said first, what is left out because it says nothing, and which of the measured numbers fit beside each other. |
 | [`doc.arrangement`](../../src/doc/arrangement) | 4 | Where the user put the boxes, while the document is open. | How long a place given by hand is kept. |
 | [`doc.backups`](../../src/doc/backups) | 1 | Hot exit's backups: the documents not saved, kept in a folder, so that quitting asks nothing and a crash loses little. | The folder's files. |
 | [`doc.conffile`](../../src/doc/conffile) | 2 | Turns .conf text into a Graph and a Graph into .conf text. | The text syntax. |
@@ -91,6 +91,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 | [`doc.pace`](../../src/doc/pace) | 5 | How each box of a running pipeline keeps up. | What is told of a box that several elements are drawn in (the one that works longest), and which share of the time between two pictures an element needs. |
 | [`doc.padrows`](../../src/doc/padrows) | 2 | Which rows of pads a box shows. | What is shown of a pad that is not there from the beginning. |
 | [`doc.panechoice`](../../src/doc/panechoice) | 0 | Which pane below the work is open. | What opens and closes by itself (what was asked for shows its answer), and that it gives way again to what the user had chosen. |
+| [`doc.peek`](../../src/doc/peek) | 6 | One box of a pipeline at a glance, while it plays. | Which facts are told of it, in which order and words (a queue keeps a picture, the others work on it; what never happened is not said), what of a format counts as changed by the box, which pads are told as one, and which times are "mostly". |
 | [`doc.picture`](../../src/doc/picture) | 4 | A pipeline drawn as an SVG text. | What a picture shows of a pipeline (the window's boxes, without what is there to be pressed and with the properties that were set), how text stays in its box without a font to measure it by, and how light and dark go into one text. |
 | [`doc.planning`](../../src/doc/planning) | 4 | The Plan to run, taken out of a document. | Which part of a document runs. |
 | [`doc.privacy`](../../src/doc/privacy) | 2 | Takes out of a pipeline what is its owner's alone. | What is private (who one is in an address, a stream's key, what is a secret by its name in a property, an address, a header or JSON, where one keeps one's files) and what stands in its place. |
@@ -169,7 +170,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.aiguest`](../../src/ui/aiguest) | 15 | Lets AI clients work on the document in front. | What they may do to it and when: nothing while it runs, while the user answers a question, or on a state they have not seen; each change is one step the user can undo, and is told. |
 | [`ui.beginpage`](../../src/ui/beginpage) | 2 | What an empty pipeline says: how one begins. | Its words, and the ways it offers. |
 | [`ui.boxart`](../../src/ui/boxart) | 9 | How a box of a pipeline looks. | Its measures (as wide as its words, in steps, so that boxes below one another often have one width), what is written where, and how it says that it is chosen, how fast it works, that it is the slowest or has a problem. |
-| [`ui.canvas`](../../src/ui/canvas) | 11 | The view of a document's pipeline, and the hands on it. | What the mouse and the keys do on it (choose, move, link, drop, pan, zoom), which part of the drawing is seen when it, the view or what lies over the view changes, and how often a flowing link is drawn. |
+| [`ui.canvas`](../../src/ui/canvas) | 11 | The view of a document's pipeline, and the hands on it. | What the mouse and the keys do on it (choose, move, link, drop, pan, zoom), how long it rests on a box before that is told, which part of the drawing is seen when it, the view or what lies over the view changes, and how often a flowing link is drawn. |
 | [`ui.chart`](../../src/ui/chart) | 4 | One number of a run over time, a line for each element. | How it is drawn (the newest at the right, a gap where nothing is known, round numbers beside it) and what is told of the time under the mouse. |
 | [`ui.codeflow`](../../src/ui/codeflow) | 10 | The open pipeline as code, kept up with the work. | When it is written anew (only while somebody looks, off the GUI thread, the last state wins) and that the selected box's lines are lit. |
 | [`ui.codeview`](../../src/ui/codeview) | 2 | An editor for a script or C++. | How code is written and read on the screen: its colours, the line numbers, the lit lines, a problem under its words, the words offered while typing, and the indent Enter and Tab keep. |
@@ -195,6 +196,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.menus`](../../src/ui/menus) | 2 | The window's menus. | What is in which menu and in which order (a table), and how a command becomes an action: its words, its keys, whether it is on, why not. |
 | [`ui.palette`](../../src/ui/palette) | 9 | What one types to find a command or an element, and run it. | How the best of many is found and shown while one types (search's rules), and which keys choose. |
 | [`ui.panes`](../../src/ui/panes) | 9 | The pipeline as code, to read, copy and take along. What a program can do with the pipeline while it plays. What a run does, in numbers, while it plays and after. What a run says, line by line, and how it ended. What is wrong, to read, to go to and to put right. | How it is shown: what a program can do with it beside its text, a language to choose, the lit lines of what is selected, and what stands there while there is no code. How it is grouped and worded, and how one that the pipeline does not allow stands out. How they are laid out: how it goes and why on top, what the models find now, then a row for each element and a column for each number; the column chosen is drawn over time beside them, the row chosen is the line picked out. How a run's end is worded. How a problem looks, and that a press on it leads to where it is. |
+| [`ui.peek`](../../src/ui/peek) | 12 | The card that tells of the box the mouse rests on. | How what is told is laid out, and where the card stands: beside the box, over neither it nor what lies over the canvas. |
 | [`ui.runflow`](../../src/ui/runflow) | 12 | The document checked and run, off the GUI thread, and shown. | That an edit is checked after doc.validationschedule's pause and ends the check that runs; how a check and a run go off the GUI thread and their answers come back; where they are shown (the problems, the log, the numbers, the canvas). |
 | [`ui.settings`](../../src/ui/settings) | 3 | The window where the user makes the choices the studio keeps. | What there is to choose, and how an AI client that has the studio, another studio or none is shown and changed. |
 | [`ui.shareflow`](../../src/ui/shareflow) | 7 | The open document given to others, from the window. | What of it goes into a picture's file or onto the clipboard, and what the user is told: what was left out because it is private. |
@@ -254,7 +256,7 @@ They read arguments and wire the modules; they hold no rule.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`gps-check`](../../src/programs/gps-check) | 7 | Checks a .conf: its elements, links and formats. | – |
+| [`gps-check`](../../src/programs/gps-check) | 8 | Checks a .conf: its elements, links and formats. | – |
 | [`gps-doctor`](../../src/programs/gps-doctor) | 7 | Whether the studio can run here, and a problem report to send. | – |
 | [`gps-edit`](../../src/programs/gps-edit) | 8 | A pipeline document made, changed and shown from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 7 | Makes and changes custom GStreamer elements. | – |
@@ -262,9 +264,9 @@ They read arguments and wire the modules; they hold no rule.
 | [`gps-import`](../../src/programs/gps-import) | 7 | Writes a gst-launch description, or the pipeline in a link, as a .conf. | – |
 | [`gps-inspect`](../../src/programs/gps-inspect) | 7 | What the installed elements are and what fits them. | – |
 | [`gps-mcp`](../../src/programs/gps-mcp) | 9 | The studio for an AI client, over the Model Context Protocol. | – |
-| [`gps-monitor`](../../src/programs/gps-monitor) | 7 | Runs a .conf and tells what flows through it. | – |
+| [`gps-monitor`](../../src/programs/gps-monitor) | 8 | Runs a .conf and tells what flows through it. | – |
 | [`gps-project`](../../src/programs/gps-project) | 6 | Projects, folders of pipelines, from the command line. | – |
-| [`gps-run`](../../src/programs/gps-run) | 7 | Runs a .conf for real. | – |
+| [`gps-run`](../../src/programs/gps-run) | 8 | Runs a .conf for real. | – |
 | [`gps-ship`](../../src/programs/gps-ship) | 8 | Makes a .conf into something other programs use: the source of a class, or a shared library. | – |
 | [`gstgpsconf`](../../src/programs/gstgpsconf) | 5 | Libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file. | – |
 | [`gstpipestudio`](../../src/programs/gstpipestudio) | 17 | The studio's window, one pipeline at work. | – |

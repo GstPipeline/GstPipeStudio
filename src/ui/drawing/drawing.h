@@ -112,7 +112,7 @@ class Drawing : public QGraphicsScene {
   std::optional<Pad> PadAt(QPointF point) const;  // its "+" is the pad's
   std::optional<model::SrcPadKey> LinkAt(QPointF point) const;
   Selection Under(QPointF point) const;
-  std::string TipAt(QPointF point) const;
+  std::string TipAt(QPointF point) const;  // of a pad or a link; "": none
 
  private:
   class Box;
