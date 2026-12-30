@@ -33,6 +33,16 @@ struct ElementClassBuilder {
     std::vector<PortSpec> ports;
     std::vector<InterfaceSpec> interfaces;
     std::shared_ptr<UriHandlerMeta> uriMeta;
+    std::string messages;  // "line-crossed: camera, line; …", as the class's metadata "messages"
+
+    // What the element posts (Element::post()), and the fields it gives. Programs that read the class find it there, before
+    // it plays: gst-inspect-1.0 lists it.
+    void message(const std::string& name, const std::vector<std::string>& fields = {}) {
+        messages += (messages.empty() ? "" : "; ") + name;
+        for (size_t i = 0; i < fields.size(); ++i) {
+            messages += (i == 0 ? ": " : ", ") + fields[i];
+        }
+    }
 
     void addInterface(GType ifaceType, GInterfaceInitFunc initFunc, gpointer data = nullptr) {
         interfaces.push_back(InterfaceSpec{ifaceType, initFunc, data});

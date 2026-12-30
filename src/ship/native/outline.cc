@@ -148,6 +148,16 @@ class Drafter {
                                e.name, e.factory, s.name, s.returns, s.params});
       }
     }
+    for (const model::MessageInfo& m : info.messages) {
+      // One function for all that post it: who did is not asked on the bus.
+      if (std::ranges::any_of(out_.messages, [&m](const Message& there) {
+            return there.message == m.name;
+          })) {
+        continue;
+      }
+      out_.messages.push_back({members_.Fresh("on_" + m.name), e.name,
+                               e.factory, m.name, m.fields});
+    }
     return "";
   }
 
@@ -278,6 +288,12 @@ class Drafter {
 
 }  // namespace
 
+std::string Joined(const std::vector<std::string>& words) {
+  std::string all;
+  for (const std::string& w : words) all += (all.empty() ? "" : ", ") + w;
+  return all;
+}
+
 std::string OneLine(const std::string& text) {
   std::string out;
   for (const char c : text) {
@@ -369,6 +385,16 @@ std::vector<Door> DoorsOf(const Outline& outline) {
                      "Asks " + c.element + " for " + c.signal + ".",
                      true,
                      {}});
+  }
+  for (const Message& m : outline.messages) {
+    doors.push_back(
+        {Kind::kEvent,
+         m.name,
+         m.element,
+         m.element + " posts " + m.message +
+             (m.fields.empty() ? "." : ": " + Joined(m.fields) + "."),
+         true,
+         {}});
   }
   for (const Event& e : outline.events) {
     doors.push_back({Kind::kEvent,

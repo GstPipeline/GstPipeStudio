@@ -112,6 +112,18 @@ std::string CommandText(const Command& c) {
          Quoted(c.signal) + names + ")\n";
 }
 
+std::string MessageText(const Message& m) {
+  std::string values;
+  for (const std::string& f : m.fields) {
+    values += (values.empty() ? "" : ", ") + ("fields[" + Quoted(f) + "]");
+  }
+  return "    def " + m.name + "(self, call):\n        \"\"\"Calls call(" +
+         Joined(m.fields) + ") each time " + m.element + " (" + m.factory +
+         ") posts\n        " + Quoted(m.message) +
+         ", on the class's own thread.\"\"\"\n        self.on_message(" +
+         Quoted(m.message) + ", lambda fields: call(" + values + "))\n";
+}
+
 std::string EventText(const Event& e) {
   std::string types;
   for (const std::string& p : e.params) {
@@ -385,8 +397,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- commands\n\n";
     for (const Command& c : o.commands) t += CommandText(c) + "\n";
   }
-  if (!o.events.empty()) {
+  if (!o.events.empty() || !o.messages.empty()) {
     t += "    # ---- events\n\n";
+    for (const Message& m : o.messages) t += MessageText(m) + "\n";
     for (const Event& e : o.events) t += EventText(e) + "\n";
   }
   if (!o.pictures.empty()) {

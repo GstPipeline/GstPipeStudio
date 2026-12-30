@@ -96,6 +96,8 @@ public:
     using SinkElement::SinkElement;
     static void describe(ElementClassBuilder& b) {
         b.setMetadata("Keeper", "Sink", "Keeps the numbers", "GstPipeStudio");
+        b.message("five", {"seen", "how"});
+        b.message("never");
         addDefaultPorts(b);
     }
     bool onSinkCaps(SinkPort&, const Caps& caps) override {
@@ -251,6 +253,10 @@ void anElementTellsTheProgram() {
     GstBus* bus = gst_element_get_bus(pipe);
     GstMessage* told = gst_bus_timed_pop_filtered(bus, 5 * GST_SECOND, GST_MESSAGE_ELEMENT);
     TEST_CHECK(told && gst_message_has_name(told, "five"));
+    GstElementFactory* keeper = gst_element_factory_find("nkeeper");
+    const char* messages = gst_element_factory_get_metadata(keeper, "messages");
+    TEST_CHECK(messages && std::string(messages) == "five: seen, how; never");
+    gst_object_unref(keeper);
     int seen = 0;
     TEST_CHECK(gst_structure_get_int(gst_message_get_structure(told), "seen", &seen));
     TEST_EQ(seen, 5);

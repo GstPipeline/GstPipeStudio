@@ -104,6 +104,11 @@ void Fields(V& v, Property& p) {
   v("controllable", p.controllable);
 }
 template <class V>
+void Fields(V& v, Message& m) {
+  v("name", m.name);
+  v("fields", m.fields);
+}
+template <class V>
 void Fields(V& v, Spec& s) {
   v("id", s.id);
   v("longName", s.long_name);
@@ -120,6 +125,7 @@ void Fields(V& v, Spec& s) {
   v("toleranceMs", s.tolerance_ms);
   v("ports", s.ports);
   v("properties", s.properties);
+  v("messages", s.messages);
   v("extraPkgConfig", s.extra_pkg_config);
   v("extraFindPackages", s.extra_find_packages);
 }
@@ -475,6 +481,29 @@ std::optional<std::string> IdProblem(const std::string& id) {
          "lowercase letters, digits or underscores.";
 }
 
+namespace {
+
+std::optional<std::string> MessagesProblem(const Spec& spec) {
+  const char* const name = "[a-z][a-z0-9-]*";
+  std::set<std::string> names;
+  for (const Message& m : spec.messages) {
+    if (!Matches(name, m.name) || !names.insert(m.name).second) {
+      return "Name each message once, of lowercase letters, digits and "
+             "hyphens: line-crossed.";
+    }
+    std::set<std::string> fields;
+    for (const std::string& f : m.fields) {
+      if (!Matches(name, f) || !fields.insert(f).second) {
+        return "Name each field of " + m.name +
+               " once, of lowercase letters, digits and hyphens.";
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 std::optional<std::string> Problem(const Spec& spec) {
   if (auto why = IdProblem(spec.id)) return why;
   if (Blank(spec.long_name)) return "Enter a display name.";
@@ -491,6 +520,7 @@ std::optional<std::string> Problem(const Spec& spec) {
     return "Enter a valid URI scheme for a Source archetype.";
   }
   if (auto why = PropertiesProblem(spec)) return why;
+  if (auto why = MessagesProblem(spec)) return why;
   return DependenciesProblem(spec);
 }
 

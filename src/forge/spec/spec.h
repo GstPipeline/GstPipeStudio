@@ -76,12 +76,18 @@ struct Property {
   bool controllable = false;
 };
 
+struct Message {  // that it posts to the program that runs the pipeline
+  std::string name;
+  std::vector<std::string> fields;
+};
+
 struct Spec {
   std::string id, long_name, description, klass, uri_protocol;
   std::string author = "GstPipeStudio", version = "0.1.0", license = "LGPL";
   Archetype archetype = Archetype::kAuto;
   std::vector<Port> ports;
   std::vector<Property> properties;
+  std::vector<Message> messages;
   std::vector<std::string> extra_pkg_config, extra_find_packages;
   Coordination coordination = Coordination::kIndependent;
   int tolerance_ms = 20;

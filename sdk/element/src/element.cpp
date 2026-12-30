@@ -1004,6 +1004,9 @@ void Element::classInit(gpointer gClass, gpointer classData) {
         meta->builder.klass.c_str(),
         meta->builder.description.c_str(),
         meta->builder.author.c_str());
+    if (!meta->builder.messages.empty()) {
+        gst_element_class_add_metadata(elementClass, "messages", meta->builder.messages.c_str());
+    }
 
     for (const auto& spec : meta->builder.ports) {
         GstPadTemplate* tmpl = gst_pad_template_new(

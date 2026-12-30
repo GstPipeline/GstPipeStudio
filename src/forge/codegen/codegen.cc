@@ -115,6 +115,13 @@ std::string Pads(const Spec& spec) {
 std::string Properties(const Spec& spec) {
   std::string text;
   for (const Property& p : spec.properties) text += PropertyLines(p);
+  for (const Message& m : spec.messages) {
+    std::string fields;
+    for (const std::string& f : m.fields) {
+      fields += (fields.empty() ? "" : ", ") + Quoted(f);
+    }
+    text += "        b.message(" + Quoted(m.name) + ", {" + fields + "});\n";
+  }
   if (!spec.uri_protocol.empty()) {
     text += "        b.enableUriHandler(GST_URI_SRC, {" +
             Quoted(spec.uri_protocol) + "});\n";

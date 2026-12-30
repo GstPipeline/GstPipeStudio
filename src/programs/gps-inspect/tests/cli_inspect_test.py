@@ -104,7 +104,7 @@ def main():
         has_types(d, {**ENTRY, "description": is_str, "author": is_str,  # the factory's list row, flat
                       "padTemplates": lambda v: isinstance(v, list) and len(v) >= 2,
                       "properties": lambda v: isinstance(v, list) and len(v) > 0,
-                      "signals": lambda v: isinstance(v, list)}, "element")
+                      "signals": lambda v: isinstance(v, list), "messages": lambda v: isinstance(v, list)}, "element")
         check_eq(d["factory"], "compositor", "element factory")
         sink_t = None
         for i, tpl in enumerate(d["padTemplates"]):

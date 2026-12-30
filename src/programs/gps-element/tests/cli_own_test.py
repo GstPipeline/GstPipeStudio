@@ -36,10 +36,19 @@ def main():
         with open(definition, "w") as f:
             json.dump({"id": "gpsown", "longName": "Own", "description": "A test's.",
                        "ports": [{"name": "sink", "capsPreset": "VideoRaw", "capsDetail": "RGBA"},
-                                 {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}]}, f)
+                                 {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}],
+                       "messages": [{"name": "seen-it", "fields": ["count", "where"]}]}, f)
         for args in (["new", definition], ["build", "gpsown"], ["install", "gpsown"]):
             code, d = run("gps-element", *args)
             check(code == 0 and d["status"] == "ok", f"{args}: {d.get('message')}")
+        code, d = run("gps-inspect", "element", "gpsown")
+        check(d.get("messages") == [{"name": "seen-it", "fields": ["count", "where"]}], f"what it posts: {d.get('messages')}")
+        told = os.path.join(folder, "told.conf")
+        run("gps-import", "--output", told, "videotestsrc ! gpsown ! fakesink")
+        code, d = run("gps-ship", told, "told", folder + "/told", "--code", "python")
+        with open(folder + "/told/told.py") as f:
+            text = f.read()
+        check('def on_seen_it(self, call):' in text and 'fields["count"], fields["where"]' in text, f"the class has it by name: {d}")
 
         print("-- a value it keeps, and a function: played, each element its own")
         script = os.path.join(folder, "own.gps")

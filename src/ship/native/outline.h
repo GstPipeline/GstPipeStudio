@@ -48,6 +48,11 @@ struct Event {  // a signal it tells something with
   std::vector<std::string> params;
 };
 
+struct Message {  // what an element says it posts on the bus
+  std::string name, element, factory, message;
+  std::vector<std::string> fields;
+};
+
 struct Picture {  // an open pad: the program takes from it or gives to it
   std::string name, element, pad;
   bool is_src = false;
@@ -60,6 +65,7 @@ struct Outline {
   std::vector<Setting> settings;
   std::vector<Command> commands;
   std::vector<Event> events;
+  std::vector<Message> messages;
   std::vector<Picture> pictures;
   std::optional<engine::CameraDesk> cameras;
   bool own_elements = false;
@@ -80,6 +86,7 @@ std::vector<Door> DoorsOf(const Outline& outline);
 
 // A text of the element's author on one line, fit for a comment.
 std::string OneLine(const std::string& text);
+std::string Joined(const std::vector<std::string>& words);  // "a, b"
 bool IsNumber(const Value& value);  // written in code as it stands
 
 }  // namespace gps::ship

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -68,6 +69,33 @@ std::vector<model::SignalInfo> SignalsOf(GType type) {
   }
   std::sort(out.begin(), out.end(),
             [](const auto& a, const auto& b) { return a.name < b.name; });
+  return out;
+}
+
+std::string Trimmed(const std::string& text) {
+  const auto first = text.find_first_not_of(' ');
+  if (first == std::string::npos) return "";
+  return text.substr(first, text.find_last_not_of(' ') - first + 1);
+}
+
+std::vector<std::string> Split(const std::string& text, char at) {
+  std::vector<std::string> parts;
+  std::istringstream in(text);
+  for (std::string part; std::getline(in, part, at);) {
+    if (part = Trimmed(part); !part.empty()) parts.push_back(part);
+  }
+  return parts;
+}
+
+// "line-crossed: camera, line; area-count: camera" (gps_elem's message()).
+std::vector<model::MessageInfo> MessagesIn(const std::string& said) {
+  std::vector<model::MessageInfo> out;
+  for (const std::string& one : Split(said, ';')) {
+    const std::size_t colon = std::min(one.find(':'), one.size());
+    model::MessageInfo m{Trimmed(one.substr(0, colon)), {}};
+    if (colon < one.size()) m.fields = Split(one.substr(colon + 1), ',');
+    out.push_back(std::move(m));
+  }
   return out;
 }
 
@@ -185,6 +213,8 @@ std::variant<model::FactoryInfo, std::string> Factory(const std::string& name) {
   }
   info.properties = ClassProperties(G_OBJECT_CLASS(klass));
   info.own_signals = SignalsOf(gst_element_factory_get_element_type(f));
+  info.messages =
+      MessagesIn(Text(gst_element_factory_get_metadata(f, "messages")));
   g_type_class_unref(klass);
   gst_object_unref(loaded);
   return info;

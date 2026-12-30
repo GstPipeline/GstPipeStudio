@@ -118,6 +118,7 @@ int main() {
     p.nick = "P", p.blurb = "B", p.mutability = Mutability::kReady,
     p.controllable = true;
     s.properties = {p};
+    s.messages = {{"line-crossed", {"camera", "line"}}, {"idle", {}}};
     s.extra_pkg_config = {"opencv4"};
     s.extra_find_packages = {"OpenCV"};
     const std::string json = Text(s);
@@ -126,9 +127,21 @@ int main() {
          {"\"schema\":1", "\"capsPreset\":\"CustomMime\"",
           "\"inputMode\":\"BoundedQueue\"", "\"default\":\"0.5\"",
           "\"overflowPolicy\":\"DropOldest\"", "\"presence\":\"Sometimes\"",
-          "\"mutability\":\"Ready\"", "\"toleranceMs\":7"}) {
+          "\"mutability\":\"Ready\"", "\"toleranceMs\":7",
+          "\"fields\":[\"camera\",\"line\"]"}) {
       GPS_CHECK(testing::Contains(json, part));
     }
+  }
+  {  // messages have names a program can use
+    Spec s = Read(
+        R"({"id":"a","longName":"A","ports":[{"name":"sink"}],"messages":[{"name":"line-crossed","fields":["camera"]}]})");
+    GPS_CHECK(!Problem(s));
+    s.messages.push_back(s.messages.front());
+    GPS_CHECK(Problem(s).has_value());
+    s.messages = {{"Line Crossed", {}}};
+    GPS_CHECK(Problem(s).has_value());
+    s.messages = {{"line", {"camera", "camera"}}};
+    GPS_CHECK(Problem(s).has_value());
   }
   {  // what is left out
     const Spec s = Read(

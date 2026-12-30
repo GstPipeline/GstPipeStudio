@@ -308,6 +308,11 @@ void Fields(V& v, model::SignalInfo& s) {
   v("returns", s.returns);
 }
 template <class V>
+void Fields(V& v, model::MessageInfo& m) {
+  v("name", m.name);
+  v("fields", m.fields);
+}
+template <class V>
 void Fields(V& v, model::FactoryInfo& i) {
   Fields(v, i.entry);  // the factory's row, flat in the same object
   v("description", i.description);
@@ -315,6 +320,7 @@ void Fields(V& v, model::FactoryInfo& i) {
   v("padTemplates", i.pad_templates);
   v("properties", i.properties);
   v("signals", i.own_signals);
+  v("messages", i.messages);
 }
 template <class V>
 void Fields(V& v, CompatibleFactories& c) {

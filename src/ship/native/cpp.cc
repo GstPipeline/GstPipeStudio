@@ -133,6 +133,16 @@ std::string CommandText(const Command& c) {
   return text + "  }\n";
 }
 
+std::string MessageText(const Message& m) {
+  return "  // Each time " + m.element + " (" + m.factory + ") posts \"" +
+         m.message + "\", with " +
+         (m.fields.empty() ? "nothing more" : Joined(m.fields)) +
+         ". Called on the class's own\n  // thread.\n  void " + m.name +
+         "(std::function<void(const GstStructure*)> call) {\n    "
+         "on_message(" +
+         CppLiteral(m.message) + ", std::move(call));\n  }\n";
+}
+
 std::string EventText(const Event& e) {
   std::string takes = "GstElement* element";
   for (std::size_t i = 0; i < e.params.size(); ++i) {
@@ -487,8 +497,9 @@ std::string HeaderText(const Outline& o) {
     t += "  // ---- commands\n\n";
     for (const Command& c : o.commands) t += CommandText(c) + "\n";
   }
-  if (!o.events.empty()) {
+  if (!o.events.empty() || !o.messages.empty()) {
     t += "  // ---- events\n\n";
+    for (const Message& m : o.messages) t += MessageText(m) + "\n";
     for (const Event& e : o.events) t += EventText(e) + "\n";
   }
   if (!o.pictures.empty()) {

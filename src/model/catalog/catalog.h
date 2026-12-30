@@ -54,6 +54,14 @@ struct SignalInfo {
   std::string returns;              // a type name; "" = nothing
 };
 
+// What an element says it posts on the bus, for the program that runs the
+// pipeline: "line-crossed", with "camera" and "line". Only elements that list
+// it are known to (their metadata "messages").
+struct MessageInfo {
+  std::string name;
+  std::vector<std::string> fields;
+};
+
 struct PadTemplateInfo {
   std::string name;
   bool is_src = false;
@@ -73,6 +81,7 @@ struct FactoryInfo {
       properties;  // sorted by name; GObject's, GstObject's and GstPad's own
                    // left out
   std::vector<SignalInfo> own_signals;  // sorted by name; "signals" is Qt's
+  std::vector<MessageInfo> messages;
 };
 
 // The registry at one look.
