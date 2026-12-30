@@ -60,7 +60,6 @@ class Field : public QWidget {
   QString change_;  // when it takes a new value, in a sentence
   std::function<void(const std::string&, bool set)> put_;  // into the editor
   QWidget* editor_;
-  QLabel* is_changed_;
   QToolButton* reset_;
   QToolButton* outside_ = nullptr;
   QLabel* set_as_ = nullptr;

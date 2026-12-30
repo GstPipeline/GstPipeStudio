@@ -81,7 +81,6 @@ Field::Field(const model::PropertyInfo& property, bool outside)
     : name_(property.name),
       text_(Q(property.name + " " + property.blurb)),
       default_(property.default_value),
-      is_changed_(new QLabel("changed ·")),
       reset_(new QToolButton) {
   auto* all = new QVBoxLayout(this);
   all->setContentsMargins(0, 0, 0, 0);
@@ -104,16 +103,14 @@ Field::Field(const model::PropertyInfo& property, bool outside)
   const model::Change change = model::ChangeOf(property);
   change_ = Q(model::Say(change));
   if (outside) AddTag(*top, change);
-  is_changed_->setObjectName("Muted");
   reset_->setObjectName(Q("reset:" + name_));
   reset_->setProperty("class", "Reset");
   reset_->setText("reset");
   reset_->setCursor(Qt::PointingHandCursor);
-  reset_->setToolTip("Back to the default" +
+  reset_->setToolTip("Changed. Back to the default" +
                      (default_.empty() ? "" : ": " + Q(default_)));
   connect(reset_, &QToolButton::clicked, this,
           [this] { emit Told(std::nullopt); });
-  top->addWidget(is_changed_);
   top->addWidget(reset_);
   if (outside) {
     outside_ = new QToolButton;
@@ -201,7 +198,6 @@ void Field::Show(const std::optional<std::string>& value,
   if (editor_->property("changed").toBool() != value.has_value()) {
     Mark(*editor_, value.has_value());
   }
-  is_changed_->setVisible(value.has_value());
   reset_->setVisible(value.has_value());
   ShowSigns();
 }
