@@ -154,8 +154,15 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
     add({"", Sentence(r.message), "", false});
   }
   if (ErrorsIn(found) == 0) {
+    // The check went well: an input beside one that is fed is not needed (the
+    // text_sink of textoverlay, the data_sink of rsvgoverlay).
+    std::set<std::string> fed;
+    for (const engine::PadReport& p : r.pads) {
+      if (p.linked && !p.is_src) fed.insert(p.element);
+    }
     for (const engine::PadReport& p : r.pads) {
       if (p.linked || r.part) continue;  // a part's message names them
+      if (!p.is_src && fed.contains(p.element)) continue;
       add({p.element,
            p.is_src ? "Its output goes nowhere. Click the + beside it to "
                       "choose what comes next."

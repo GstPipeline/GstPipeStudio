@@ -153,6 +153,13 @@ int main() {
   GPS_CHECK(p[0].element == "cam" && Contains(p[0].text, "Click the +"));
   GPS_CHECK(p[1].element == "mix" && p[2].element == "lonely");
 
+  std::puts("-- an input that the check went well without is not named");
+  v = {};
+  v.report.status = Status::kOk;
+  v.report.pads = {Pad("cam", true, true), Pad("words", false, true),
+                   Pad("words", false, false), Pad("words", true, true)};
+  GPS_CHECK(ProblemsOf(v).empty());
+
   std::puts("-- a part: what it is, which names its free pads");
   v = {};
   v.report.message = "This is a part: q.sink is free.";
