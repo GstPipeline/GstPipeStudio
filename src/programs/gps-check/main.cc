@@ -139,14 +139,15 @@ int main(int argc, char** argv) {
   os::ForceEndSays(out, Words(out, hangs, plan, selected.left));
   os::ForceEndIn(engine::policy::ValidateLimitMs(options.timeout_ms) +
                  engine::policy::kStopForceKillMs);
+  const std::string folder = os::FolderOf(path);
   options.found = [&](engine::Report r) {
     if (!selected.left.empty()) r.complete = false;
-    r = doc::WithSources(std::move(r), os::FolderOf(path));
+    r = doc::WithSources(std::move(r), folder);
     os::AnswerFound(out, Words(out, r, plan, selected.left), 0,
                     engine::policy::kStopForceKillMs);
   };
-  engine::Report report = doc::WithSources(
-      engine.Validate(plan, options, cancel), os::FolderOf(path));
+  engine::Report report =
+      doc::WithSources(engine.Validate(plan, options, cancel), folder);
   if (!selected.left.empty()) report.complete = false;
   return os::LastLine(out, Words(out, report, plan, selected.left), 0,
                       engine::policy::kStopForceKillMs);
