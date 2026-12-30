@@ -17,6 +17,9 @@
 namespace gps::doc {
 
 std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
+  if (!diagnostic.property.empty()) {
+    return SetTo{diagnostic.element, diagnostic.property, diagnostic.value};
+  }
   const auto pad = model::SrcFromText(diagnostic.element, diagnostic.pad);
   if (diagnostic.between.empty() || !pad) return std::nullopt;
   return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps};

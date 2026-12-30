@@ -79,6 +79,7 @@ A template is a pipeline with a pad or more left open, used as one element in ot
 ## Reading a validation
 - `complete` false with `status` `ok`: something is still open. Look for a pad in `pads` that is not `linked`, at `left` and at `missing`.
 - `between`: put the first of them there with `add_after`; when `beforeCaps` is true, give the operation the same.
+- `property`, `value`: set that property of the element to it.
 - A property's value is checked here, not when it is set.
 )";
 

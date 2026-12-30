@@ -307,6 +307,30 @@ std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
   return desk;
 }
 
+std::optional<Diagnostic> HeldBack(const model::Plan& plan) {
+  const auto desk = CameraDeskOf(plan);
+  if (!desk || desk->now <= desk->room) return std::nullopt;
+  const std::string now = std::to_string(desk->now);
+  Diagnostic d;
+  d.element = desk->element;
+  d.message = desk->element + " begins with " + now +
+              " cameras and has room for " + std::to_string(desk->room) +
+              ". DeepStream would show none of them, and not say why. Set its "
+              "max-batch-size to " +
+              now + " or more.";
+  d.property = "max-batch-size";
+  d.value = now;
+  return d;
+}
+
+std::optional<std::string> Plainly(const std::string& said) {
+  if (said != "Output width not set" && said != "Output height not set") {
+    return std::nullopt;
+  }
+  return "It brings the pictures of all cameras to one size, and needs to know "
+         "which. Set its width and height, to 1920 and 1080 for example.";
+}
+
 std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
                                         const std::vector<os::Absent>& absent) {
   std::vector<Diagnostic> out;

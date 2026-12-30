@@ -22,6 +22,14 @@ namespace gps::engine {
 std::vector<Diagnostic> CheckDeepStream(
     const model::Plan& plan, const std::vector<os::Absent>& absent = {});
 
+// What keeps every picture back while DeepStream reports nothing: more cameras
+// at the start than there is room for (measured with 6.4).
+std::optional<Diagnostic> HeldBack(const model::Plan& plan);
+
+// What an element of DeepStream asks for in words that do not name it; nullopt:
+// what it said is as clear.
+std::optional<std::string> Plainly(const std::string& said);
+
 // Where cameras come and go while it plays.
 struct CameraDesk {
   std::string element;

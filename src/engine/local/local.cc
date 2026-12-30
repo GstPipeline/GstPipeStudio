@@ -151,6 +151,9 @@ class LocalRun : public RunControl {
     }
     gst::LivePipeline& pipe = *created.pipeline;
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
+    if (auto held = HeldBack(model::WithValues(plan_, values_))) {
+      return {End::kError, held->message, held->element, 0};
+    }
 
     RunResult result;
     os::Moment last_sample = begin;
@@ -241,6 +244,7 @@ class LocalRun : public RunControl {
         continue;
       }
       result = *end;
+      result.message = Plainly(result.message).value_or(result.message);
       if (result.end == End::kEos && stopping) result.end = *stopping;
       break;
     }
@@ -491,7 +495,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
           r.diagnostics.push_back(At(*d));
           return;
         }
-        SetProblem(r, Status::kError, event->text, event->element);
+        SetProblem(r, Status::kError,
+                   Plainly(event->text).value_or(event->text), event->element);
         return;
       case gst::BusEvent::Kind::kWarning:
         break;
@@ -549,7 +554,12 @@ Report LocalEngine::Validate(const model::Plan& plan,
       r.absent = created.error->absent;
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
-      Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
+      if (auto held = HeldBack(plan)) {
+        SetProblem(r, Status::kError, held->message, held->element);
+        r.diagnostics.push_back(*std::move(held));
+      } else {
+        Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
+      }
       if (r.status == Status::kOk && !r.part) pipe.CheckMissing();
       // What fails when an output did not come fails for want of it.
       if ((r.status == Status::kOk || r.status == Status::kError) &&

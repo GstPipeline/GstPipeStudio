@@ -84,6 +84,10 @@ int main() {
 
   // Values: only the names are checked here.
   GPS_CHECK(!CheckValues(Chain(), {{"frames", "abc"}}));
+  const Plan given = gps::model::WithValues(Chain(), {{"frames", "7"}});
+  const Plan::Param* frames = given.param("frames");
+  GPS_CHECK(frames &&
+            given.Find(frames->element)->props.at(frames->property) == "7");
   const auto unknown = CheckValues(Chain(), {{"nope", "1"}});
   GPS_CHECK_EQ(unknown ? unknown->message : "",
                "unknown parameter: nope. This pipeline has these: frames");

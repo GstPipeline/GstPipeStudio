@@ -79,6 +79,9 @@ int main() {
   std::puts("-- nothing is known to help, or it is not in this document");
   d.between.clear();
   GPS_CHECK(!RemedyOf(d));
+  d.property = "leaky";
+  d.value = "2";
+  GPS_CHECK(RemedyOf(d) == Remedy(SetTo{d.element, "leaky", "2"}));
   GPS_CHECK(!RemedyOf(gps::engine::Explanation{}));
   GPS_CHECK(!Fits(PutBehind{"queue", {"in_a_template", "src", -1}}, g));
   GPS_CHECK(!Fits(SetTo{"in_a_template", "sync", "false"}, g));

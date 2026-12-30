@@ -206,6 +206,16 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
         if "SUCCESS" not in reason:
             raise RuntimeError(f"camera {name}: {reason}")
 
+    def _check_room(self):
+        # With more than there is room for it shows none of them, and says nothing.
+        source = self.element(@CAMERAS@)
+        cameras = [a for a in (source.get_property("uri-list") or "").split(",") if a.strip()]
+        room = source.get_property("max-batch-size")
+        if len(cameras) > room:
+            raise RuntimeError(
+                f"{len(cameras)} cameras, and room for {room}: max-batch-size of {source.get_name()}"
+            )
+
     def _count(self, cameras):
         self._cameras += cameras
 
@@ -255,7 +265,7 @@ const char* const kFace = R"py(    # ---- playing
 
     def start(self):
         """Plays. It raises when an element cannot start."""
-        self._error = None
+@ROOM@        self._error = None
         self._ended.clear()
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             message = self.pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
@@ -431,8 +441,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Replaced(kFace, "@GO@",
-                o.cameras ? "        self._let_cameras_go()\n" : "") +
+  t += Replaced(Replaced(kFace, "@GO@",
+                         o.cameras ? "        self._let_cameras_go()\n" : ""),
+                "@ROOM@", o.cameras ? "        self._check_room()\n" : "") +
        "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
        (takes ? kArray : "");
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +

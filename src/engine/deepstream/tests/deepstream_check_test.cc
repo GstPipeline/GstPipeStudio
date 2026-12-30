@@ -123,6 +123,19 @@ int main() {
   desk = gps::engine::CameraDeskOf(shop);
   GPS_CHECK(desk && desk->room == 1 && !desk->open);
 
+  std::puts("-- more cameras than room: nothing would come, and why is told");
+  const auto held = gps::engine::HeldBack(shop);
+  GPS_CHECK(held && held->is_error && held->element == "cams" &&
+            Contains(held->message, "2 cameras and has room for 1") &&
+            held->property == "max-batch-size" && held->value == "2");
+  shop.elements[0].props["max-batch-size"] = "2";
+  GPS_CHECK(!gps::engine::HeldBack(shop) && !gps::engine::HeldBack(multi));
+
+  std::puts("-- a size that is not set is asked for by its name");
+  const auto size = gps::engine::Plainly("Output width not set");
+  GPS_CHECK(size && Contains(*size, "width and height"));
+  GPS_CHECK(!gps::engine::Plainly("Resource not found"));
+
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
       CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());

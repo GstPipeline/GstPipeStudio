@@ -247,6 +247,23 @@ const char* const kCameraMachinery = R"cpp(
     }
   }
 
+  // With more than there is room for it shows none of them, and says nothing.
+  void check_room() {
+    GstElement* source = element(@CAMERAS@);
+    gchar* list = nullptr;
+    guint room = 0;
+    g_object_get(source, "uri-list", &list, "max-batch-size", &room, nullptr);
+    std::stringstream addresses(list ? list : "");
+    g_free(list);
+    guint cameras = 0;
+    for (std::string a; std::getline(addresses, a, ',');) cameras += !a.empty();
+    if (cameras > room) {
+      throw std::runtime_error(std::to_string(cameras) + " cameras, and room for " +
+                               std::to_string(room) + ": max-batch-size of " +
+                               GST_OBJECT_NAME(source));
+    }
+  }
+
   // At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
   // its own. Stopped before the last one has gone, it never comes back.
   void let_cameras_go() {
@@ -270,7 +287,7 @@ const char* const kFace = R"cpp(  // ---- playing
 
   // Throws when an element cannot start.
   void start() {
-    {
+@ROOM@    {
       const std::lock_guard<std::mutex> lock(mutex_);
       ended_ = false;
       error_.clear();
@@ -470,7 +487,9 @@ std::string HeaderText(const Outline& o) {
        "<functional>\n";
   if (late) t += "#include <list>\n";
   t += "#include <map>\n#include <memory>\n#include <mutex>\n#include "
-       "<stdexcept>\n#include <string>\n#include <thread>\n#include "
+       "<stdexcept>\n";
+  if (o.cameras) t += "#include <sstream>\n";
+  t += "#include <string>\n#include <thread>\n#include "
        "<utility>\n\nclass " +
        o.class_name + " {\n public:\n  " + o.class_name +
        "() {\n    gst_init(nullptr, nullptr);\n";
@@ -525,7 +544,9 @@ std::string HeaderText(const Outline& o) {
     t += "  // ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Replaced(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : "");
+  t += Replaced(
+      Replaced(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : ""),
+      "@ROOM@", o.cameras ? "    check_room();\n" : "");
   if (late) t += Replaced(kLate, "@CLASS@", o.class_name);
   if (o.cameras) {
     t +=

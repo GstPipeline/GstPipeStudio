@@ -218,6 +218,10 @@ struct Diagnostic {
   // It is the caps written on the link that ask: what is put there goes before
   // them.
   bool before_caps = false;
+  // The property of the element that gets rid of it, and its value; empty:
+  // none is known.
+  std::string property{};
+  std::string value{};
 };
 
 struct Report {
