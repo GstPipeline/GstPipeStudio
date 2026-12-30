@@ -929,7 +929,10 @@ struct LivePipeline::Impl {
       stopped = true;
     }
     ender.Finish();
-    if (owns_pipeline) gst_element_set_state(pipeline, GST_STATE_NULL);
+    if (owns_pipeline) {
+      CloseSinks(pipeline);
+      gst_element_set_state(pipeline, GST_STATE_NULL);
+    }
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (auto& node : nodes) {
       g_signal_handlers_disconnect_by_data(node.second, this);

@@ -303,7 +303,10 @@ const char* const kFace = R"py(    # ---- playing
             self.pipeline.send_event(Gst.Event.new_eos())
             self._ended.wait(5)
         self._ended.set()
-@GO@        self.pipeline.set_state(Gst.State.NULL)
+@GO@        # A window holds its last picture until it is closed, and nvtracker waits,
+        # as it stops, for each picture it has seen: the sinks go first.
+        self.pipeline.iterate_sinks().foreach(lambda sink: sink.set_state(Gst.State.NULL))
+        self.pipeline.set_state(Gst.State.NULL)
         if self._error and not self._told:
             self._told = True
             raise RuntimeError(self._error)

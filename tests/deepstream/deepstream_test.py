@@ -331,6 +331,34 @@ def model():
     check(all(0.5 < sure <= 1 and left >= 0 and top >= 0 and wide > 0 and high > 0 and left + wide <= 1281 and top + high <= 721
               for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
     on_the_card(video, sound)
+    in_a_window(config)
+
+
+def in_a_window(config):
+    """A tracker waits, as it stops, for the pictures a window still holds: the program and the classes close the window first."""
+    print("-- followed, shown in a window, and stopped")
+    if not shutil.which("Xvfb"):
+        print("   skipped: no Xvfb here")
+        return
+    screen = subprocess.Popen(["Xvfb", ":77", "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        ENV["DISPLAY"] = ":77"
+        path = imported("window", f"nvurisrcbin uri=file://{SAMPLES}/streams/sample_720p.mp4 ! m.sink_0 nvstreammux name=m batch-size=1 "
+                        f"width=640 height=360 ! nvinfer config-file-path={config} ! nvtracker ll-lib-file={SAMPLES}/../lib/libnvds_nvmultiobjecttracker.so "
+                        f"ll-config-file={SAMPLES}/configs/deepstream-app/config_tracker_NvSORT.yml ! nvvideoconvert ! video/x-raw,format=BGRx ! ximagesink")
+        code, answer, said = tool("gps-run", path, "--timeout-ms", "12000", timeout=60)
+        check(answer.get("status") == "timeout" and "by force" not in said, f"the program does not let go: {said[-500:]}")
+        folder = os.path.join(TMP, "window")
+        code, _, said = tool("gps-ship", path, "window", folder, "--code", "python")
+        check_eq(code, 0, f"the class: {said[-500:]}")
+        run = subprocess.run([sys.executable, "-c", "from window import Window\nw = Window()\nw.start()\nw.wait(3)\nw.stop()\nprint('stopped')"],
+                             cwd=folder, env=ENV, capture_output=True, text=True, timeout=60)
+        check("stopped" in run.stdout, f"the class does not let go: {run.stderr[-500:]}")
+    except subprocess.TimeoutExpired as e:
+        check(False, f"it never stops: {e.cmd}")
+    finally:
+        screen.kill()
+        screen.wait()
 
 
 def on_the_card(video, sound):

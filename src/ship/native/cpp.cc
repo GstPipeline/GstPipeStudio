@@ -340,7 +340,7 @@ const char* const kFace = R"cpp(  // ---- playing
     }
     end();
     if (listener_.joinable()) listener_.join();
-@GO@    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
+@GO@    close();
     if (error_.empty() || told_) return;
     told_ = true;
     throw std::runtime_error(error_);
@@ -471,6 +471,20 @@ const char* const kListening = R"cpp(
     const std::lock_guard<std::mutex> lock(mutex_);
     return ended_;
   }
+  // A window holds its last picture until it is closed, and nvtracker waits, as
+  // it stops, for each picture it has seen: the sinks go first.
+  void close() {
+    GstIterator* sinks = gst_bin_iterate_sinks(GST_BIN(pipeline_.get()));
+    gst_iterator_foreach(
+        sinks,
+        [](const GValue* sink, gpointer) {
+          gst_element_set_state(GST_ELEMENT(g_value_get_object(sink)), GST_STATE_NULL);
+        },
+        nullptr);
+    gst_iterator_free(sinks);
+    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
+  }
+
   void end(const std::string& why = "") {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (error_.empty()) error_ = why;
@@ -576,8 +590,7 @@ std::string HeaderText(const Outline& o) {
   if (o.cameras) t += kCountCameras;
   t += "  }\n\n  ~" + o.class_name +
        "() {\n    end();\n    if (listener_.joinable()) listener_.join();\n" +
-       (o.cameras ? "    let_cameras_go();\n" : "") +
-       "    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);\n  }\n  " +
+       (o.cameras ? "    let_cameras_go();\n" : "") + "    close();\n  }\n  " +
        o.class_name + "(const " + o.class_name + "&) = delete;\n  " +
        o.class_name + "& operator=(const " + o.class_name + "&) = delete;\n\n";
   if (!o.settings.empty()) {

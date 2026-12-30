@@ -53,6 +53,22 @@ std::string ErrorText(const GError* error, const gchar* debug) {
   return text;
 }
 
+void CloseSinks(GstElement* pipeline) {
+  if (!GST_IS_BIN(pipeline)) return;
+  GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
+  gst_iterator_foreach(
+      all,
+      [](const GValue* item, gpointer) {
+        auto* element = GST_ELEMENT(g_value_get_object(item));
+        if (!GST_IS_BIN(element) &&
+            GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
+          gst_element_set_state(element, GST_STATE_NULL);
+        }
+      },
+      nullptr);
+  gst_iterator_free(all);
+}
+
 GstPad* RequestPad(GstElement* element, const std::string& name) {
 #if GST_CHECK_VERSION(1, 20, 0)
   return gst_element_request_pad_simple(element, name.c_str());

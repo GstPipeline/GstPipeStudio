@@ -136,7 +136,9 @@ void StayInMixer(GstPad* from, State& state) {
 struct Given {
   std::shared_ptr<State> state;
   bool to_file = false;
-  GstBuffer* last = nullptr;
+  // The picture alone, without what others wrote on its buffer: nvtracker
+  // waits, as it stops, until nobody holds that any more.
+  GstMemory* last = nullptr;
 };
 
 // Counts what still moves towards a file. An element that gives one picture
@@ -147,12 +149,14 @@ GstPadProbeReturn OnGiven(GstPad* pad, GstPadProbeInfo* info, gpointer data) {
   Given& given = *static_cast<Given*>(data);
   bool again = false;
   if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
-    GstBuffer* now = GST_PAD_PROBE_INFO_BUFFER(info);
-    again =
-        given.last && gst_buffer_n_memory(given.last) > 0 &&
-        gst_buffer_n_memory(now) > 0 &&
-        gst_buffer_peek_memory(given.last, 0) == gst_buffer_peek_memory(now, 0);
-    gst_buffer_replace(&given.last, now);
+    GstBuffer* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
+    GstMemory* now = gst_buffer_n_memory(buffer) > 0
+                         ? gst_buffer_peek_memory(buffer, 0)
+                         : nullptr;
+    again = now && given.last == now;
+    if (now) gst_memory_ref(now);
+    if (given.last) gst_memory_unref(given.last);
+    given.last = now;
   }
   if (!again && given.to_file) ++given.state->moved;
   if (!again || gst_pad_get_task_state(pad) != GST_TASK_STARTED) {
@@ -250,15 +254,6 @@ std::set<std::string> SilentOf(const Ender::Nodes& nodes) {
   return silent;
 }
 
-// A sink that waits for its place in time lets go.
-void EndSink(const GValue* item, gpointer) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (!GST_IS_BIN(element) &&
-      GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
-    gst_element_set_state(element, GST_STATE_NULL);
-  }
-}
-
 // A bin's own pads are those of what is in it.
 // It is asked to end. One that does not know how is ended for: its pad has
 // given an EOS, so its next push comes back with that.
@@ -354,7 +349,8 @@ void WatchGiven(const GValue* item, gpointer data) {
                                      GST_PAD_PROBE_TYPE_BUFFER_LIST),
         OnGiven, new Given{watch.state, watch.before_files.contains(element)},
         [](gpointer given) {
-          gst_buffer_replace(&static_cast<Given*>(given)->last, nullptr);
+          GstMemory* last = static_cast<Given*>(given)->last;
+          if (last) gst_memory_unref(last);
           delete static_cast<Given*>(given);
         });
     gst_object_unref(pad);
@@ -543,7 +539,7 @@ void Ender::Finish() {
   const auto taken = [this] { return state_->sources == 0; };
   if (!taken()) {
     lock.unlock();
-    ForEach(pipeline_, EndSink, nullptr);  // one may hold it up
+    CloseSinks(pipeline_);  // one waits for its place in time, and holds it up
     lock.lock();
   }
   const bool sent = state_->sent;

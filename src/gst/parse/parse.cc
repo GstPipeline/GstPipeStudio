@@ -40,6 +40,7 @@ struct Unref {
 };
 struct EndAndUnref {  // the parsed pipeline: a probe may have left it playing
   void operator()(GstElement* pipeline) const {
+    CloseSinks(pipeline);
     gst_element_set_state(pipeline, GST_STATE_NULL);
     gst_object_unref(pipeline);
   }
