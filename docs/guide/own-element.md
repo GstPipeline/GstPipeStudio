@@ -123,6 +123,33 @@ Name it in `plugin.json` too, and every program knows it before the pipeline pla
 Then [the code of your pipeline](use-it.md#as-code) has a function for it, `on_line_crossed(call)`.
 [visionevents](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter/visionevents) is a whole element that does this.
 
+## 6. Work in the graphics card
+
+With DeepStream the pictures of all cameras lie in the card's memory, one batch in a buffer. An element can work on them there, with a CUDA
+function of its own, and nothing is copied to the computer and back.
+
+[mosaic](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/mosaic) is a whole element that does this: it makes what the detector
+found unrecognisable. Take the folder as the beginning of yours:
+
+| File | What stands in it |
+|---|---|
+| `mosaic.cpp` | The element. Its part `work` goes through what was found and calls `hide` for each |
+| `hide.cu` | The CUDA function, which draws |
+| `hide.h` | What `mosaic.cpp` calls. CUDA's compiler reads it too, so GStreamer's headers do not belong here |
+| `CMakeLists.txt` | Three lines more than usual: they find `nvcc` and add `hide.cu` |
+
+It needs the CUDA toolkit beside DeepStream. In the folder `examples` of the repository:
+
+```
+gps-element import mosaic
+gps-element build mosaic
+gps-element install mosaic
+```
+
+Then put `mosaic` behind `nvinfer` or `nvtracker`. `cells` says how much is still to be seen, and changes while it plays. What the detector
+misses is not hidden, so choose one that knows your rooms. A Jetson keeps its pictures in another kind of memory; there the element says so
+and stops.
+
 ## In other programs
 
 The programs of GstPipeStudio find your elements by themselves. GStreamer's own do not, and neither does a pipeline that is used as
