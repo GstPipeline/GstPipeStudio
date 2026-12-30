@@ -100,6 +100,7 @@ int main() {
                         "nvmultiurisrcbin",
                         {{"uri-list", "file:///x/a.mp4, file:///x/b.mp4"}},
                         {}};
+  played.elements[0].props["port"] = "0";
   played.elements[1].props["batch-size"] = "2";
   GPS_CHECK(CheckDeepStream(played).empty());
   played.elements[0].props["uri-list"] = "file:///x/a.mp4,rtsp://10.0.0.5/a";
@@ -134,6 +135,91 @@ int main() {
   const auto size = gps::engine::Plainly("Output width not set");
   GPS_CHECK(size && Contains(*size, "width and height"));
   GPS_CHECK(!gps::engine::Plainly("Resource not found"));
+
+  std::puts("-- everyone on the network could add a camera");
+  shop.elements[0].props.erase("port");
+  found = CheckDeepStream(shop);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            Contains(found[0].message, "no password") &&
+            found[0].property == "port" && found[0].value == "127.0.0.1:9000");
+  for (const char* port : {"127.0.0.1:9000", "0.0.0.0:9000", "0"}) {
+    shop.elements[0].props["port"] = port;  // said on purpose
+    GPS_CHECK(CheckDeepStream(shop).empty());
+  }
+
+  std::puts("-- settings that speak of a model or a class that is not there");
+  const auto write = [&dir](const char* name, const std::string& text) {
+    GPS_CHECK(!gps::os::WriteFileAtomic(dir.path() + "/" + name, text));
+    return dir.path() + "/" + name;
+  };
+  write("four.txt", "car\nbicycle\nperson\nroad_sign\n");
+  const std::string rules = write("lines.txt",
+                                  "[property]\nenable=1\n"
+                                  "[line-crossing-stream-0]\nenable=1\n"
+                                  "line-crossing-In=1;2;3;4;5;6;7;8\n"
+                                  "class-id=2\n"
+                                  "[roi-filtering-stream-1]\nenable=0\n"
+                                  "class-id=9\n");
+  Plan row;
+  row.elements = {
+      {"first",
+       "nvinfer",
+       {{"config-file-path",
+         write("first.txt",
+               "[property]\ngie-unique-id=1\nnum-detected-classes=4\n"
+               "labelfile-path=four.txt\nfilter-out-class-ids=0;1;3\n"
+               "[class-attrs-all]\npre-cluster-threshold=0.99\n")}},
+       {}},
+      {"second",
+       "nvinfer",
+       {{"config-file-path",
+         write("second.yml",
+               "property:\n  gie-unique-id: 2\n  process-mode: 2\n"
+               "  operate-on-gie-id: 1  # the first\n"
+               "  num-detected-classes: 1\n")}},
+       {}},
+      {"follow", "nvtracker", {}, {}},
+      {"count", "nvdsanalytics", {{"config-file", rules}}, {}},
+  };
+  row.links = {{{"first", "src", -1}, {"second", "sink"}, "", {}},
+               {{"second", "src", -1}, {"follow", "sink"}, "", {}},
+               {{"follow", "src", -1}, {"count", "sink"}, "", {}}};
+  // A threshold is the developer's own: nothing is said of it.
+  GPS_CHECK(CheckDeepStream(row).empty());
+
+  Plan wrong = row;
+  wrong.elements[1].props["infer-on-gie-id"] = "5";
+  found = CheckDeepStream(wrong);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            Contains(found[0].message, "model 5") &&
+            found[0].property == "infer-on-gie-id" && found[0].value == "1");
+  wrong.elements[1].props["infer-on-gie-id"] = "-1";  // on what any found
+  GPS_CHECK(CheckDeepStream(wrong).empty());
+  wrong.elements[1].props["unique-id"] = "1";
+  found = CheckDeepStream(wrong);
+  GPS_CHECK(found.size() == 1 &&
+            Contains(found[0].message, "second and first are both number 1"));
+
+  wrong = row;
+  wrong.links.erase(wrong.links.begin() + 1, wrong.links.end());
+  wrong.links.push_back({{"second", "src", -1}, {"count", "sink"}, "", {}});
+  found = CheckDeepStream(wrong);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "Put nvtracker"));
+
+  wrong = row;
+  write("lines.txt",
+        "[roi-filtering-stream-0]\nenable=1\nroi-A=1;1;2;2;3;3\n"
+        "class-id=3\n[roi-filtering-stream-1]\nenable=1\nclass-id=-1\n");
+  found = CheckDeepStream(wrong);
+  GPS_CHECK(found.size() == 1 && found[0].element == "count" &&
+            Contains(found[0].message,
+                     "class 3 (road_sign) in [roi-filtering-stream-0]") &&
+            Contains(found[0].message, "2 (person)"));
+
+  wrong.elements[3].props["config-file"] = dir.path() + "/none.txt";
+  found = CheckDeepStream(wrong);
+  GPS_CHECK(found.size() == 1 && found[0].is_error &&
+            Contains(found[0].message, "was not found"));
 
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
