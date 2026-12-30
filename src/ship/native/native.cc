@@ -90,7 +90,8 @@ std::optional<Language> LanguageOf(std::string_view word) {
 }
 
 std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
-                                       const Order& order, Language language) {
+                                       const Order& order, Language language,
+                                       const std::string& target) {
   if (order.name.empty() || order.name != NameFor(order.name)) {
     return "Choose a name of lowercase letters, digits and underscores that "
            "starts with a letter: " +
@@ -99,7 +100,11 @@ std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
   if (order.plan.elements.empty()) return "The pipeline is empty.";
   auto outline = OutlineOf(catalog, order);
   if (auto* why = std::get_if<std::string>(&outline)) return *why;
-  const Outline& o = std::get<Outline>(outline);
+  Outline& o = std::get<Outline>(outline);
+  if (o.files && !target.empty() &&
+      os::AbsolutePath(target) != os::AbsolutePath(order.folder)) {
+    o.elsewhere = os::AbsolutePath(order.folder);
+  }
   Code code{
       o.class_name, language == Language::kPython ? PythonOf(o) : CppOf(o),
       {},           PrivateIn(order.plan),
@@ -182,7 +187,7 @@ wire::ShipReply WriteCode(engine::Catalog& catalog, const Order& order,
                           Language language, const std::string& folder) {
   wire::ShipReply reply;
   reply.status = "error";
-  const auto code = CodeOf(catalog, order, language);
+  const auto code = CodeOf(catalog, order, language, folder);
   if (const auto* why = std::get_if<std::string>(&code)) {
     reply.message = *why;
     return reply;

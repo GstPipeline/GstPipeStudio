@@ -106,8 +106,40 @@ int main() {
     GPS_CHECK(!Contains(code.files.front().text, "@ROOM@"));
   }
 
-  std::puts("-- written again, but not over what a person changed");
+  std::puts("-- only this computer adds cameras, whatever port is drawn");
+  for (const char* port : {"", "8000", "0.0.0.0:8000"}) {
+    ship::Order cams = shop;
+    if (*port) cams.plan.elements.back().props["port"] = port;
+    const auto made = ship::CodeOf(engine, cams, ship::Language::kPython);
+    const std::string text = std::get<ship::Code>(made).files.front().text;
+    const std::string door =
+        Contains(port, ":") ? port
+                            : "127.0.0.1:" + std::string(*port ? port : "9000");
+    GPS_CHECK(Contains(text, "\"port\": \"" + door + "\""));
+  }
+
+  std::puts("-- a file beside the pipeline is found beside the class");
   const os::TempFolder folder("gps-native");
+  GPS_CHECK(!os::WriteFileAtomic(folder.path() + "/look.txt", "x"));
+  ship::Order files = Demo();
+  files.plan.elements[0].props["pattern"] = "look.txt";
+  files.folder = folder.path();
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto text = [&](const std::string& target) {
+      const auto made = ship::CodeOf(engine, files, language, target);
+      return std::get<ship::Code>(made).files.front().text;
+    };
+    GPS_CHECK(Contains(text(""), "beside(\"look.txt\")"));
+    GPS_CHECK(!Contains(text(""), folder.path()));  // it can be given away
+    GPS_CHECK_EQ(text(folder.path()), text(""));
+    GPS_CHECK(Contains(text("/somewhere/else"), folder.path()));
+    GPS_CHECK(!Contains(text("/somewhere/else"),
+                        "@"
+                        "ELSEWHERE"));
+  }
+
+  std::puts("-- written again, but not over what a person changed");
   const auto write = [&] {
     return ship::WriteCode(engine, Demo(), ship::Language::kPython,
                            folder.path());

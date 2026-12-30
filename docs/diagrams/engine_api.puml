@@ -151,6 +151,8 @@ __
 +is_error : bool
 +message : std::string
 +pad : std::string
++property : std::string
++value : std::string
 }
 class "engine::Report" as C_0001398735235587151967
 class C_0001398735235587151967 {

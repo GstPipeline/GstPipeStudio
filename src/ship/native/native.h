@@ -56,10 +56,12 @@ struct Code {
   std::string needs;  // where it runs: "GStreamer and NVIDIA DeepStream"
 };
 
-// The name is the order's; its version and description are not used. The
-// string: it cannot be written, and why.
+// The name is the order's; its version and description are not used. target:
+// the folder it will lie in; "": the pipeline's own. The string: it cannot be
+// written, and why.
 std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
-                                       const Order& order, Language language);
+                                       const Order& order, Language language,
+                                       const std::string& target = "");
 
 // The lines of a class file that make an element.
 Lines LinesOf(const std::string& text, Language language,

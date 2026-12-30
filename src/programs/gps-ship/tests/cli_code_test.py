@@ -117,6 +117,8 @@ p.pattern = "ball"
 assert int(p.pattern) == 18, p.pattern
 p.quality = 40
 heard = []
+def broken(fields): raise ValueError("a mistake of yours")
+p.on_message("splitmuxsink-fragment-closed", broken)
 p.on_message("splitmuxsink-fragment-closed", heard.append)
 made = []
 p.on_files_muxer_added(lambda muxer: made.append(muxer.get_factory().get_name()))
@@ -139,6 +141,7 @@ print("fine", n)
     if HAS_GI:
         r = subprocess.run([sys.executable, "-c", use], cwd=app, capture_output=True, text=True, timeout=60)
         check(r.returncode == 0 and "fine" in r.stdout, "the Python class: " + r.stdout + r.stderr[-1500:])
+        check_eq(r.stderr.count("ValueError: a mistake of yours"), 2, "a mistake in your function is told, and the next message is heard")
         check_eq(sorted(os.listdir(out)), ["part00.mkv", "part01.mkv"], "the command cut the recording in two")
     else:
         print("no GStreamer for Python here: the class is only compiled")
@@ -229,6 +232,19 @@ target=file.location
         r = subprocess.run([sys.executable, "-c", "import film; p = film.Film(); p.film = '/none.avi'\ntry: p.start()\nexcept RuntimeError as e: print(e)"],
                            cwd=film, capture_output=True, text=True, timeout=60)
         check("file: Resource not found" in r.stdout, "it says what is wrong: " + r.stdout + r.stderr)
+
+    # A file named without its folder lies beside the pipeline, wherever the program is started and the class was put.
+    with open(t.path("film.conf")) as f:
+        beside = f.read().replace(t.path("av.avi"), "av.avi")
+    with open(t.path("beside.conf"), "w") as f:
+        f.write(beside)
+    check_eq(t.json("gps-check", t.path("beside.conf"))[0], 0, "it is checked from another folder")
+    for folder in (t.path("."), t.path("away")):
+        code_, reply, _ = code(t, t.path("beside.conf"), "beside", folder, "python")
+        check_eq((code_, reply["message"]), (0, ""), "beside.py")
+        if HAS_GI:
+            r = subprocess.run([sys.executable, os.path.join(folder, "beside.py")], cwd="/", capture_output=True, text=True, timeout=60)
+            check_eq((r.returncode, r.stderr), (0, ""), "it finds its file from " + folder)
 
     code_, reply, _ = code(t, t.path("film.conf"), "My-Film", film, "python")
     check(code_ == 1 and "my_film" in reply["message"], "a name that cannot be one: " + reply["message"])

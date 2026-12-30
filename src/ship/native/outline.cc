@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/planning/planning.h"
 #include "engine/api/api.h"
 #include "engine/deepstream/deepstream.h"
 #include "model/catalog/catalog.h"
@@ -123,6 +124,7 @@ class Drafter {
     for (const Param& p : std::get<Manifest>(face).params) Offer(p);
     for (const Port& p : std::get<Manifest>(face).ports) Open(p);
     out_.cameras = engine::CameraDeskOf(plan_);
+    if (out_.cameras) KeepDoorHere(*out_.cameras);
     return std::move(out_);
   }
 
@@ -137,6 +139,12 @@ class Drafter {
     variables_[e.name] = local_.Fresh(e.name);
     out_.pieces.push_back({variables_[e.name], e.factory, e.name,
                            ValuesOf(e.props, info.properties)});
+    for (Value& v : out_.pieces.back().settings) {
+      v.is_beside =
+          doc::FileBeside(plan_, e.name, v.name, v.text, order_.folder)
+              .has_value();
+      out_.files = out_.files || v.is_beside;
+    }
     out_.nvidia = out_.nvidia || info.entry.nvidia;
     out_.own_elements = out_.own_elements || order_.modules.contains(e.factory);
     for (const model::SignalInfo& s : info.own_signals) {
@@ -159,6 +167,22 @@ class Drafter {
                                e.factory, m.name, m.fields});
     }
     return "";
+  }
+
+  // The class is the one that asks the cameras' web server, so nobody else on
+  // the network needs to reach it.
+  void KeepDoorHere(const engine::CameraDesk& desk) {
+    const auto source =
+        std::ranges::find(out_.pieces, desk.element, &Piece::name);
+    if (!desk.open || source == out_.pieces.end()) return;
+    std::vector<Value>& settings = source->settings;
+    const auto port =
+        std::ranges::lower_bound(settings, "port", {}, &Value::name);
+    if (port != settings.end() && port->name == "port") {
+      port->text = desk.door;
+    } else {
+      settings.insert(port, {"port", "string", desk.door});
+    }
   }
 
   const model::PadTemplateInfo* TemplateOf(const std::string& element,

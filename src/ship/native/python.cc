@@ -35,6 +35,7 @@ std::string Quoted(const std::string& text) {
 }
 
 std::string Literal(const Value& v) {
+  if (v.is_beside) return "_beside(" + Quoted(v.text) + ")";
   if (v.kind == "boolean" && (v.text == "true" || v.text == "false")) {
     return v.text == "true" ? "True" : "False";
   }
@@ -181,8 +182,9 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
         self._camera("remove", name, address)
 
     def _camera(self, change, name, address):
-        # nvmultiurisrcbin has a small web server of its own for this.
-        source = self.element(@CAMERAS@)
+        # nvmultiurisrcbin has a small web server of its own for this. It has no
+        # password, so its port says 127.0.0.1: only this computer reaches it.
+        door = self.element(@CAMERAS@).get_property("port")
         order = {
             "key": "sensor",
             "value": {
@@ -194,8 +196,7 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
         }
         said = urllib.request.urlopen(
             urllib.request.Request(
-                f"http://{source.get_property('ip-address')}:{source.get_property('port')}"
-                f"/api/v1/stream/{change}",
+                f"http://{door}/api/v1/stream/{change}",
                 json.dumps(order).encode(),
                 {"Content-Type": "application/json"},
             ),
@@ -249,6 +250,17 @@ def array(sample):
     data = sample.get_buffer()
     rows = numpy.frombuffer(data.extract_dup(0, data.get_size()), numpy.uint8)
     return rows.reshape(height, -1)[:, : width * colours].reshape(height, width, colours)
+)py";
+
+const char* const kBeside = R"py(
+
+def _beside(name):
+    """The pipeline's own file: @WHERE@."""
+    for folder in (os.path.dirname(os.path.abspath(__file__)),@ELSEWHERE@):
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            return path
+    return name
 )py";
 
 const char* const kWrite = R"py(
@@ -363,7 +375,10 @@ const char* const kListening = R"py(
                 names = [said.nth_field_name(i) for i in range(said.n_fields())]
                 fields = {name: said.get_value(name) for name in names}
                 for call in calls:
-                    call(fields)
+                    try:
+                        call(fields)
+                    except Exception:  # yours; the next message must still be heard
+                        traceback.print_exc()
 )py";
 
 std::string Replaced(std::string text, const std::string& from,
@@ -373,6 +388,15 @@ std::string Replaced(std::string text, const std::string& from,
     text.replace(at, from.size(), to);
   }
   return text;
+}
+
+std::string BesideText(const Outline& o) {
+  return Replaced(
+      Replaced(kBeside, "@WHERE@",
+               o.elsewhere.empty()
+                   ? "it lies beside this one"
+                   : "beside this one, or where the pipeline was drawn"),
+      "@ELSEWHERE@", o.elsewhere.empty() ? "" : " " + Quoted(o.elsewhere));
 }
 
 }  // namespace
@@ -394,9 +418,10 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       ":\n"
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
   if (o.cameras) t += "import json\n";
-  if (o.own_elements) t += "import os\n";
+  if (o.own_elements || o.files) t += "import os\n";
   t += "import threading\n";
   if (o.cameras) t += "import time\n";
+  t += "import traceback\n";
   if (o.cameras) t += "import urllib.request\n";
   t += "\nimport gi\n\ngi.require_version(\"Gst\", \"1.0\")\n"
        "from gi.repository import GObject, Gst  # noqa: E402\n\n"
@@ -445,7 +470,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
                          o.cameras ? "        self._let_cameras_go()\n" : ""),
                 "@ROOM@", o.cameras ? "        self._check_room()\n" : "") +
        "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
-       (takes ? kArray : "");
+       (takes ? kArray : "") + (o.files ? BesideText(o) : "");
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +
        "()\n    pipeline.start()\n    try:\n        pipeline.wait()\n"
        "    except KeyboardInterrupt:\n        pass\n    finally:\n"

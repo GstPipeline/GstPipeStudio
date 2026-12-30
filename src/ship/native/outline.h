@@ -19,6 +19,7 @@ namespace gps::ship {
 
 struct Value {  // of a setting, as its text and its kind (model.catalog)
   std::string name, kind, text;
+  bool is_beside = false;  // text names a file that lies beside the pipeline's
 };
 
 struct Piece {  // an element
@@ -70,6 +71,8 @@ struct Outline {
   std::optional<engine::CameraDesk> cameras;
   bool own_elements = false;
   bool nvidia = false;
+  bool files = false;     // one of the settings names a file beside
+  std::string elsewhere;  // the folder of those, when the class lies in another
 };
 
 std::variant<Outline, std::string> OutlineOf(engine::Catalog& catalog,

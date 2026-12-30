@@ -15,6 +15,7 @@ namespace {
 
 // How g_object_set() takes a value, "": as text, through GStreamer's reader.
 std::string Literal(const Value& v) {
+  if (v.is_beside) return "beside(" + CppLiteral(v.text) + ").c_str()";
   if (v.kind == "string") return CppLiteral(v.text);
   if (v.kind == "boolean" && (v.text == "true" || v.text == "false")) {
     return v.text == "true" ? "TRUE" : "FALSE";
@@ -215,20 +216,23 @@ const char* const kCameraMachinery = R"cpp(
   // nvmultiurisrcbin has a small web server of its own for this.
   void camera(const std::string& change, const std::string& name,
               const std::string& address) {
-    gchar *host = nullptr, *port = nullptr;
-    g_object_get(element(@CAMERAS@), "ip-address", &host, "port", &port, nullptr);
+    // It has no password, so its port says 127.0.0.1: only this computer reaches it.
+    gchar* port = nullptr;
+    g_object_get(element(@CAMERAS@), "port", &port, nullptr);
+    const std::string door = port ? port : "";
+    g_free(port);
     const std::string order =
         "{\"key\":\"sensor\",\"value\":{\"camera_id\":\"" + name +
         "\",\"camera_name\":\"" + name + "\",\"camera_url\":\"" + address +
         "\",\"change\":\"camera_" + change + "\"}}";
     const std::string text =
-        "POST /api/v1/stream/" + change + " HTTP/1.1\r\nHost: " + host +
+        "POST /api/v1/stream/" + change + " HTTP/1.1\r\nHost: " + door +
         "\r\nContent-Type: application/json\r\nConnection: close\r\n"
         "Content-Length: " + std::to_string(order.size()) + "\r\n\r\n" + order;
     GSocketClient* client = g_socket_client_new();
     g_socket_client_set_timeout(client, 10);
-    GSocketConnection* line = g_socket_client_connect_to_host(
-        client, host, static_cast<guint16>(std::stoi(port)), nullptr, nullptr);
+    GSocketConnection* line =
+        g_socket_client_connect_to_host(client, door.c_str(), 9000, nullptr, nullptr);
     gchar answer[1024] = "";
     if (line) {
       GIOStream* both = G_IO_STREAM(line);
@@ -239,8 +243,6 @@ const char* const kCameraMachinery = R"cpp(
       g_object_unref(line);
     }
     g_object_unref(client);
-    g_free(host);
-    g_free(port);
     // It answers "200 OK" to an order it refuses too, and says why inside.
     if (std::string(answer).find("SUCCESS") == std::string::npos) {
       throw std::runtime_error("camera " + name + ": " + answer);
@@ -281,6 +283,20 @@ const char* const kCountCameras = R"cpp(
     // DeepStream's own messages: what is said of each camera that comes and goes.
     on_message("stream-add", [this](const GstStructure*) { ++cameras_; });
     on_message("stream-remove", [this](const GstStructure*) { --cameras_; });
+)cpp";
+
+const char* const kBeside = R"cpp(
+  // The pipeline's own file: @WHERE@.
+  static std::string beside(const std::string& name) {
+    const std::string me = __FILE__;
+    const std::string here = me.substr(0, me.find_last_of('/') + 1) + ".";
+    const std::vector<std::string> folders{here@ELSEWHERE@};
+    for (const std::string& folder : folders) {
+      const std::string path = folder + "/" + name;
+      if (g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR)) return path;
+    }
+    return name;
+  }
 )cpp";
 
 const char* const kFace = R"cpp(  // ---- playing
@@ -469,6 +485,18 @@ std::string Replaced(std::string text, const std::string& from,
   return text;
 }
 
+std::string BesideText(const Outline& o) {
+  return Replaced(
+      Replaced(kBeside, "@WHERE@",
+               o.elsewhere.empty()
+                   ? "it lies beside this one"
+                   : "beside this one, or where the pipeline was drawn"),
+      "@ELSEWHERE@",
+      o.elsewhere.empty() ? ""
+                          : ",\n                                     " +
+                                CppLiteral(o.elsewhere));
+}
+
 std::string HeaderText(const Outline& o) {
   bool late = false;
   for (const Joint& j : o.joints) late = late || j.late >= 0;
@@ -552,6 +580,7 @@ std::string HeaderText(const Outline& o) {
     t +=
         Replaced(kCameraMachinery, "@CAMERAS@", CppLiteral(o.cameras->element));
   }
+  if (o.files) t += BesideText(o);
   t += kListening;
   if (late) t += "  std::list<Later> later_;\n";
   if (o.cameras) {
