@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -29,16 +30,21 @@ bool OwnedByBase(GParamSpec* spec) {
          spec->owner_type == GST_TYPE_PAD;
 }
 
+// In the order their author gave them: what matters most is at its top ("uri",
+// "location", "device"). An element's own come before those it has from the
+// classes it is made of; what nobody should use any more is last.
 std::vector<model::PropertyInfo> ClassProperties(GObjectClass* klass) {
   guint n = 0;
   GParamSpec** specs = g_object_class_list_properties(klass, &n);
+  std::ranges::stable_sort(std::span(specs, n), {}, [](const GParamSpec* spec) {
+    return std::pair((spec->flags & G_PARAM_DEPRECATED) != 0,
+                     -static_cast<int>(g_type_depth(spec->owner_type)));
+  });
   std::vector<model::PropertyInfo> out;
   for (guint i = 0; i < n; ++i) {
     if (!OwnedByBase(specs[i])) out.push_back(Describe(specs[i]));
   }
   g_free(specs);
-  std::sort(out.begin(), out.end(),
-            [](const auto& a, const auto& b) { return a.name < b.name; });
   return out;
 }
 

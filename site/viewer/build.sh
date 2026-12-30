@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 
 # The modules the viewer stands on; what of them it does not call is left out
 # by the linker. scripts/check_uses.py looks that none is forgotten.
-# Used by them, but not by what the viewer calls: doc/versions gst/value os/files
+# Used by them, but not by what the viewer calls: doc/filenaming doc/versions gst/value os/files
 modules=(base64 colors doc/conffile doc/diagram doc/importing doc/launchsyntax
   doc/launchtext doc/padrows doc/picture doc/planning doc/privacy
   doc/sharelink doc/templates geometry json labels

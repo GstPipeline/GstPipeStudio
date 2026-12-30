@@ -201,6 +201,7 @@ bool Inspector::Begin(const std::string& title, const std::string& what,
     old->deleteLater();
   }
   rows_ = new QWidget;
+  rows_->setMinimumWidth(1);  // as wide as the panel, whatever a row would like
   list_ = new QVBoxLayout(rows_);
   list_->setContentsMargins(kSide, 4, kSide, 8);
   list_->setSpacing(kBetweenRows);
@@ -219,6 +220,8 @@ void Inspector::Add(const model::PropertyInfo& property, const Tell& tell,
           [tell, name](const std::optional<std::string>& value) {
             tell(name, value);
           });
+  connect(field, &Field::FileWanted, this,
+          [this, name] { emit FileWanted(name); });
   connect(field, &Field::OutsideWanted, this,
           [this, name] { emit ParameterWanted(name); });
   connect(field, &Field::OutsideUnwanted, this,

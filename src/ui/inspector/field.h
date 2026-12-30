@@ -40,6 +40,7 @@ class Field : public QWidget {
 
  signals:
   void Told(const std::optional<std::string>& value);  // nullopt: the default
+  void FileWanted();  // to be chosen, not typed
   void OutsideWanted();
   void OutsideUnwanted(const std::string& parameter);
 

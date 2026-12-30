@@ -206,6 +206,11 @@ int main() {
   GPS_CHECK_EQ(gps::os::PathOfFileUri("file:///x/50%.mp4"),
                std::string("/x/50%.mp4"));
   GPS_CHECK_EQ(gps::os::PathOfFileUri("file://localhost/x"), std::string("/x"));
+  // A comma stands between two addresses in a list.
+  GPS_CHECK_EQ(gps::os::FileUriOf("/x/a b,ç.mp4"),
+               "file:///x/a%20b%2C%C3%A7.mp4");
+  GPS_CHECK_EQ(gps::os::PathOfFileUri(gps::os::FileUriOf("/x/50% ü.mp4")),
+               "/x/50% ü.mp4");
   for (const char* elsewhere : {"", "/x", "rtsp://a/b", "file://there/x"}) {
     GPS_CHECK(gps::os::PathOfFileUri(elsewhere).empty());
   }

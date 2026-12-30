@@ -165,6 +165,28 @@ std::optional<std::string> DialogPrompt::AskFolder(const std::string& title) {
   return chosen.toStdString();
 }
 
+std::vector<std::string> DialogPrompt::AskFiles(const std::string& title,
+                                                const std::string& at,
+                                                bool several) {
+  const QString from = Q(at.empty() ? folder_ : at);
+  const QStringList chosen =
+      several
+          ? QFileDialog::getOpenFileNames(parent_, Q(title), from)
+          : QStringList(QFileDialog::getOpenFileName(parent_, Q(title), from));
+  std::vector<std::string> paths;
+  for (const QString& one : chosen) {
+    if (auto path = Path(one, folder_)) paths.push_back(std::move(*path));
+  }
+  return paths;
+}
+
+std::optional<std::string> DialogPrompt::AskNewFile(const std::string& title,
+                                                    const std::string& at) {
+  return Path(QFileDialog::getSaveFileName(parent_, Q(title),
+                                           Q(at.empty() ? folder_ : at)),
+              folder_);
+}
+
 std::optional<std::string> DialogPrompt::AskProject(
     const std::string& location) {
   QDialog dialog(parent_);

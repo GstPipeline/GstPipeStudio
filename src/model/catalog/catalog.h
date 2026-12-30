@@ -78,8 +78,8 @@ struct FactoryInfo {
   std::string description, author;
   std::vector<PadTemplateInfo> pad_templates;
   std::vector<PropertyInfo>
-      properties;  // sorted by name; GObject's, GstObject's and GstPad's own
-                   // left out
+      properties;  // its own first, in its author's order; GObject's,
+                   // GstObject's and GstPad's left out
   std::vector<SignalInfo> own_signals;  // sorted by name; "signals" is Qt's
   std::vector<MessageInfo> messages;
 };

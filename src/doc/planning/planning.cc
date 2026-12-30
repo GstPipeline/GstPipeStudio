@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <functional>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -14,6 +13,7 @@
 #include <vector>
 
 #include "doc/conffile/conffile.h"
+#include "doc/filenaming/filenaming.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
@@ -75,25 +75,6 @@ std::variant<model::Plan, std::string> PlanOfFile(
     return Placed(std::move(*plan), os::FolderOf(path));
   }
   return planned;
-}
-
-std::optional<std::string> FileBeside(const model::Plan& plan,
-                                      const std::string& element,
-                                      const std::string& property,
-                                      const std::string& value,
-                                      const std::string& folder) {
-  if (folder.empty() || value.empty() || value[0] == '/') return std::nullopt;
-  if (property.ends_with("location")) {
-    bool begins = true, ends = true;
-    for (const model::Plan::Link& l : plan.links) {
-      if (l.sink.element == element) begins = false;
-      if (l.src.element == element) ends = false;
-    }
-    if (ends && !begins) return std::nullopt;
-  }
-  const std::string path = os::AbsolutePath(folder) + "/" + value;
-  if (!os::Exists(path) || os::IsFolder(path)) return std::nullopt;
-  return path;
 }
 
 model::Plan Placed(model::Plan plan, const std::string& folder) {

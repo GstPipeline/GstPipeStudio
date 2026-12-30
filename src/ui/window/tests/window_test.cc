@@ -62,6 +62,7 @@
 #include "engine/api/tests/fake.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -159,6 +160,7 @@ struct Written : gps::qtui::Prompt {
   std::vector<std::string> errors;
   std::string proposed;         // the last package name proposed
   std::string why, suggestion;  // for the lines last asked for
+  std::string began_at;         // where the last file dialog began
 
   SaveAnswer AskSave(const std::string&) override {
     GPS_CHECK(!saves.empty());
@@ -195,6 +197,20 @@ struct Written : gps::qtui::Prompt {
     return Next(paths);
   }
   std::optional<std::string> AskFolder(const std::string&) override {
+    return Next(paths);
+  }
+  std::vector<std::string> AskFiles(const std::string&, const std::string& at,
+                                    bool several) override {
+    began_at = at;
+    std::vector<std::string> chosen;
+    do {
+      if (auto path = Next(paths)) chosen.push_back(*path);
+    } while (several && !paths.empty());
+    return chosen;
+  }
+  std::optional<std::string> AskNewFile(const std::string&,
+                                        const std::string& at) override {
+    began_at = at;
     return Next(paths);
   }
   std::optional<std::string> AskProject(const std::string&) override {
@@ -683,6 +699,37 @@ void Parameters(Window& w, Written& prompt) {
   GPS_CHECK(Doc(w).exposed().empty() && Settled(w));
   Canvas(w).Select(was);
   emit Canvas(w).Selected(was);
+}
+
+void ChoosesAFile(Window& w, gps::testing::FakeEngine& engine,
+                  Written& prompt) {
+  std::puts("-- the file a setting names is chosen, not typed");
+  engine.Knows("uridecodebin", "<src_%u~", {"uri", "silent"});
+  model::PropertyInfo& uri = engine.known["uridecodebin"].properties[0];
+  uri.kind = "string";
+  uri.blurb = "URI to decode";
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  Edits(w).AddFactory("uridecodebin");
+  GPS_CHECK(Settled(w));
+  const std::string box = Doc(w).elements().back().name;
+  Click(w, Selection(box));
+  auto* choose = Properties(w).findChild<QAction*>("choose:uri");
+  GPS_CHECK(choose && !Properties(w).findChild<QAction*>("choose:silent"));
+  if (choose == nullptr) return;
+  Shoot(w, "window-choose-file");
+  prompt.paths = {"/v/my video.mp4"};
+  choose->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements().back().props.at("uri"),
+               "file:///v/my%20video.mp4");
+  prompt.paths = {Written::kCancel};
+  choose->trigger();
+  GPS_CHECK_EQ(Doc(w).elements().back().props.at("uri"),
+               "file:///v/my%20video.mp4");
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
 }
 
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
@@ -1637,6 +1684,7 @@ int main(int argc, char** argv) {
 
   Newcomer(w, engine, prompt);
   LongValidation(w, engine);
+  ChoosesAFile(w, engine, prompt);
   ByHand(w, prompt);
 
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);

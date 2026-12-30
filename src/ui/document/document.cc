@@ -286,6 +286,8 @@ void Document::ConnectInspector() {
                  const std::optional<std::string>& value) {
             edits_.SetProperty(property, value);
           });
+  connect(form, &Inspector::FileWanted, this,
+          [this](const std::string& p) { edits_.ChooseFile(p); });
   connect(form, &Inspector::ParameterWanted, this,
           [this](const std::string& p) { edits_.AddParameter(p); });
   connect(form, &Inspector::ParameterUnwanted, this,

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -25,6 +26,17 @@ std::string Trim(const std::string& text) {
   const size_t a = text.find_first_not_of(" \t\r\n");
   if (a == std::string::npos) return "";
   return text.substr(a, text.find_last_not_of(" \t\r\n") - a + 1);
+}
+
+// Its words, whatever its author put between them: some of NVIDIA's are in
+// several lines, with tabs.
+std::string OneLine(const char* text) {
+  std::istringstream words(text ? text : "");
+  std::string line;
+  for (std::string word; words >> word;) {
+    line += (line.empty() ? "" : " ") + word;
+  }
+  return line;
 }
 
 // The shortest text that reads back as the same float or double.
@@ -396,7 +408,7 @@ model::PropertyInfo Describe(GParamSpec* spec) {
   auto u = [](std::uint64_t v) { return std::to_string(v); };
   p.name = g_param_spec_get_name(spec);
   p.nick = text(g_param_spec_get_nick(spec));
-  p.blurb = text(g_param_spec_get_blurb(spec));
+  p.blurb = OneLine(g_param_spec_get_blurb(spec));
   p.type_name = g_type_name(spec->value_type);
   p.readable = spec->flags & G_PARAM_READABLE;
   p.writable = spec->flags & G_PARAM_WRITABLE;

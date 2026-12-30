@@ -56,6 +56,7 @@ class Inspector : public QFrame {
   // nullopt: back to the default.
   void Changed(const std::string& property,
                const std::optional<std::string>& value);
+  void FileWanted(const std::string& property);       // to be chosen, not typed
   void ParameterWanted(const std::string& property);  // set it from outside
   void ParameterUnwanted(const std::string& name);    // no longer
   void CapsChanged(const std::string& caps);

@@ -251,6 +251,20 @@ int main(int argc, char** argv) {
   Shoot(form, "inspector-link");
 
   GPS_CHECK(!form.Show(std::monostate{}));
+  std::puts("-- no row is wider than the panel, whatever its words are");
+  {  // as nvinfer's crop-objects-to-roi-boundary, with its badge and buttons
+    doc::ElementView wide;
+    wide.name = "infer";
+    wide.info.entry.factory = "nvinfer";
+    wide.info.properties = {Property(
+        "crop-objects-to-the-boundary-of-their-region", "boolean", "false",
+        "libnvdsinfer_custom_impl_of_a_model_with_a_long_name.so")};
+    GPS_CHECK(form.Show(wide));
+    const auto rows = form.findChildren<gps::ui::Field*>();
+    GPS_CHECK(!rows.isEmpty() &&
+              rows.back()->geometry().right() < form.width() - 8);
+  }
+
   std::puts("-- every row has its room, however it came to be shown");
   QWidget stage;
   stage.resize(900, 620);

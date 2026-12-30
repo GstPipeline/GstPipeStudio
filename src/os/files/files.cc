@@ -341,6 +341,21 @@ std::string PathOfFileUri(const std::string& uri) {
   return out;
 }
 
+std::string FileUriOf(const std::string& path) {
+  std::string uri = "file://";
+  for (const char c : AbsolutePath(path)) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (std::isalnum(byte) ||
+        std::string_view("/-._~").find(c) != std::string_view::npos) {
+      uri += c;
+    } else {
+      constexpr char kDigits[] = "0123456789ABCDEF";
+      uri += {'%', kDigits[byte / 16], kDigits[byte % 16]};
+    }
+  }
+  return uri;
+}
+
 std::vector<std::string> PathList(const std::string& text) {
   std::vector<std::string> out;
   for (size_t start = 0;;) {

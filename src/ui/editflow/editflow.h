@@ -70,6 +70,7 @@ class EditFlow {
   // Of what is selected.
   void SetProperty(const std::string& property,
                    const std::optional<std::string>& value);
+  void ChooseFile(const std::string& property);  // that it names
   // It becomes one of the document's parameters; its name is asked.
   void AddParameter(const std::string& property);
   void RemoveParameter(const std::string& name);

@@ -103,6 +103,29 @@ int main(int argc, char** argv) {
             Prop(v.properties, "is-live")->kind == "boolean" &&
             Prop(v.properties, "is-live")->default_value == "false");
   GPS_CHECK(v.entry.is_source && v.description.size() > 3);
+
+  std::puts("-- in their author's order, its own before those of its classes");
+  const auto names = [](const model::FactoryInfo& of) {
+    std::vector<std::string> all;
+    for (const auto& p : of.properties) all.push_back(p.name);
+    return all;
+  };
+  const auto place = [&names](const model::FactoryInfo& of, const char* name) {
+    const auto all = names(of);
+    return std::ranges::find(all, name) - all.begin();
+  };
+  GPS_CHECK_EQ(names(Info("videocrop")).at(0), "left");  // not "bottom"
+  GPS_CHECK_EQ(place(Info("filesrc"), "location"), 0);
+  GPS_CHECK_EQ(place(v, "pattern"), 0);
+  GPS_CHECK(place(v, "num-buffers") > place(v, "is-live"));
+  // Its own class has none: they are those of the one under it.
+  GPS_CHECK_EQ(place(Info("textoverlay"), "text"), 0);
+
+  std::puts("-- what one does, in one line however its author wrote it");
+  const auto box = Info("videobox");  // "(<0  = add a border)"
+  GPS_CHECK_EQ(Prop(box.properties, "left")->blurb,
+               "Pixels to box at left (<0 = add a border)");
+
   auto a = Info("audiotestsrc");
   const auto* volume = Prop(a.properties, "volume");
   GPS_CHECK(volume && volume->kind == "double" && volume->min == "0" &&

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/editflow/editflow.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -19,11 +20,14 @@
 #include "doc/arrangement/arrangement.h"
 #include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
+#include "doc/filenaming/filenaming.h"
 #include "doc/library/library.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/view/view.h"
 #include "layoutengine/layoutengine.h"
+#include "model/catalog/catalog.h"
+#include "model/filesetting/filesetting.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "qtui/background/background.h"
@@ -248,6 +252,34 @@ void EditFlow::SetProperty(const std::string& property,
   Edit([&](doc::Editor& e) {
     return e.SetProperties(element, {{property, value}});
   });
+}
+
+void EditFlow::ChooseFile(const std::string& property) {
+  const auto* id = std::get_if<std::string>(&canvas_.selection());
+  if (!id) return;
+  const doc::Shown shown = doc::BoxShows(session_, library_, *id);
+  const auto* box = std::get_if<doc::ElementView>(&shown);
+  if (!box) return;
+  const auto& all = box->info.properties;
+  const auto it = std::ranges::find(all, property, &model::PropertyInfo::name);
+  if (it == all.end()) return;
+  const model::FileUse use = model::FileUseOf(*it);
+  const auto set = box->values.find(property);
+  const std::string now = set == box->values.end() ? "" : set->second;
+  const std::string folder = session_.folder();
+  const std::string at = doc::LookFrom(use, now, folder);
+  const std::string title = property + " of " + *id;
+  std::vector<std::string> chosen;
+  if (use == model::FileUse::kFolder) {
+    if (auto path = prompt_.AskFolder(title)) chosen = {std::move(*path)};
+  } else if (use == model::FileUse::kWritten) {
+    if (auto path = prompt_.AskNewFile(title, at)) chosen = {std::move(*path)};
+  } else {
+    chosen = prompt_.AskFiles(title, at, use == model::FileUse::kAddresses);
+  }
+  if (!chosen.empty()) {
+    SetProperty(property, doc::NameFiles(use, chosen, now, folder));
+  }
 }
 
 void EditFlow::AddParameter(const std::string& property) {

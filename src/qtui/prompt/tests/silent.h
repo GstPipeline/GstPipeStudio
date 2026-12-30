@@ -45,6 +45,14 @@ struct Silent : qtui::Prompt {
   Text AskFolder(const std::string& title) override {
     return Unexpected("AskFolder " + title);
   }
+  std::vector<std::string> AskFiles(const std::string& title,
+                                    const std::string&, bool) override {
+    Unexpected("AskFiles " + title);
+    return {};
+  }
+  Text AskNewFile(const std::string& title, const std::string&) override {
+    return Unexpected("AskNewFile " + title);
+  }
   Text AskProject(const std::string&) override {
     return Unexpected("AskProject");
   }

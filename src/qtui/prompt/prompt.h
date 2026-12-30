@@ -64,6 +64,13 @@ class Prompt {
   virtual std::optional<std::string> AskPicturePath(
       const std::string& suggested) = 0;
   virtual std::optional<std::string> AskFolder(const std::string& title) = 0;
+  // Files that are there, for a setting. at: the one it names, or a folder;
+  // "": where the last file was. None: cancelled.
+  virtual std::vector<std::string> AskFiles(const std::string& title,
+                                            const std::string& at,
+                                            bool several) = 0;
+  virtual std::optional<std::string> AskNewFile(const std::string& title,
+                                                const std::string& at) = 0;
   // A new project's folder, which is not there yet: a name, in location or
   // where the answer says.
   virtual std::optional<std::string> AskProject(
@@ -103,6 +110,11 @@ class DialogPrompt : public Prompt {
   std::optional<std::string> AskPicturePath(
       const std::string& suggested) override;
   std::optional<std::string> AskFolder(const std::string& title) override;
+  std::vector<std::string> AskFiles(const std::string& title,
+                                    const std::string& at,
+                                    bool several) override;
+  std::optional<std::string> AskNewFile(const std::string& title,
+                                        const std::string& at) override;
   std::optional<std::string> AskProject(const std::string& location) override;
   std::optional<PackageAnswer> AskPackage(
       const PackageAnswer& proposed) override;

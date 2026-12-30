@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QEnterEvent>
@@ -26,6 +27,7 @@
 
 #include "model/catalog/catalog.h"
 #include "model/change/change.h"
+#include "model/filesetting/filesetting.h"
 #include "qtui/theme/icons.h"
 #include "qtui/words/words.h"
 
@@ -74,6 +76,24 @@ void AddTag(QHBoxLayout& top, model::Change change) {
                    change == model::Change::kWhilePlaying ? "live" : "");
   tag->setToolTip(Q(model::Say(change)));
   top.addWidget(tag);
+}
+
+const char* ChooseWhat(model::FileUse use) {  // nullptr: it names no file
+  switch (use) {
+    case model::FileUse::kNone:
+    case model::FileUse::kElsewhere:
+      break;
+    case model::FileUse::kRead:
+    case model::FileUse::kAddress:
+      return "Choose a file";
+    case model::FileUse::kAddresses:
+      return "Add files";
+    case model::FileUse::kWritten:
+      return "Choose where to write it";
+    case model::FileUse::kFolder:
+      return "Choose a folder";
+  }
+  return nullptr;
 }
 
 }  // namespace
@@ -176,6 +196,14 @@ QWidget* Field::Editor(const model::PropertyInfo& property) {
   }
   auto* line = new ValueLine;
   line->setPlaceholderText(Q(default_));
+  if (const char* what = ChooseWhat(model::FileUseOf(property))) {
+    QAction* choose =
+        line->addAction(qtui::IconOf(qtui::Icon::kFolder, qtui::Ink::kMuted),
+                        QLineEdit::TrailingPosition);
+    choose->setObjectName(Q("choose:" + name_));
+    choose->setToolTip(what);
+    connect(choose, &QAction::triggered, this, [this] { emit FileWanted(); });
+  }
   connect(line, &QLineEdit::editingFinished, this, [this, line] {
     if (!line->isModified()) return;  // only looked at
     line->setModified(false);
