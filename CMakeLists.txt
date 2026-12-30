@@ -72,6 +72,8 @@ add_test(NAME examples COMMAND python3 ${GPS_REPO_ROOT}/tests/examples/examples_
          ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_SRC_ROOT}/testing/make_fixtures.sh ${GPS_REPO_ROOT}/examples)
 set_tests_properties(examples PROPERTIES LABELS examples TIMEOUT 180
                      ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing;GPS_USER_DIR=${CMAKE_BINARY_DIR}/nobody")
+add_test(NAME examples.robot_eyes COMMAND python3 ${GPS_REPO_ROOT}/tests/examples/robot_eyes_test.py ${GPS_REPO_ROOT}/examples/robot-eyes)
+set_tests_properties(examples.robot_eyes PROPERTIES LABELS examples ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing")
 add_test(NAME guide COMMAND python3 ${GPS_REPO_ROOT}/tests/guide/guide_test.py
          ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_REPO_ROOT}/docs/guide ${GPS_REPO_ROOT}/examples
          $<TARGET_FILE_DIR:gstgpsconf>)

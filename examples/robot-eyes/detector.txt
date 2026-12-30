@@ -1,0 +1,29 @@
+# DeepStream's own sample detector: cars, bicycles, people, signs. Here only people are kept.
+# The first run prepares it for your card, which takes a few minutes, and keeps the result as model-engine-file.
+[property]
+gpu-id=0
+net-scale-factor=0.00392156862745098
+tlt-model-key=tlt_encode
+tlt-encoded-model=model/resnet18_trafficcamnet.etlt
+model-engine-file=model/resnet18_trafficcamnet.etlt_b1_gpu0_int8.engine
+labelfile-path=model/labels.txt
+int8-calib-file=model/cal_trt.bin
+batch-size=1
+process-mode=1
+model-color-format=0
+network-mode=1
+num-detected-classes=4
+interval=0
+gie-unique-id=1
+uff-input-order=0
+uff-input-blob-name=input_1
+output-blob-names=output_cov/Sigmoid;output_bbox/BiasAdd
+force-implicit-batch-dim=1
+cluster-mode=2
+infer-dims=3;544;960
+filter-out-class-ids=0;1;3
+
+[class-attrs-all]
+topk=20
+nms-iou-threshold=0.5
+pre-cluster-threshold=0.2

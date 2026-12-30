@@ -9,7 +9,7 @@ From the camera to the program that acts on what was seen. Read the first two pa
 
 **A vision project, in the order it is made**
 
-- [Work with NVIDIA DeepStream](deepstream.md): cameras, a model, a tracker. [A whole project](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter) shows all of it
+- [Work with NVIDIA DeepStream](deepstream.md): cameras, a model, a tracker. [Six short programs](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/robot-eyes) show what to do with what they find
 - [Mend what a check finds](problems.md)
 - [Find what is slow](slow.md)
 - [Make an element of your own](own-element.md): a script, C++ or CUDA

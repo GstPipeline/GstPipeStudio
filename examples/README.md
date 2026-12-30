@@ -39,6 +39,7 @@ Each file begins with what it does and which parameters it takes. The website sh
 
 | A whole project | |
 |---|---|
+| [robot-eyes](robot-eyes/README.md) | Find, follow, turn towards, click to go with someone, change modes, choose a camera: six short Python programs over NVIDIA DeepStream |
 | [people-counter](people-counter/README.md) | People on several cameras, counted, with NVIDIA DeepStream and a Python program around it |
 
 | An element of your own | |

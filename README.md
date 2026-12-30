@@ -87,7 +87,7 @@ The class calls GStreamer and nothing of ours. It can also be a [GStreamer eleme
 ## Where to begin
 
 - [Your first pipeline](docs/guide/first-pipeline.md): five minutes, on any computer.
-- [People on several cameras, counted](examples/people-counter/README.md): a whole project with DeepStream, step by step.
+- [Eyes for a robot](examples/robot-eyes/README.md): six short programs with DeepStream that find someone, follow them and turn to them.
 - [All of the guide](docs/guide/README.md)
 
 A pipeline is a small text file, fit for git, and can stand in your README as a picture. `gps-edit picture webcam-record.conf webcam.svg`

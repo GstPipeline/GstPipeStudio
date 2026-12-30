@@ -103,7 +103,11 @@ You can build and try it without a model: **Build and try** pretends that two pe
 An element that only reads results needs no picture. Written in C++ for any format, it stays in the row between DeepStream's own elements,
 and nothing is copied from the card.
 
-## A whole project
+## Whole projects
+
+[Eyes for a robot](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/robot-eyes): a program finds people, follows one, turns
+a robot to them and waits for who is lost. A click chooses someone else, and the picture comes near and goes with them. Boxes, trails,
+arrows and words are drawn by the program, each on the picture it was made for.
 
 [People on several cameras, counted](https://github.com/GstPipeline/GstPipeStudio/tree/main/examples/people-counter): DeepStream finds and
 follows people and counts who crosses a line, a small element tells your Python program, and a fifth camera joins while it plays.
