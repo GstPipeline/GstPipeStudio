@@ -98,10 +98,12 @@ int main() {
       all += lines[i - 1] + "\n";
     }
     GPS_CHECK(Contains(all, "add_camera(") && Contains(all, "room for 2"));
-    GPS_CHECK(Contains(all, "check_room()") && !Contains(all, "@ROOM@"));
     // It never comes back when it is stopped while its cameras go.
     GPS_CHECK(Contains(code.files.front().text, "stream-remove"));
     GPS_CHECK(!Contains(code.files.front().text, "@GO@"));
+    // More than fit are refused at the start, where DeepStream says nothing.
+    GPS_CHECK(Contains(code.files.front().text, "check_room()"));
+    GPS_CHECK(!Contains(code.files.front().text, "@ROOM@"));
   }
 
   std::puts("-- written again, but not over what a person changed");
