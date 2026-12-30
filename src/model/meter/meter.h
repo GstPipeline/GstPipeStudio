@@ -43,7 +43,8 @@ struct MeterReading {
   // of its own for each thread, 0 when there was none.
   int in_thread = 0, out_thread = 0;
   // What it found itself: labels that go out of it and never came in. One that
-  // is gone from the picture stays, with a count of 0.
+  // is gone from the picture stays, with a count of 0. A model that has found
+  // nothing yet has a label "" with a count of 0.
   std::vector<Tally> found{};
 };
 

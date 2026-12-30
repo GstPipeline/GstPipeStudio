@@ -15,7 +15,7 @@
 namespace gps::doc {
 
 // All cameras together: "3 × person, 1 × bag"; "nothing now" when none of it
-// is there; "" when the element finds nothing by itself.
+// is there; "" when there is no model in the element.
 std::string Together(const std::vector<model::Tally>& found);
 // "3 × person on camera 0; nothing now on camera 1"; of many: "42 × person on
 // 16 cameras". One camera has no number.

@@ -214,6 +214,15 @@ int main() try {
 """
 
 
+def monitored(path):
+    """[(factory, camera, label, count)]: what gps-monitor says was found, sample by sample."""
+    code, _, said = tool("gps-monitor", path, "--json", timeout=300)
+    check_eq(code, 0, f"gps-monitor: {said[-500:]}")
+    called = factories(path)
+    samples = [json.loads(line) for line in said.split("\n") if line.startswith('{"type":"sample"')]
+    return [(called[e["element"]], *t.values()) for s in samples for e in s["elements"] for t in e.get("found", [])]
+
+
 def heard(path):
     """The written class tells a program what the model found, the same in both languages; gps-monitor says it for a person."""
     print("-- a program hears what the model finds")
@@ -241,14 +250,10 @@ def heard(path):
     says("cmake", "--build", "without")
     check("DeepStream" in says(program.replace("build", "without", 1)), "built without DeepStream's headers: nothing says so")
 
-    code, _, said = tool("gps-monitor", path, "--json", timeout=300)
-    check_eq(code, 0, f"gps-monitor: {said[-500:]}")
-    samples = [json.loads(line) for line in said.split("\n") if line.startswith('{"type":"sample"')]
-    called = factories(path)
-    found = [(called[e["element"]], t) for s in samples for e in s["elements"] for t in e.get("found", [])]
-    most = max((t["count"] for _, t in found if t["label"] == "car"), default=0)
+    found = monitored(path)
+    most = max((count for _, _, label, count in found if label == "car"), default=0)
     print(f"   gps-monitor: at most {most} cars at once")
-    check_eq({factory for factory, _ in found}, {"nvinfer"}, "who found it")
+    check_eq({factory for factory, *_ in found}, {"nvinfer"}, "who found it")
     check(0 < most < 100, "gps-monitor saw no car")
 
 
@@ -283,6 +288,8 @@ def model():
     check(os.path.exists(os.path.join(CACHE, engine)), "the engine is kept")
     played("model", path, timeout_s=300)
     heard(path)
+    empty = f"{RAW.replace('num-buffers=30', 'num-buffers=90 is-live=true')} ! {MUX} batch-size=1 ! nvinfer config-file-path={config} ! fakesink"
+    check_eq(set(monitored(imported("empty", empty))), {("nvinfer", 0, "", 0)}, "a model that finds nothing says so")
     runtime_results(video, sound)
 
     print("-- an element written as a script reads what the model found")

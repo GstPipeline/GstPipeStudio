@@ -21,6 +21,7 @@ int main() {
   GPS_CHECK_EQ(ByCamera({{0, "bag", 0}, {0, "person", 3}}),
                std::string("3 × person"));
   GPS_CHECK_EQ(ByCamera({{0, "person", 0}}), std::string("nothing now"));
+  GPS_CHECK_EQ(Together({{0, "", 0}}), std::string("nothing now"));
 
   std::puts("-- several, one by one and together");
   const std::vector<Tally> two{

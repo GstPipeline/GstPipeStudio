@@ -143,6 +143,7 @@ struct Meter::Impl {
 
     std::mutex found_mutex;
     std::set<std::string> came;  // labels that were on what came in
+    bool looked_before = false;  // another model had looked at it
     struct Seen {
       std::int64_t at_us = 0;
       std::map<std::string, std::int64_t> counts;
@@ -289,6 +290,7 @@ struct Meter::Impl {
     const std::vector<FoundPicture> pictures = FoundIn(buffer);
     if (pictures.empty()) return;
     std::lock_guard<std::mutex> lock(node.found_mutex);
+    node.looked_before = true;
     for (const FoundPicture& picture : pictures) {
       for (const FoundObject& o : picture.objects) node.came.insert(o.label);
     }
@@ -494,6 +496,10 @@ std::vector<model::MeterReading> Meter::Read() {
         return now - camera.second.at_us > kCameraGoneUs;
       });
       for (const auto& [camera, seen] : n.found) {
+        // The first that looks is a model, also while it finds nothing.
+        if (seen.counts.empty() && !n.looked_before) {
+          r.found.push_back({camera, "", 0});
+        }
         for (const auto& [label, count] : seen.counts) {
           r.found.push_back({camera, label, count});
         }

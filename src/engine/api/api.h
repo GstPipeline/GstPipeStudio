@@ -94,7 +94,8 @@ struct ElementMetrics {
   // Elements with the same number take turns; 0: not known.
   int in_thread = 0, out_thread = 0;
   // What a model found in this element, on the last picture of each camera; one
-  // that was seen before and is gone has a count of 0. Empty: it finds nothing.
+  // that was seen before and is gone has a count of 0, and so has the label ""
+  // of a model that has found nothing yet. Empty: there is no model in it.
   std::vector<model::Tally> found{};
 };
 // What the stream waits for, in the sentence a check says it in.
