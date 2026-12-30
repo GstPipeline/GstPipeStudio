@@ -236,12 +236,15 @@ class Drafter {
     }
     joint.to = l.sink.element;
     joint.to_variable = variables_[joint.to];
-    joint.to_pad = sinks_.Next(l.sink);
+    joint.to_pad = l.sink.name;
     const model::PadTemplateInfo* t =
         TemplateOf(l.sink.element, l.sink.name, false);
     joint.settings =
         ValuesOf(l.sink_pad_props,
                  t ? t->pad_properties : std::vector<model::PropertyInfo>{});
+    if (!joint.settings.empty()) {
+      joint.pad_variable = local_.Fresh(l.sink.element + "_pad");
+    }
     out_.joints.push_back(std::move(joint));
   }
 
@@ -305,7 +308,6 @@ class Drafter {
   const model::Plan& plan_;
   Outline out_;
   Names local_, members_;
-  model::SinkNames sinks_;
   std::map<std::string, model::FactoryInfo> known_;
   std::map<std::string, std::string> variables_;
 };

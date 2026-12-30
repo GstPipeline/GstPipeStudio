@@ -328,18 +328,27 @@ const char* const kMachinery = R"py(    # ---- how it is built
 
     def _link(self, source, source_pad, target, target_pad, settings={}):
         source, target = self.element(source), self.element(target)
-        start = source.get_static_pad(source_pad) or source.request_pad_simple(source_pad)
-        end = target.get_static_pad(target_pad) or target.request_pad_simple(target_pad)
+        start, end = self._pad(source, source_pad), self._pad(target, target_pad)
         for setting, value in settings.items():
             _write(end, setting, value)
         if start.link(end) != Gst.PadLinkReturn.OK:
             raise RuntimeError(f"{source.get_name()} and {target.get_name()} do not fit together")
+
+    def _pad(self, element, name):
+        pad = element.get_static_pad(name) or element.request_pad_simple(name)
+        if not pad and "%" in name:  # it wants a number of its own: the next free one
+            numbers = (name.split("%")[0] + str(n) for n in range(64))
+            free = (n for n in numbers if not element.get_static_pad(n))
+            pad = next(filter(None, map(element.request_pad_simple, free)), None)
+        if not pad:
+            raise RuntimeError(f"{element.get_name()} gives no {name}")
+        return pad
 )py";
 
 const char* const kLate = R"py(
     def _link_when_it_comes(self, source, template, number, target, target_pad, settings={}):
         """For a pad that is made only when the data is seen: the number-th of its template."""
-        seen = []
+        seen, end = [], self._pad(self.element(target), target_pad)
 
         def added(element, pad):
             made_from = pad.get_pad_template()
@@ -349,8 +358,10 @@ const char* const kLate = R"py(
                 return
             seen.append(pad)
             if len(seen) == number + 1:
-                self._link(source, pad.get_name(), target, target_pad, settings)
+                pad.link(end)
 
+        for setting, value in settings.items():
+            _write(end, setting, value)
         self.element(source).connect("pad-added", added)
 )py";
 

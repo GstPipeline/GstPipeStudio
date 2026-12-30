@@ -373,7 +373,21 @@ const char* const kFace = R"cpp(  // ---- playing
 
   static GstPad* pad(GstElement* of, const char* name) {
     GstPad* found = gst_element_get_static_pad(of, name);
-    return found ? found : gst_element_request_pad_simple(of, name);
+    if (!found) found = gst_element_request_pad_simple(of, name);
+    const std::string text = name;
+    const std::size_t slot = text.find('%');
+    if (slot == std::string::npos) return found;
+    // It wants a number of its own: the next free one.
+    for (int n = 0; !found && n < 64; ++n) {
+      const std::string numbered = text.substr(0, slot) + std::to_string(n);
+      GstPad* taken = gst_element_get_static_pad(of, numbered.c_str());
+      if (taken) {
+        gst_object_unref(taken);
+      } else {
+        found = gst_element_request_pad_simple(of, numbered.c_str());
+      }
+    }
+    return found;
   }
 
   static void link(GstElement* source, const char* source_pad, GstElement* target,
@@ -533,17 +547,21 @@ std::string HeaderText(const Outline& o) {
   }
   t += "\n";
   for (const Joint& j : o.joints) {
+    std::string to_pad = CppLiteral(j.to_pad);
     if (!j.settings.empty()) {  // the pad must be there to be set
-      const std::string pad = j.to_variable + "_" + j.to_pad;
-      t += "    GstPad* " + pad + " = pad(" + j.to_variable + ", " +
-           CppLiteral(j.to_pad) + ");\n" + SetLines(j.settings, pad, "    ") +
-           "    gst_object_unref(" + pad + ");\n";
+      const std::string& pad = j.pad_variable;
+      t += "    GstPad* " + pad + " = pad(" + j.to_variable + ", " + to_pad +
+           ");\n" + SetLines(j.settings, pad, "    ");
+      to_pad = "GST_PAD_NAME(" + pad + ")";
     }
     t += j.late < 0
              ? "    link(" + j.from_variable + ", " + CppLiteral(j.from_pad)
              : "    link_when_it_comes(" + j.from_variable + ", " +
                    CppLiteral(j.from_pad) + ", " + std::to_string(j.late);
-    t += ", " + j.to_variable + ", " + CppLiteral(j.to_pad) + ");\n";
+    t += ", " + j.to_variable + ", " + to_pad + ");\n";
+    if (!j.settings.empty()) {
+      t += "    gst_object_unref(" + j.pad_variable + ");\n";
+    }
   }
   if (o.cameras) t += kCountCameras;
   t += "  }\n\n  ~" + o.class_name +

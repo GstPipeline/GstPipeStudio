@@ -246,6 +246,15 @@ target=file.location
             r = subprocess.run([sys.executable, os.path.join(folder, "beside.py")], cwd="/", capture_output=True, text=True, timeout=60)
             check_eq((r.returncode, r.stderr), (0, ""), "it finds its file from " + folder)
 
+    # oggmux counts its pads itself, and hangs when it is asked for one by number.
+    check_eq(t.run("gps-import", "--output", t.path("sent.conf"),
+                   f"audiotestsrc num-buffers=20 ! opusenc ! oggmux ! filesink location={t.path('sent.ogg')}")[0], 0, "sent.conf")
+    code_, reply, _ = code(t, t.path("sent.conf"), "sent", t.path("sent"), "python")
+    check_eq((code_, reply["message"]), (0, ""), "sent.py")
+    if HAS_GI:
+        r = subprocess.run([sys.executable, "sent.py"], cwd=t.path("sent"), capture_output=True, text=True, timeout=60)
+        check_eq((r.returncode, r.stderr), (0, ""), "a muxer that takes no number for a pad")
+
     code_, reply, _ = code(t, t.path("film.conf"), "My-Film", film, "python")
     check(code_ == 1 and "my_film" in reply["message"], "a name that cannot be one: " + reply["message"])
     code_, _, _ = t.run("gps-ship", t.path("film.conf"), "film", film, "--code", "rust")
