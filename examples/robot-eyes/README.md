@@ -10,7 +10,7 @@ plumbing: it gets the people of every picture, and says what to draw and where t
 | `track.py` | Everyone keeps a number and leaves a trail | 29 |
 | `aim.py` | An arrow to the nearest one, and how far the robot has to turn | 27 |
 | `pick.py` | Click on someone: the picture comes near and goes with them | 39 |
-| `modes.py` | It searches, follows, and waits for who is lost, all by itself | 114 |
+| `modes.py` | It searches, follows, and waits for who is lost, all by itself | 117 |
 | `director.py` | Four cameras: the one where somebody is nearest fills the screen | 30 |
 
 The first five play the same pipeline, `eye.conf`. `director.py` plays `wall.conf`.

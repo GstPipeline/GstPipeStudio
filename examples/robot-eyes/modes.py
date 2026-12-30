@@ -91,9 +91,12 @@ def do_as_wished(picture):
 def look(picture):
     global mode
     do_as_wished(picture)
-    drawing = Drawing(lens)
-    drawing.title(mode.__name__.upper(), f"{len(picture.objects)} here, {lens.zoom:.1f}x")
-    mode = mode(picture, drawing)
+    for _ in range(3):  # a mode that hands over leaves this picture to the next one: none is shown without a drawing
+        drawing = Drawing(lens)
+        drawing.title(mode.__name__.upper(), f"{len(picture.objects)} here, {lens.zoom:.1f}x")
+        before, mode = mode, mode(picture, drawing)
+        if mode is before:
+            break
     eye.lens = str(lens)
     eye.drawing = str(drawing)
 
