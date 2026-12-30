@@ -573,6 +573,25 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
   return out;
 }
 
+std::vector<std::string> FoundBehind(const model::Plan& plan) {
+  const auto writes = [](const model::Plan::Element& e) {
+    return e.factory == "nvinfer" || e.factory == "nvinferserver" ||
+           e.factory == "nvtracker";
+  };
+  std::set<std::string> overtaken;
+  for (const model::Plan::Element& e : plan.elements) {
+    if (!writes(e)) continue;
+    for (const model::Plan::Element* b : Before(plan, e.name)) {
+      overtaken.insert(b->name);
+    }
+  }
+  std::vector<std::string> out;
+  for (const model::Plan::Element& e : plan.elements) {
+    if (writes(e) && !overtaken.contains(e.name)) out.push_back(e.name);
+  }
+  return out;
+}
+
 std::vector<std::string> UrisOf(const model::Plan::Element& element,
                                 const char* property) {
   const std::string value = Prop(element, property);

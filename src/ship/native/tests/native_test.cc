@@ -118,6 +118,42 @@ int main() {
     GPS_CHECK(Contains(text, "\"port\": \"" + door + "\""));
   }
 
+  std::puts("-- what the models find is heard behind the last of them");
+  ship::Order seen = Demo();
+  seen.name = "found_object";
+  seen.plan.elements = {{"cam", "videotestsrc", {}, {}},
+                        {"model", "nvinfer", {}, {}},
+                        {"follow", "nvtracker", {}, {}},
+                        {"out", "fakesink", {}, {}}};
+  seen.plan.links = {{{"cam", "src", -1}, {"model", "sink"}, "", {}},
+                     {{"model", "src", -1}, {"follow", "sink"}, "", {}},
+                     {{"follow", "src", -1}, {"out", "sink"}, "", {}}};
+  engine.Knows("nvinfer", "sink <src", {});
+  engine.Knows("nvtracker", "sink <src", {});
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto made = ship::CodeOf(engine, seen, language);
+    GPS_CHECK(std::holds_alternative<ship::Code>(made));
+    if (!std::holds_alternative<ship::Code>(made)) continue;
+    const ship::Code& code = std::get<ship::Code>(made);
+    const std::string& text = code.files.front().text;
+    const auto lines = Split(text);
+    GPS_CHECK(!code.doors.empty());
+    const ship::Door& door = code.doors.front();
+    GPS_CHECK(door.name == "on_objects" && door.element == "follow");
+    GPS_CHECK(door.lines.first > 0);
+    GPS_CHECK(Contains(lines[door.lines.last - 1], "probe") ||
+              Contains(lines[door.lines.last - 1], "}"));
+    GPS_CHECK(Contains(text, "\"follow\"]") || Contains(text, "{\"follow\"}"));
+    GPS_CHECK_EQ(code.class_name, std::string("FoundObjectPipeline"));
+    for (const char* left : {"@NAME@", "@AFTER@", "@ELEMENTS@", "@CLASS@"}) {
+      GPS_CHECK(!Contains(text, left));
+    }
+  }
+  const auto without = ship::CodeOf(engine, Demo(), ship::Language::kPython);
+  GPS_CHECK(
+      !Contains(std::get<ship::Code>(without).files.front().text, "ctypes"));
+
   std::puts("-- a file beside the pipeline is found beside the class");
   const os::TempFolder folder("gps-native");
   GPS_CHECK(!os::WriteFileAtomic(folder.path() + "/look.txt", "x"));

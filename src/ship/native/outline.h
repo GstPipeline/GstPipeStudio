@@ -12,6 +12,7 @@
 #include "engine/api/api.h"
 #include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
+#include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/package/package.h"
 
@@ -70,6 +71,7 @@ struct Outline {
   std::vector<Message> messages;
   std::vector<Picture> pictures;
   std::optional<engine::CameraDesk> cameras;
+  std::optional<Finding> finding;  // what its models find can be heard
   bool own_elements = false;
   bool nvidia = false;
   bool files = false;     // one of the settings names a file beside

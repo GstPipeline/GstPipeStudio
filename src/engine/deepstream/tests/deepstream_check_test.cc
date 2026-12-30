@@ -115,6 +115,28 @@ int main() {
       {"tile", "nvmultistreamtiler", {{"rows", "1"}, {"columns", "2"}}, {}},
   };
   shop.links = {{{"cams", "src", -1}, {"tile", "sink"}, "", {}}};
+  std::puts("-- behind what everything that is found is on the picture");
+  Plan ways;
+  ways.elements = {{"cam", "nvurisrcbin", {}, {}},
+                   {"a", "nvinfer", {}, {}},
+                   {"follow", "nvtracker", {}, {}},
+                   {"kind", "nvinfer", {}, {}},
+                   {"t", "tee", {}, {}},
+                   {"b", "nvinfer", {}, {}},
+                   {"out", "fakesink", {}, {}}};
+  const auto link = [&ways](const char* from, const char* to) {
+    ways.links.push_back({{from, "src", -1}, {to, "sink"}, "", {}});
+  };
+  link("cam", "t");
+  link("t", "a");
+  link("a", "follow");
+  link("follow", "kind");
+  link("kind", "out");
+  link("t", "b");
+  GPS_CHECK(gps::engine::FoundBehind(ways) ==
+            (std::vector<std::string>{"kind", "b"}));
+  GPS_CHECK(gps::engine::FoundBehind(Plan{}).empty());
+
   auto desk = gps::engine::CameraDeskOf(shop);
   GPS_CHECK(desk && desk->element == "cams" && desk->now == 2 &&
             desk->room == 30 && desk->shown == 2 && desk->open);

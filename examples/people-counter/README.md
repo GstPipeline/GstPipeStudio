@@ -48,6 +48,7 @@ Everything here is DeepStream's and GStreamer's own; the class only gives it a n
 ```python
 pipeline.on_line_crossed(call)        # visionevents posts it on GStreamer's bus
 pipeline.on_area_count(call)
+pipeline.on_objects(call)             # every person on every picture: where, and which number
 pipeline.add_camera("door", address)  # nvmultiurisrcbin's own web server takes it; a sixth camera is refused
 pipeline.remove_camera("door", address)
 pipeline.settle = 3                   # a setting that changes live

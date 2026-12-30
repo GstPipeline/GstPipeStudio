@@ -30,6 +30,7 @@ from counter import Counter
 
 counter = Counter()
 counter.threshold = 0.6                              # a setting you opened: checked, and set on the element
+counter.on_objects(look)                             # what the model found, picture by picture
 counter.on_message("crossed", lambda s: open_door())  # what an element posts on GStreamer's bus
 counter.start()
 counter.recorder_split_now()                         # an element's action signal: a new file begins
@@ -38,6 +39,7 @@ counter.element("tracker")                           # any element itself, for a
 ```
 
 - **Settings** are the ones you chose with *Set from outside*. One that an element takes only before it starts says so when you set it late.
+- **What the model found** comes with `on_objects`, when the pipeline has a DeepStream model: [an example](deepstream.md#do-something-with-what-was-found).
 - **Pads you leave open** give pictures to your program (`read_…`) or take them from it (`push_…`).
 - **C++** also gets a `CMakeLists.txt` and a `main.cpp` to begin from. They are yours: they are written once.
 - When you change the file by hand, it is yours: exporting there again says so and leaves it alone. Build around the class

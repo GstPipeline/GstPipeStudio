@@ -179,6 +179,79 @@ with Pipeline("./libtraffic.so", metadata_only=True) as pipe:
     check_eq(run.returncode, 0, f"read detections with the runtime: {run.stderr[-1000:]}")
 
 
+PYTHON_HEARS = """
+import collections
+from street import Street
+street, heard = Street(), collections.Counter()
+def look(picture):
+    heard["pictures"] += 1
+    for thing in picture.objects:
+        assert 0 <= thing.left and thing.left + thing.width <= picture.width + 1, (thing, picture.width)
+        heard[thing.label] += 1
+street.on_objects(look)
+street.start()
+street.wait()
+street.stop()
+print(heard["pictures"], heard["car"])
+"""
+CPP_HEARS = """
+#include <iostream>
+#include "street.hpp"
+int main() try {
+  int pictures = 0, cars = 0;
+  Street street;
+  street.on_objects([&](const Street::FoundPicture& picture) {
+    ++pictures;
+    for (const auto& thing : picture.objects) cars += thing.label == "car" ? 1 : 0;
+  });
+  street.start();
+  street.wait();
+  street.stop();
+  std::cout << pictures << " " << cars << std::endl;
+} catch (const std::logic_error& e) {
+  std::cout << "logic_error: " << e.what() << std::endl;
+}
+"""
+
+
+def heard(path):
+    """The written class tells a program what the model found, the same in both languages; gps-monitor says it for a person."""
+    print("-- a program hears what the model finds")
+    folder = os.path.join(TMP, "hears")
+    for language in ("python", "cpp"):
+        code, _, said = tool("gps-ship", path, "street", os.path.join(folder, language), "--code", language)
+        check_eq(code, 0, f"the class in {language}: {said[-500:]}")
+
+    def says(*command, cwd=folder):
+        p = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=300)
+        check_eq(p.returncode, 0, f"{command[0]}: {(p.stdout + p.stderr)[-1500:]}")
+        return p.stdout.strip().split("\n")[-1]
+
+    in_python = says(sys.executable, "-c", PYTHON_HEARS, cwd=os.path.join(folder, "python"))
+    pictures, cars = map(int, in_python.split())
+    print(f"   {pictures} pictures, {cars} cars")
+    check(pictures > 1000 and cars > 500, "few cars in a street full of them")
+    with open(os.path.join(folder, "cpp", "main.cpp"), "w") as f:
+        f.write(CPP_HEARS)
+    says("cmake", "-S", "cpp", "-B", "build", "-DCMAKE_BUILD_TYPE=Release")
+    says("cmake", "--build", "build")
+    program = next(os.path.join("build", f) for f in os.listdir(os.path.join(folder, "build")) if f.startswith("street"))
+    check_eq(says(program), in_python, "C++ heard something else than Python")
+    says("cmake", "-S", "cpp", "-B", "without", "-DDEEPSTREAM=/nowhere")
+    says("cmake", "--build", "without")
+    check("DeepStream" in says(program.replace("build", "without", 1)), "built without DeepStream's headers: nothing says so")
+
+    code, _, said = tool("gps-monitor", path, "--json", timeout=300)
+    check_eq(code, 0, f"gps-monitor: {said[-500:]}")
+    samples = [json.loads(line) for line in said.split("\n") if line.startswith('{"type":"sample"')]
+    called = factories(path)
+    found = [(called[e["element"]], t) for s in samples for e in s["elements"] for t in e.get("found", [])]
+    most = max((t["count"] for _, t in found if t["label"] == "car"), default=0)
+    print(f"   gps-monitor: at most {most} cars at once")
+    check_eq({factory for factory, _ in found}, {"nvinfer"}, "who found it")
+    check(0 < most < 100, "gps-monitor saw no car")
+
+
 def model():
     """DeepStream's own sample model, its configuration changed to live in the cache: the engine is written beside it."""
     source = f"{SAMPLES}/models/Primary_Detector"
@@ -209,6 +282,7 @@ def model():
                             "nvinfer.src": [NVMM, "width=(int)1280"]}, timeout_s=600)
     check(os.path.exists(os.path.join(CACHE, engine)), "the engine is kept")
     played("model", path, timeout_s=300)
+    heard(path)
     runtime_results(video, sound)
 
     print("-- an element written as a script reads what the model found")

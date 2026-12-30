@@ -20,6 +20,7 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "ship/manifest/manifest.h"
+#include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/package/package.h"
 
@@ -125,6 +126,16 @@ class Drafter {
     for (const Port& p : std::get<Manifest>(face).ports) Open(p);
     out_.cameras = engine::CameraDeskOf(plan_);
     if (out_.cameras) KeepDoorHere(*out_.cameras);
+    // Named last: what an element of the pipeline calls the same keeps its
+    // name.
+    if (auto behind = engine::FoundBehind(plan_); !behind.empty()) {
+      out_.finding = Finding{std::move(behind), members_.Fresh("on_objects")};
+      // The class has two of its own then.
+      if (out_.class_name == "FoundObject" ||
+          out_.class_name == "FoundPicture") {
+        out_.class_name += "Pipeline";
+      }
+    }
     return std::move(out_);
   }
 
@@ -402,6 +413,15 @@ std::vector<Door> DoorsOf(const Outline& outline) {
                      desk->element,
                      WordsOf(*desk),
                      desk->open && desk->now < desk->room,
+                     {}});
+  }
+  if (const auto& finding = outline.finding) {
+    doors.push_back({Kind::kEvent,
+                     finding->name,
+                     finding->elements.front(),
+                     "Each picture behind " + Joined(finding->elements) +
+                         ", and what the models found on it: label, place, id.",
+                     true,
                      {}});
   }
   for (const Command& c : outline.commands) {

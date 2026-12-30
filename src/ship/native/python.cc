@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "model/change/change.h"
+#include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
 
@@ -428,6 +429,8 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       (o.nvidia ? ", and NVIDIA DeepStream" : "") +
       ":\n"
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
+  const FoundText found = o.finding ? FoundInPython(*o.finding) : FoundText{};
+  if (o.finding) t += "import collections\nimport ctypes\n";
   if (o.cameras) t += "import json\n";
   if (o.own_elements || o.files) t += "import os\n";
   t += "import threading\n";
@@ -443,7 +446,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
          "    os.path.join(os.path.dirname(os.path.abspath(__file__)), "
          "\"plugins\")\n)\n";
   }
-  t += "\n\nclass " + o.class_name +
+  t += found.before + "\n\nclass " + o.class_name +
        ":\n    def __init__(self):\n        self.pipeline = "
        "Gst.Pipeline.new(" +
        Quoted(o.name) +
@@ -464,6 +467,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
                   "@CAMERAS@", Quoted(o.cameras->element)) +
          "\n";
   }
+  if (o.finding) {
+    t += "    # ---- what the models found\n\n" + found.member + "\n";
+  }
   if (!o.commands.empty()) {
     t += "    # ---- commands\n\n";
     for (const Command& c : o.commands) t += CommandText(c) + "\n";
@@ -481,7 +487,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
                          o.cameras ? "        self._let_cameras_go()\n" : ""),
                 "@ROOM@", o.cameras ? "        self._check_room()\n" : "") +
        "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
-       (takes ? kArray : "") + (o.files ? BesideText(o) : "");
+       (takes ? kArray : "") + (o.files ? BesideText(o) : "") + found.reader;
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +
        "()\n    pipeline.start()\n    try:\n        pipeline.wait()\n"
        "    except KeyboardInterrupt:\n        pass\n    finally:\n"

@@ -7,6 +7,7 @@
 
 #include "cppliteral/cppliteral.h"
 #include "model/change/change.h"
+#include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
 
@@ -447,13 +448,9 @@ const char* const kListening = R"cpp(
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
       GError* why = nullptr;
       gst_message_parse_error(message, &why, nullptr);
-      {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        error_ = std::string(GST_OBJECT_NAME(GST_MESSAGE_SRC(message))) + ": " +
-                 why->message;
-      }
+      end(std::string(GST_OBJECT_NAME(GST_MESSAGE_SRC(message))) + ": " +
+          why->message);
       g_error_free(why);
-      end();
     } else if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS) {
       end();
     } else if (const GstStructure* said = gst_message_get_structure(message);
@@ -468,8 +465,9 @@ const char* const kListening = R"cpp(
     const std::lock_guard<std::mutex> lock(mutex_);
     return ended_;
   }
-  void end() {
+  void end(const std::string& why = "") {
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (error_.empty()) error_ = why;
     ended_ = true;
     changed_.notify_all();
   }
@@ -521,19 +519,24 @@ std::string HeaderText(const Outline& o) {
       " pipeline;\n//   pipeline.start();\n//   pipeline.wait();\n//\n"
       "// It needs GStreamer" +
       (o.nvidia ? ", and NVIDIA DeepStream" : "") +
-      ":\n//   sudo apt install g++ cmake pkg-config libgstreamer1.0-dev\n"
-      "#pragma once\n\n";
+      ":\n//   sudo apt install g++ cmake pkg-config libgstreamer1.0-dev" +
+      (o.finding ? " libgstreamer-plugins-base1.0-dev" : "") +
+      "\n#pragma once\n\n";
+  const FoundText found =
+      o.finding ? FoundInCpp(*o.finding, o.class_name) : FoundText{};
   if (o.cameras) t += "#include <gio/gio.h>\n";
-  t += "#include <gst/gst.h>\n\n#include <chrono>\n#include "
-       "<condition_variable>\n#include <cstddef>\n#include "
+  t += "#include <gst/gst.h>\n" + found.before + "\n#include <chrono>\n";
+  if (o.finding) t += "#include <cmath>\n";
+  t += "#include <condition_variable>\n#include <cstddef>\n#include "
        "<functional>\n";
-  if (late) t += "#include <list>\n";
+  if (late || o.finding) t += "#include <list>\n";
   t += "#include <map>\n#include <memory>\n#include <mutex>\n#include "
        "<stdexcept>\n";
   if (o.cameras) t += "#include <sstream>\n";
   t += "#include <string>\n#include <thread>\n#include "
-       "<utility>\n\nclass " +
-       o.class_name + " {\n public:\n  " + o.class_name +
+       "<utility>\n" +
+       std::string(o.finding || o.files ? "#include <vector>\n" : "") +
+       "\nclass " + o.class_name + " {\n public:\n  " + o.class_name +
        "() {\n    gst_init(nullptr, nullptr);\n";
   if (o.own_elements) {
     t += "    // Your own elements lie beside this file.\n"
@@ -566,9 +569,10 @@ std::string HeaderText(const Outline& o) {
   if (o.cameras) t += kCountCameras;
   t += "  }\n\n  ~" + o.class_name +
        "() {\n    end();\n    if (listener_.joinable()) listener_.join();\n" +
-       (o.cameras ? "    let_cameras_go();\n" : "") + "  }\n  " + o.class_name +
-       "(const " + o.class_name + "&) = delete;\n  " + o.class_name +
-       "& operator=(const " + o.class_name + "&) = delete;\n\n";
+       (o.cameras ? "    let_cameras_go();\n" : "") +
+       "    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);\n  }\n  " +
+       o.class_name + "(const " + o.class_name + "&) = delete;\n  " +
+       o.class_name + "& operator=(const " + o.class_name + "&) = delete;\n\n";
   if (!o.settings.empty()) {
     t += "  // ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
@@ -576,6 +580,9 @@ std::string HeaderText(const Outline& o) {
   if (o.cameras) {
     t += "  // ---- cameras\n\n" +
          Replaced(kCameras, "@ROOM@", RoomText(*o.cameras)) + "\n";
+  }
+  if (o.finding) {
+    t += "  // ---- what the models found\n\n" + found.member + "\n";
   }
   if (!o.commands.empty()) {
     t += "  // ---- commands\n\n";
@@ -599,7 +606,7 @@ std::string HeaderText(const Outline& o) {
         Replaced(kCameraMachinery, "@CAMERAS@", CppLiteral(o.cameras->element));
   }
   if (o.files) t += BesideText(o);
-  t += kListening;
+  t += found.reader + kListening;
   if (late) t += "  std::list<Later> later_;\n";
   if (o.cameras) {
     t += "  int cameras_ = 0;  // on the listener's thread, then on stop()'s\n";
@@ -631,7 +638,8 @@ std::string BuildText(const Outline& o) {
               ? "target_compile_definitions(" + o.name +
                     " PRIVATE "
                     "PLUGINS_FOLDER=\"${CMAKE_CURRENT_SOURCE_DIR}/plugins\")\n"
-              : "");
+              : "") +
+         (o.finding ? FoundInCMake(o.name) : "");
 }
 
 }  // namespace

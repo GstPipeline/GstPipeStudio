@@ -45,6 +45,10 @@ struct CameraDesk {
 };
 std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
 
+// Behind which elements everything the models find is on the picture: the last
+// nvinfer or nvtracker of each way through the plan. Empty: there is no model.
+std::vector<std::string> FoundBehind(const model::Plan& plan);
+
 // The addresses in an element's property, one or more: uri="a",
 // uri-list="a,b;c".
 std::vector<std::string> UrisOf(const model::Plan::Element& element,
