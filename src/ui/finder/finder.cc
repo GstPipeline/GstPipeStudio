@@ -60,7 +60,7 @@ Finder::Finder(QWidget* window, doc::Library& library,
       palette_(new CommandPalette(window)) {
   connect(list_, &ElementList::FactoryAdded, this,
           [this](const std::string& factory) {
-            window_.document().edits().AddFactory(factory);
+            window_.document().edits().AddNext(factory);
           });
   connect(list_, &ElementList::TemplateAdded, this,
           [this](const std::string& name) {
@@ -108,7 +108,7 @@ void Finder::AddElements(std::vector<PaletteEntry>& entries) {
           item,
           [this, is_template, name = item.name] {
             EditFlow& edits = window_.document().edits();
-            is_template ? edits.AddTemplate(name) : edits.AddFactory(name);
+            is_template ? edits.AddTemplate(name) : edits.AddNext(name);
           },
           why));
     }

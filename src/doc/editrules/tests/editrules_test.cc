@@ -196,10 +196,10 @@ void Loops() {
   Graph g = With({"queue", "identity"});
   g.Add(Graph::Template{"cam#1", {{"template", "cam"}}});
   Editor e(g, g_engine);
-  Refused(e.Connect({"queue", "", "queue", ""}, ""), "back into itself");
+  Refused(e.Connect({"queue", "", "queue", ""}, ""), "linked to itself");
   Ok(e.Connect({"queue", "", "identity", ""}, ""));
   Refused(e.Connect({"identity", "", "queue", ""}, ""),
-          "Ouroboros!: Linking 'identity' into 'queue'");
+          "identity cannot be linked to queue: what it gives would come");
   Ok(e.Connect({"identity", "", "cam#1", "a.sink"},
                ""));  // what is inside it is not known
   Ok(e.Connect({"cam#1", "b.src", "queue", ""}, ""));

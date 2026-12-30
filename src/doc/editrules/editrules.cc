@@ -97,13 +97,10 @@ bool LeadsTo(const Graph& g, const std::string& from, const std::string& to) {
   return false;
 }
 
-std::string Ouroboros(const std::string& src, const std::string& sink) {
-  if (src == sink) {
-    return "Ouroboros!: You cannot link '" + src +
-           "' back into itself — an element cannot eat its own tail!";
-  }
-  return "Ouroboros!: Linking '" + src + "' into '" + sink +
-         "' creates a closed loop — pipelines cannot eat their own tail!";
+std::string WhyNoLoop(const std::string& src, const std::string& sink) {
+  if (src == sink) return src + " cannot be linked to itself";
+  return src + " cannot be linked to " + sink +
+         ": what it gives would come back to it";
 }
 
 void Unlink(Graph& g, const SrcPadKey key) {
@@ -704,7 +701,7 @@ Why Editor::Connect(const Ends& ends, const std::string& caps,
                PadsOf(ends.src, true, std::get<SrcEnd>(src).key.template_name));
   if (auto* why = std::get_if<std::string>(&sink)) return *why;
   if (LeadsTo(graph_, ends.sink, ends.src)) {
-    return Ouroboros(ends.src, ends.sink);
+    return WhyNoLoop(ends.src, ends.sink);
   }
 
   for (const auto& p : sink_pad_props) {

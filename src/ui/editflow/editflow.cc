@@ -41,11 +41,6 @@ namespace {
 
 using commands::Command;
 
-doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
-  if (auto* why = std::get_if<std::string>(&added)) return *why;
-  return std::nullopt;
-}
-
 }  // namespace
 
 EditFlow::EditFlow(doc::Session& session, doc::Library& library,
@@ -78,7 +73,7 @@ void EditFlow::Do(Command command) {
       break;
     case Command::kDuplicate: {
       const Boxes boxes = BoxesIn(canvas_.selection());
-      AddCopies([&](doc::Editor& e) { return e.Duplicate(boxes); });
+      AddNew([&](doc::Editor& e) { return e.Duplicate(boxes); });
       break;
     }
     case Command::kDelete:
@@ -150,22 +145,28 @@ void EditFlow::Paste() {
     return;
   }
   WithFactories(doc::FactoriesOf(session_, *part), [this, part = *part] {
-    AddCopies([&](doc::Editor& e) { return e.Append(part); });
+    AddNew([&](doc::Editor& e) { return e.Append(part); });
   });
 }
 
-void EditFlow::AddCopies(const Adding& add) {
+doc::Why EditFlow::PutNew(const Adding& add) {
   Boxes made;
-  Edit([&](doc::Editor& e) -> doc::Why {
-    const auto added = add(e);
-    if (const auto* why = std::get_if<std::string>(&added)) return *why;
-    const auto& names = std::get<doc::Editor::Added>(added).names;
-    made.insert(names.begin(), names.end());
-    return std::nullopt;
-  });
-  if (made.empty()) return;
+  if (auto why = Put([&](doc::Editor& e) -> doc::Why {
+        const auto added = add(e);
+        if (const auto* no = std::get_if<std::string>(&added)) return *no;
+        const auto& names = std::get<doc::Editor::Added>(added).names;
+        made.insert(names.begin(), names.end());
+        return std::nullopt;
+      })) {
+    return why;
+  }
   canvas_.Select(Of(made));
   hooks_.selected();
+  return std::nullopt;
+}
+
+void EditFlow::AddNew(const Adding& add) {
+  if (const auto why = PutNew(add)) hooks_.say(*why);
 }
 
 void EditFlow::Delete() {
@@ -188,23 +189,30 @@ void EditFlow::AddFactory(const std::string& factory,
                           std::optional<QPointF> near) {
   WithFactories({factory}, [this, factory, near] {
     if (near) arrangement_.PutNext(layoutengine::Placed{near->x(), near->y()});
-    Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
+    AddNew([&](doc::Editor& e) { return e.Add(factory, {}); });
     arrangement_.PutNext(std::nullopt);
   });
+}
+
+void EditFlow::AddNext(const std::string& factory) {
+  if (const auto* box = std::get_if<std::string>(&canvas_.selection())) {
+    AddAfter(factory, *box, "", true);
+  } else {
+    AddFactory(factory);
+  }
 }
 
 void EditFlow::AddAfter(const std::string& factory, const std::string& box,
                         const std::string& pad, bool or_alone) {
   WithFactories({factory}, [this, factory, box, pad, or_alone] {
-    const doc::Why why = Put([&](doc::Editor& e) {
-      return Problem(e.AddAfter(factory, {}, box, pad));
-    });
+    const doc::Why why = PutNew(
+        [&](doc::Editor& e) { return e.AddAfter(factory, {}, box, pad); });
     if (!why) return;
     if (!or_alone) {
       hooks_.say(*why);
       return;
     }
-    Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
+    AddNew([&](doc::Editor& e) { return e.Add(factory, {}); });
     hooks_.say("Added, but not linked: " + *why);
   });
 }
@@ -240,7 +248,7 @@ void EditFlow::AddTemplate(const std::string& name) {
   WithFactories(
       g ? doc::FactoriesOf(session_, *g) : std::vector<std::string>{},
       [this, name] {
-        Edit([&](doc::Editor& e) { return Problem(e.AddTemplate(name, {})); });
+        AddNew([&](doc::Editor& e) { return e.AddTemplate(name, {}); });
       });
 }
 

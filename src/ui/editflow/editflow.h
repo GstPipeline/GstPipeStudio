@@ -53,9 +53,12 @@ class EditFlow {
   doc::Arrangement& arrangement() { return arrangement_; }
   const doc::Arrangement& arrangement() const { return arrangement_; }
 
+  // What is added is selected then: the next one goes on from it.
   // near: where it was dropped, in the scene.
   void AddFactory(const std::string& factory,
                   std::optional<QPointF> near = std::nullopt);
+  // Behind the one box that is selected, when it can be; else by itself.
+  void AddNext(const std::string& factory);
   void AddTemplate(const std::string& name);
   // Behind a src pad, linked, or into the link that is there (doc.editrules);
   // pad "": the one that can. or_alone: added also when it cannot be linked.
@@ -85,7 +88,7 @@ class EditFlow {
 
  private:
   using Change = std::function<doc::Why(doc::Editor&)>;
-  // New boxes, selected: a copy of others.
+  // New boxes, selected.
   using Adding = std::function<std::variant<doc::Editor::Added, std::string>(
       doc::Editor&)>;
 
@@ -94,7 +97,8 @@ class EditFlow {
   void Copy() const;
   void Paste();
   void Delete();
-  void AddCopies(const Adding& add);
+  doc::Why PutNew(const Adding& add);  // as Put()
+  void AddNew(const Adding& add);      // as Edit()
   doc::Why Put(const Change& change);  // why not: then nothing changed
   void Edit(const Change& change);     // the same, and says why not
   void RunReady();  // the waiting ones at the front whose answer is here

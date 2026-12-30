@@ -639,6 +639,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
 void EditSelected(Window& w) {
   std::puts("-- a link's caps, an element's property; undo and redo");
   const Selection link = model::SrcPadKey{"videotestsrc_0", "src", -1};
+  QTest::mouseClick(Canvas(w).viewport(), Qt::LeftButton, {}, {4, 4});
   GPS_CHECK(!Properties(w).isVisible());
   Click(w, link);
   GPS_CHECK(Properties(w).isVisible());
@@ -957,6 +958,7 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   QTest::keyClick(&palette->SearchField(), Qt::Key_Return);
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+  GPS_CHECK(Canvas(w).selection() == Selection(Doc(w).elements().back().name));
 
   std::puts("-- dropped on the link: in between; where it cannot be: beside");
   emit Canvas(w).Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1},
@@ -996,6 +998,28 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   if (menu) menu->close();
 
   engine.compatible.clear();
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+}
+
+void GoesOn(Window& w, Written& prompt) {
+  std::puts("-- a double click in the list: the next one of the pipeline");
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  for (const char* factory : {"videotestsrc", "queue", "fakesink"}) {
+    emit Elements(w).FactoryAdded(factory);
+    GPS_CHECK(Settled(w));
+    GPS_CHECK(Canvas(w).selection() ==
+              Selection(Doc(w).elements().back().name));
+  }
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 2);
+  GPS_CHECK(Properties(w).isVisible());
+  // Nothing can come behind a sink, and nothing goes into a source.
+  emit Elements(w).FactoryAdded("videotestsrc");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 4 && Doc(w).links().size() == 2);
+  Shoot(w, "window-goes-on");
   prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
@@ -1709,6 +1733,7 @@ int main(int argc, char** argv) {
   Newcomer(w, engine, prompt);
   LongValidation(w, engine);
   ChoosesAFile(w, engine, prompt);
+  GoesOn(w, prompt);
   ByHand(w, prompt);
 
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
