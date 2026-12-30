@@ -6,22 +6,25 @@ stop() { printf '%s\n' "$@" >&2; exit 1; }
 
 if [[ "${1:-}" == --help ]]; then
     cat <<'HELP'
-Usage: docker/run.sh [deepstream] [gps-<program>] [arguments]
+Usage: docker/run.sh [deepstream] [gps-<program> | python3 | bash] [arguments]
 
-Starts the window, or a program of the command line. The image is made the first
-time, from the package in build-deb/ (docs/development/README.md: Make a package).
+Starts the window, a program of the command line, or your own program. The image
+is made the first time, from the package in build-deb/ (docs/development/README.md:
+Make a package).
 
 deepstream   On NVIDIA's DeepStream image, with your graphics card. The first time
              it is downloaded: about 15 GB. NVIDIA's licence comes with it. Another
              version: DEEPSTREAM_IMAGE=nvcr.io/nvidia/deepstream:<tag>
 
 The folder you are in is /work there, and what is saved in it is yours. Settings
-and elements of your own are kept in ~/.local/share/gstpipestudio-docker.
+and elements of your own are kept in ~/.local/share/gstpipestudio-docker. The
+cameras of this computer and its network are there as they are here.
 
 Examples
   docker/run.sh
   docker/run.sh deepstream my.conf
   docker/run.sh deepstream gps-inspect element nvinfer
+  docker/run.sh deepstream python3 app.py
 HELP
     exit 0
 fi
@@ -32,7 +35,7 @@ if [[ "${1:-}" == deepstream ]]; then
     VARIANT=deepstream; BASE="${DEEPSTREAM_IMAGE:-nvcr.io/nvidia/deepstream:6.4-gc-triton-devel}"; GPU=(--gpus all)
 fi
 PROGRAM=gstpipestudio
-if [[ "${1:-}" == gps-* ]]; then PROGRAM="$1"; shift; fi
+case "${1:-}" in gps-* | python3 | bash) PROGRAM="$1"; shift ;; esac
 
 command -v docker >/dev/null || stop 'Install Docker first: https://docs.docker.com/engine/install/ubuntu/'
 docker info >/dev/null 2>&1 || stop 'Docker is not running, or this user may not use it: https://docs.docker.com/engine/install/linux-postinstall/'
@@ -64,7 +67,7 @@ trap 'exit 143' TERM
 
 # The window gets one X11 cookie, not the whole screen's (no xhost +).
 SCREEN=()
-if [[ "$PROGRAM" == gstpipestudio ]]; then
+if [[ "$PROGRAM" != gps-* ]]; then
     [[ -n "${DISPLAY:-}" && -d /tmp/.X11-unix ]] || stop 'There is no screen (X11 or XWayland) here. Run this from a terminal on your desktop.'
     command -v xauth >/dev/null || stop 'Install xauth first: sudo apt install xauth'
     COOKIE="$(xauth nlist "$DISPLAY" 2>/dev/null)"
@@ -77,11 +80,18 @@ if [[ "$PROGRAM" == gstpipestudio ]]; then
             --mount type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,readonly)
 fi
 
+# The cameras of this computer, for a user who may use them.
+CAMERAS=()
+for camera in /dev/video*; do
+    if [[ -r "$camera" ]]; then CAMERAS+=(--device "$camera" --group-add "$(stat -c %g "$camera")"); fi
+done
+
 KEPT="${XDG_DATA_HOME:-$HOME/.local/share}/gstpipestudio-docker/$VARIANT"
 mkdir -p "$KEPT"
 # A program answers a person in words and another program in JSON: it has to see which one asks.
 TERMINAL=(--interactive)
 if [[ -t 0 && -t 1 ]]; then TERMINAL+=(--tty); fi
-docker run --rm --init --cidfile "$CID_FILE" --user "$(id -u):$(id -g)" "${TERMINAL[@]}" "${GPU[@]}" "${SCREEN[@]}" \
+docker run --rm --init --cidfile "$CID_FILE" --user "$(id -u):$(id -g)" --network host \
+    "${TERMINAL[@]}" "${GPU[@]}" "${SCREEN[@]}" "${CAMERAS[@]}" \
     --env HOME=/home/you --mount "type=bind,source=$KEPT,target=/home/you" \
     --mount "type=bind,source=$PWD,target=/work" --workdir /work --entrypoint "$PROGRAM" "$IMAGE" "$@"

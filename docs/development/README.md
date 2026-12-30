@@ -56,6 +56,14 @@ docker/dev.sh ubuntu 'GPS_BUILD=build-docker-ubuntu scripts/lint.sh --all'  # th
 docker/dev.sh deepstream    # on NVIDIA's DeepStream image, with your GPU
 ```
 
+`docker/run.sh` starts the package that `scripts/make_deb.sh` made, on your own screen, without installing it. With DeepStream the card,
+the cameras and the network of this computer are there too:
+
+```sh
+docker/run.sh deepstream my.conf          # the window
+docker/run.sh deepstream python3 app.py   # a program of yours, from the folder you are in
+```
+
 ## Before a commit
 
 | Command | What it checks |
