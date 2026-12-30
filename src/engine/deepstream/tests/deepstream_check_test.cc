@@ -107,6 +107,22 @@ int main() {
   found = CheckDeepStream(played);
   GPS_CHECK(found.size() == 1 && Contains(found[0].message, "live-source"));
 
+  std::puts("-- where cameras come and go, and how many there may be");
+  GPS_CHECK(!gps::engine::CameraDeskOf(multi));
+  Plan shop;
+  shop.elements = {
+      {"cams", "nvmultiurisrcbin", {{"uri-list", "rtsp://a,rtsp://b"}}, {}},
+      {"tile", "nvmultistreamtiler", {{"rows", "1"}, {"columns", "2"}}, {}},
+  };
+  shop.links = {{{"cams", "src", -1}, {"tile", "sink"}, "", {}}};
+  auto desk = gps::engine::CameraDeskOf(shop);
+  GPS_CHECK(desk && desk->element == "cams" && desk->now == 2 &&
+            desk->room == 30 && desk->shown == 2 && desk->open);
+  shop.elements[0].props["port"] = "0";
+  shop.elements[0].props["max-batch-size"] = "1";
+  desk = gps::engine::CameraDeskOf(shop);
+  GPS_CHECK(desk && desk->room == 1 && !desk->open);
+
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
       CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());

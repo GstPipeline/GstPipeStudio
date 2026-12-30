@@ -2,11 +2,12 @@
 // Secret: how DeepStream elements interpret their properties and INI config
 // files (nvinfer paths relative to config-file-path, nvtracker library/config
 // paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid
-// capacity).
+// capacity, which element lets cameras come and go and what limits them).
 // SPDX-License-Identifier: MIT
 #ifndef GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 #define GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,16 @@ namespace gps::engine {
 // listed in absent are skipped). Never writes any file.
 std::vector<Diagnostic> CheckDeepStream(
     const model::Plan& plan, const std::vector<os::Absent>& absent = {});
+
+// Where cameras come and go while it plays.
+struct CameraDesk {
+  std::string element;
+  int now = 0;       // the cameras it starts with
+  int room = 0;      // how many there may be; the element fixes it at the start
+  int shown = 0;     // how many the grid behind it shows; 0: there is no grid
+  bool open = true;  // false: it takes no orders while it plays
+};
+std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
 
 // The addresses in an element's property, one or more: uri="a",
 // uri-list="a,b;c".

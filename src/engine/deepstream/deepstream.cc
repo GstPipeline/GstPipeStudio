@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -137,6 +138,13 @@ bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
   return false;
 }
 
+constexpr char kDesk[] = "nvmultiurisrcbin";
+constexpr int kDeskRoom = 30;  // its max-batch-size, when nothing is set
+
+int GridOf(const model::Plan::Element& tiler) {
+  return PositiveInt(Prop(tiler, "rows")) * PositiveInt(Prop(tiler, "columns"));
+}
+
 int UpstreamMuxStreams(const model::Plan& plan, const std::string& target) {
   std::vector<std::string> todo{target};
   std::set<std::string> seen{target};
@@ -145,11 +153,14 @@ int UpstreamMuxStreams(const model::Plan& plan, const std::string& target) {
     todo.pop_back();
     for (const model::Plan::Link& l : plan.links) {
       if (l.sink.element != cur || !seen.insert(l.src.element).second) continue;
-      if (const model::Plan::Element* e = plan.Find(l.src.element);
-          e != nullptr && e->factory == "nvstreammux") {
+      const model::Plan::Element* e = plan.Find(l.src.element);
+      if (e != nullptr && e->factory == "nvstreammux") {
         const int streams = StreamCountForMux(plan, e->name);
         const int batch = PositiveInt(Prop(*e, "batch-size"));
         return streams > 0 ? streams : batch;
+      }
+      if (e != nullptr && e->factory == kDesk) {
+        return static_cast<int>(UrisOf(*e, "uri-list").size());
       }
       todo.push_back(l.src.element);
     }
@@ -267,7 +278,7 @@ void CheckTiler(const model::Plan& plan, const model::Plan::Element& e,
   const int cols = PositiveInt(Prop(e, "columns"));
   if (rows <= 0 || cols <= 0) return;
   const int streams = UpstreamMuxStreams(plan, e.name);
-  if (streams > rows * cols) {
+  if (streams > GridOf(e)) {
     out.push_back({e.name, "",
                    "rows x columns (" + std::to_string(rows) + "x" +
                        std::to_string(cols) + " = " +
@@ -279,6 +290,22 @@ void CheckTiler(const model::Plan& plan, const model::Plan::Element& e,
 }
 
 }  // namespace
+
+std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
+  const auto e = std::ranges::find(plan.elements, std::string_view(kDesk),
+                                   &model::Plan::Element::factory);
+  if (e == plan.elements.end()) return std::nullopt;
+  CameraDesk desk;
+  desk.element = e->name;
+  desk.now = static_cast<int>(UrisOf(*e, "uri-list").size());
+  desk.room = PositiveInt(Prop(*e, "max-batch-size"));
+  if (desk.room == 0) desk.room = kDeskRoom;
+  desk.open = Prop(*e, "port") != "0";
+  for (const model::Plan::Element& tiler : plan.elements) {
+    if (tiler.factory == "nvmultistreamtiler") desk.shown = GridOf(tiler);
+  }
+  return desk;
+}
 
 std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
                                         const std::vector<os::Absent>& absent) {
