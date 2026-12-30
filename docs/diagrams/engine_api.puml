@@ -46,6 +46,7 @@ __
 +age_ms : double
 +drop_rate_percent : double
 +element : std::string
++found : std::vector<model::Tally>
 +in_thread : int
 +input_buffers : std::uint64_t
 +lost_buffers : std::int64_t

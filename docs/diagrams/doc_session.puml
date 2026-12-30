@@ -57,7 +57,7 @@ class C_0015692005555645138032 {
 +Undo() : void
 +Validate(const engine::CancelToken & cancel) : std::variant<Validation,std::string>
 +at() const : std::int64_t
--folder() const : std::string
++folder() const : std::string
 +graph() const : const model::Graph &
 +modified() const : bool
 +path() const : const std::string &
