@@ -13,11 +13,13 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
 #include "model/catalog/catalog.h"
 #include "model/change/change.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "ship/manifest/manifest.h"
+#include "ship/native/native.h"
 #include "ship/package/package.h"
 
 namespace gps::ship {
@@ -120,6 +122,7 @@ class Drafter {
     for (const model::Plan::Link& l : plan_.links) Join(l);
     for (const Param& p : std::get<Manifest>(face).params) Offer(p);
     for (const Port& p : std::get<Manifest>(face).ports) Open(p);
+    out_.cameras = engine::CameraDeskOf(plan_);
     return std::move(out_);
   }
 
@@ -136,13 +139,14 @@ class Drafter {
                            ValuesOf(e.props, info.properties)});
     out_.nvidia = out_.nvidia || info.entry.nvidia;
     out_.own_elements = out_.own_elements || order_.modules.contains(e.factory);
-    if (e.factory == "nvmultiurisrcbin" && out_.cameras.empty()) {
-      out_.cameras = e.name;
-    }
     for (const model::SignalInfo& s : info.own_signals) {
-      if (!s.is_action) continue;
-      out_.commands.push_back({members_.Fresh(e.name + "_" + s.name), e.name,
-                               e.factory, s.name, s.returns, s.params});
+      if (s.is_action) {
+        out_.commands.push_back({members_.Fresh(e.name + "_" + s.name), e.name,
+                                 e.factory, s.name, s.returns, s.params});
+      } else {
+        out_.events.push_back({members_.Fresh("on_" + e.name + "_" + s.name),
+                               e.name, e.factory, s.name, s.returns, s.params});
+      }
     }
     return "";
   }
@@ -308,6 +312,82 @@ bool IsNumber(const Value& value) {
     }
   }
   return true;
+}
+
+namespace {
+
+std::string WordsOf(const engine::CameraDesk& desk) {
+  const std::string room = std::to_string(desk.room);
+  if (!desk.open) {
+    return "None can join: " + desk.element +
+           "'s port is 0, which closes it to orders.";
+  }
+  if (desk.now >= desk.room) {
+    return "No room for another: " + desk.element + "'s max-batch-size is " +
+           room + ", and " + std::to_string(desk.now) + " are there.";
+  }
+  std::string words = std::to_string(desk.now) + " now, room for " + room +
+                      " (max-batch-size).";
+  if (desk.shown > 0 && desk.shown < desk.room) {
+    words += " The grid shows " + std::to_string(desk.shown) + ".";
+  }
+  return words;
+}
+
+}  // namespace
+
+std::string RoomText(const engine::CameraDesk& desk) {
+  return "There is room for " + std::to_string(desk.room) + ": max-batch-size.";
+}
+
+std::vector<Door> DoorsOf(const Outline& outline) {
+  using Kind = Door::Kind;
+  std::vector<Door> doors;
+  for (const Setting& s : outline.settings) {
+    const bool open = s.change == model::Change::kWhilePlaying ||
+                      s.change == model::Change::kNotSaid;
+    doors.push_back(
+        {Kind::kSetting,
+         s.name,
+         s.element,
+         s.property + " of " + s.element + ". " + model::Say(s.change),
+         open,
+         {}});
+  }
+  if (const auto& desk = outline.cameras) {
+    doors.push_back({Kind::kCameras,
+                     "add_camera",
+                     desk->element,
+                     WordsOf(*desk),
+                     desk->open && desk->now < desk->room,
+                     {}});
+  }
+  for (const Command& c : outline.commands) {
+    doors.push_back({Kind::kCommand,
+                     c.name,
+                     c.element,
+                     "Asks " + c.element + " for " + c.signal + ".",
+                     true,
+                     {}});
+  }
+  for (const Event& e : outline.events) {
+    doors.push_back({Kind::kEvent,
+                     e.name,
+                     e.element,
+                     e.element + " tells of " + e.signal + ".",
+                     true,
+                     {}});
+  }
+  for (const Picture& p : outline.pictures) {
+    doors.push_back({Kind::kPicture,
+                     (p.is_src ? "read_" : "push_") + p.name,
+                     p.element,
+                     p.is_src ? "Your program takes what comes out there."
+                              : "Your program gives what goes in there.",
+                     true,
+                     {}});
+  }
+  return doors;
 }
 
 std::variant<Outline, std::string> OutlineOf(engine::Catalog& catalog,

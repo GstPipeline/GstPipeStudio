@@ -112,6 +112,23 @@ std::string CommandText(const Command& c) {
          Quoted(c.signal) + names + ")\n";
 }
 
+std::string EventText(const Event& e) {
+  std::string types;
+  for (const std::string& p : e.params) {
+    types += (types.empty() ? "" : ", ") + p;
+  }
+  std::string words =
+      "Calls call(" + std::string(types.empty() ? "" : "values") + ") when " +
+      e.element + " (" + e.factory + ") tells of " + Quoted(e.signal);
+  if (!types.empty()) words += ", with " + types;
+  if (!e.returns.empty()) words += "; it wants " + e.returns + " back";
+  return "    def " + e.name + "(self, call):\n        '''" + words +
+         ".\n        It is called on that element's own thread: be quick "
+         "there.'''\n        self.element(" +
+         Quoted(e.element) + ").connect(" + Quoted(e.signal) +
+         ", lambda element, *values: call(*values))\n";
+}
+
 std::string PictureText(const Picture& p) {
   if (p.is_src) {
     return "    def read_" + p.name +
@@ -145,7 +162,7 @@ std::string PictureText(const Picture& p) {
 
 const char* const kCameras = R"py(    def add_camera(self, name, address):
         """A camera joins while it plays: add_camera("door", "rtsp://...").
-        There must be room for it: max-batch-size."""
+        @ROOM@"""
         self._camera("add", name, address)
 
     def remove_camera(self, name, address):
@@ -163,7 +180,7 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
                 "change": "camera_" + change,
             },
         }
-        urllib.request.urlopen(
+        said = urllib.request.urlopen(
             urllib.request.Request(
                 f"http://{source.get_property('ip-address')}:{source.get_property('port')}"
                 f"/api/v1/stream/{change}",
@@ -172,6 +189,10 @@ const char* const kCameras = R"py(    def add_camera(self, name, address):
             ),
             timeout=10,
         ).read()
+        # It answers "200 OK" to an order it refuses too, and says why inside.
+        reason = json.loads(said).get("reason", "")
+        if "SUCCESS" not in reason:
+            raise RuntimeError(f"camera {name}: {reason}")
 )py";
 
 const char* const kArray = R"py(
@@ -327,10 +348,10 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       (o.nvidia ? ", and NVIDIA DeepStream" : "") +
       ":\n"
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
-  if (!o.cameras.empty()) t += "import json\n";
+  if (o.cameras) t += "import json\n";
   if (o.own_elements) t += "import os\n";
   t += "import threading\n";
-  if (!o.cameras.empty()) t += "import urllib.request\n";
+  if (o.cameras) t += "import urllib.request\n";
   t += "\nimport gi\n\ngi.require_version(\"Gst\", \"1.0\")\n"
        "from gi.repository import GObject, Gst  # noqa: E402\n\n"
        "Gst.init(None)\n";
@@ -354,13 +375,19 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
   }
-  if (!o.cameras.empty()) {
+  if (o.cameras) {
     t += "    # ---- cameras\n\n" +
-         Replaced(kCameras, "@CAMERAS@", Quoted(o.cameras)) + "\n";
+         Replaced(Replaced(kCameras, "@ROOM@", RoomText(*o.cameras)),
+                  "@CAMERAS@", Quoted(o.cameras->element)) +
+         "\n";
   }
   if (!o.commands.empty()) {
     t += "    # ---- commands\n\n";
     for (const Command& c : o.commands) t += CommandText(c) + "\n";
+  }
+  if (!o.events.empty()) {
+    t += "    # ---- events\n\n";
+    for (const Event& e : o.events) t += EventText(e) + "\n";
   }
   if (!o.pictures.empty()) {
     t += "    # ---- pictures\n\n";

@@ -50,6 +50,33 @@ std::vector<std::string> PrivateIn(const model::Plan& plan) {
   return doc::WithoutPrivate(graph).taken_out;
 }
 
+// "    def add_camera(", "  void set_threshold(": with the comment over it,
+// up to the empty line after it.
+Lines MemberIn(const std::string& text, Language language, const Door& door) {
+  const bool python = language == Language::kPython;
+  const std::string called =
+      (python ? "def " : (door.kind == Door::Kind::kSetting ? " set_" : " ")) +
+      door.name + "(";
+  Lines lines;
+  int number = 0, begins = 1;  // the line after the last empty one
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = text.find('\n', at);
+    const std::string_view line = std::string_view(text).substr(at, end - at);
+    at = end == std::string::npos ? text.size() : end + 1;
+    ++number;
+    if (line.empty()) {
+      if (lines.first > 0) break;
+      begins = number + 1;
+    } else if (lines.first == 0 && line.ends_with(python ? ":" : "{") &&
+               line.find(called) != std::string_view::npos) {
+      lines = {begins, number};
+    } else if (lines.first > 0) {
+      lines.last = number;
+    }
+  }
+  return lines;
+}
+
 std::string FileName(const std::string& path) {
   return path.substr(path.find_last_of('/') + 1);
 }
@@ -76,7 +103,11 @@ std::variant<Code, std::string> CodeOf(engine::Catalog& catalog,
   Code code{o.class_name,
             language == Language::kPython ? PythonOf(o) : CppOf(o),
             {},
-            PrivateIn(order.plan)};
+            PrivateIn(order.plan),
+            DoorsOf(o)};
+  for (Door& door : code.doors) {
+    door.lines = MemberIn(code.files.front().text, language, door);
+  }
   for (CodeFile& file : code.files) {
     if (!file.yours) file.text = Sealed(file.text, language);
   }

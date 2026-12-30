@@ -67,6 +67,38 @@ int main() {
     GPS_CHECK(ship::LinesOf(text, language, "ca") == ship::Lines{});
   }
 
+  std::puts("-- what a program can do, what it cannot, and where that is");
+  ship::Order shop = Demo();
+  shop.plan.params = {{"look", "cam", "pattern"}};
+  shop.plan.elements.push_back(
+      {"cams",
+       "nvmultiurisrcbin",
+       {{"uri-list", "file:///a,file:///b"}, {"max-batch-size", "2"}},
+       {}});
+  engine.Knows("nvmultiurisrcbin", "src", {"uri-list", "max-batch-size"});
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto made = ship::CodeOf(engine, shop, language);
+    GPS_CHECK(std::holds_alternative<ship::Code>(made));
+    if (!std::holds_alternative<ship::Code>(made)) continue;
+    const ship::Code& code = std::get<ship::Code>(made);
+    const auto lines = Split(code.files.front().text);
+    GPS_CHECK(code.doors.size() >= 2);
+    const ship::Door& look = code.doors[0];
+    GPS_CHECK(look.name == "look" && look.element == "cam" && look.is_open);
+    GPS_CHECK(look.lines.first > 0 && look.lines.last > look.lines.first);
+    GPS_CHECK(Contains(lines[look.lines.last - 1], "return") ||
+              Contains(lines[look.lines.last - 1], "}"));
+    const ship::Door& cameras = code.doors[1];
+    GPS_CHECK(cameras.kind == ship::Door::Kind::kCameras && !cameras.is_open);
+    GPS_CHECK(Contains(cameras.words, "max-batch-size is 2"));
+    std::string all;
+    for (int i = cameras.lines.first; i <= cameras.lines.last; ++i) {
+      all += lines[i - 1] + "\n";
+    }
+    GPS_CHECK(Contains(all, "add_camera(") && Contains(all, "room for 2"));
+  }
+
   std::puts("-- written again, but not over what a person changed");
   const os::TempFolder folder("gps-native");
   const auto write = [&] {

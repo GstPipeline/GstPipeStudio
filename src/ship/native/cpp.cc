@@ -133,6 +133,25 @@ std::string CommandText(const Command& c) {
   return text + "  }\n";
 }
 
+std::string EventText(const Event& e) {
+  std::string takes = "GstElement* element";
+  for (std::size_t i = 0; i < e.params.size(); ++i) {
+    takes += ", " + CTypeOf(e.params[i]) + " value" +
+             (e.params.size() > 1 ? std::to_string(i + 1) : "");
+  }
+  const std::string returned =
+      e.returns.empty()
+          ? "void"
+          : (e.returns == "gchararray" ? "gchar*" : CTypeOf(e.returns));
+  return "  // When " + e.element + " (" + e.factory + ") tells of \"" +
+         e.signal + "\", on its own thread, it calls:\n  // " + returned +
+         " call(" + takes + ", gpointer data)\n  void " + e.name +
+         "(GCallback call, gpointer data = nullptr) {\n    "
+         "g_signal_connect(element(" +
+         CppLiteral(e.element) + "), " + CppLiteral(e.signal) +
+         ", call, data);\n  }\n";
+}
+
 std::string PictureText(const Picture& p) {
   if (p.is_src) {
     return "  // Waits for the next one; nullptr after the end. "
@@ -172,8 +191,8 @@ std::string PictureText(const Picture& p) {
 }
 
 const char* const kCameras =
-    R"cpp(  // A camera joins while it plays: add_camera("door", "rtsp://..."). There must
-  // be room for it: max-batch-size.
+    R"cpp(  // A camera joins while it plays: add_camera("door", "rtsp://...").
+  // @ROOM@
   void add_camera(const std::string& name, const std::string& address) {
     camera("add", name, address);
   }
@@ -200,20 +219,21 @@ const char* const kCameraMachinery = R"cpp(
     g_socket_client_set_timeout(client, 10);
     GSocketConnection* line = g_socket_client_connect_to_host(
         client, host, static_cast<guint16>(std::stoi(port)), nullptr, nullptr);
-    gchar answer[64] = "";
+    gchar answer[1024] = "";
     if (line) {
       GIOStream* both = G_IO_STREAM(line);
       g_output_stream_write_all(g_io_stream_get_output_stream(both), text.data(),
                                 text.size(), nullptr, nullptr, nullptr);
-      g_input_stream_read(g_io_stream_get_input_stream(both), answer,
-                          sizeof answer - 1, nullptr, nullptr);
+      g_input_stream_read_all(g_io_stream_get_input_stream(both), answer,
+                              sizeof answer - 1, nullptr, nullptr, nullptr);
       g_object_unref(line);
     }
     g_object_unref(client);
     g_free(host);
     g_free(port);
-    if (std::string(answer).find(" 200") == std::string::npos) {
-      throw std::runtime_error("the camera " + name + " was not taken");
+    // It answers "200 OK" to an order it refuses too, and says why inside.
+    if (std::string(answer).find("SUCCESS") == std::string::npos) {
+      throw std::runtime_error("camera " + name + ": " + answer);
     }
   }
 )cpp";
@@ -416,7 +436,7 @@ std::string HeaderText(const Outline& o) {
       (o.nvidia ? ", and NVIDIA DeepStream" : "") +
       ":\n//   sudo apt install g++ cmake pkg-config libgstreamer1.0-dev\n"
       "#pragma once\n\n";
-  if (!o.cameras.empty()) t += "#include <gio/gio.h>\n";
+  if (o.cameras) t += "#include <gio/gio.h>\n";
   t += "#include <gst/gst.h>\n\n#include <chrono>\n#include "
        "<condition_variable>\n#include <cstddef>\n#include "
        "<functional>\n";
@@ -459,12 +479,17 @@ std::string HeaderText(const Outline& o) {
     t += "  // ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
   }
-  if (!o.cameras.empty()) {
-    t += std::string("  // ---- cameras\n\n") + kCameras + "\n";
+  if (o.cameras) {
+    t += "  // ---- cameras\n\n" +
+         Replaced(kCameras, "@ROOM@", RoomText(*o.cameras)) + "\n";
   }
   if (!o.commands.empty()) {
     t += "  // ---- commands\n\n";
     for (const Command& c : o.commands) t += CommandText(c) + "\n";
+  }
+  if (!o.events.empty()) {
+    t += "  // ---- events\n\n";
+    for (const Event& e : o.events) t += EventText(e) + "\n";
   }
   if (!o.pictures.empty()) {
     t += "  // ---- pictures\n\n";
@@ -472,8 +497,9 @@ std::string HeaderText(const Outline& o) {
   }
   t += kFace;
   if (late) t += Replaced(kLate, "@CLASS@", o.class_name);
-  if (!o.cameras.empty()) {
-    t += Replaced(kCameraMachinery, "@CAMERAS@", CppLiteral(o.cameras));
+  if (o.cameras) {
+    t +=
+        Replaced(kCameraMachinery, "@CAMERAS@", CppLiteral(o.cameras->element));
   }
   t += kListening;
   if (late) t += "  std::list<Later> later_;\n";
@@ -497,9 +523,9 @@ std::string BuildText(const Outline& o) {
          "REQUIRED)\nfind_package(Threads "
          "REQUIRED)\npkg_check_modules(GSTREAMER REQUIRED IMPORTED_TARGET "
          "gstreamer-1.0" +
-         std::string(o.cameras.empty() ? "" : " gio-2.0") +
-         ")\nadd_executable(" + o.name + " main.cpp)\ntarget_link_libraries(" +
-         o.name + " PRIVATE PkgConfig::GSTREAMER Threads::Threads)\n" +
+         std::string(o.cameras ? " gio-2.0" : "") + ")\nadd_executable(" +
+         o.name + " main.cpp)\ntarget_link_libraries(" + o.name +
+         " PRIVATE PkgConfig::GSTREAMER Threads::Threads)\n" +
          (o.own_elements
               ? "target_compile_definitions(" + o.name +
                     " PRIVATE "

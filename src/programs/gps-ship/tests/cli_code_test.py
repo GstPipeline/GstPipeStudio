@@ -118,6 +118,8 @@ assert int(p.pattern) == 18, p.pattern
 p.quality = 40
 heard = []
 p.on_message("splitmuxsink-fragment-closed", heard.append)
+made = []
+p.on_files_muxer_added(lambda muxer: made.append(muxer.get_factory().get_name()))
 p.start()
 first = door.array(p.read_picture())
 assert first.shape[:2] == (48, 65), first.shape
@@ -131,6 +133,7 @@ assert p.wait(20)
 p.stop()
 assert 20 <= n <= 40, n
 assert len(heard) == 2 and heard[0]["location"].endswith("part00.mkv"), heard
+assert made and set(made) == {{"matroskamux"}}, made
 print("fine", n)
 """
     if HAS_GI:
@@ -166,6 +169,9 @@ int main() {
   if (p.quality() != 40) return 2;
   std::atomic<int> heard{0};
   p.on_message("splitmuxsink-fragment-closed", [&](const GstStructure* s) { heard += gst_structure_has_field(s, "location"); });
+  std::atomic<int> made{0};
+  void (*count)(GstElement*, GstElement*, gpointer) = [](GstElement*, GstElement*, gpointer into) { ++*static_cast<std::atomic<int>*>(into); };
+  p.on_files_muxer_added(G_CALLBACK(count), &made);
   p.start();
   int n = 0;
   while (GstSample* sample = p.read_picture()) {
@@ -175,7 +181,7 @@ int main() {
   p.wait();
   p.stop();
   std::cout << "fine " << n << " " << heard << std::endl;
-  return n >= 20 && heard == 2 ? 0 : 3;
+  return n >= 20 && heard == 2 && made >= 1 ? 0 : 3;
 }
 """)
     shutil.rmtree(out)

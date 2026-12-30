@@ -4,11 +4,13 @@
 #ifndef GPS_SHIP_NATIVE_OUTLINE_H_
 #define GPS_SHIP_NATIVE_OUTLINE_H_
 
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/native.h"
 #include "ship/package/package.h"
@@ -41,6 +43,11 @@ struct Command {  // an action signal
   std::vector<std::string> params;  // type names
 };
 
+struct Event {  // a signal it tells something with
+  std::string name, element, factory, signal, returns;
+  std::vector<std::string> params;
+};
+
 struct Picture {  // an open pad: the program takes from it or gives to it
   std::string name, element, pad;
   bool is_src = false;
@@ -52,8 +59,9 @@ struct Outline {
   std::vector<Joint> joints;
   std::vector<Setting> settings;
   std::vector<Command> commands;
+  std::vector<Event> events;
   std::vector<Picture> pictures;
-  std::string cameras;  // the element cameras come and go at; "": none
+  std::optional<engine::CameraDesk> cameras;
   bool own_elements = false;
   bool nvidia = false;
 };
@@ -63,6 +71,12 @@ std::variant<Outline, std::string> OutlineOf(engine::Catalog& catalog,
 
 std::vector<CodeFile> PythonOf(const Outline& outline);
 std::vector<CodeFile> CppOf(const Outline& outline);
+
+// "There is room for 8: max-batch-size."
+std::string RoomText(const engine::CameraDesk& desk);
+
+// In the order of the class; without their lines.
+std::vector<Door> DoorsOf(const Outline& outline);
 
 // A text of the element's author on one line, fit for a comment.
 std::string OneLine(const std::string& text);
