@@ -52,6 +52,7 @@ env.update(HOME=str(home), PATH=f'{programs}:{env["PATH"]}',
            # What autovideosink takes in place of a window.
            GST_PLUGIN_FEATURE_RANK='fakevideosink:MAX')
 failures = []
+absent = []  # commands that miss an element here
 used = set()
 checked = 0
 
@@ -166,6 +167,7 @@ def wrong(command, code, stopped, out, err):
   told = said.get('error') or said.get('message') or ''
   if ' is not installed' in told:  # so it says; DeepStream seldom is
     print(f'not run to its end: "{command}": {told}')
+    absent.append(command)
     return ''
   if 'error' in said or said.get('ok') is False:
     return out
@@ -212,6 +214,10 @@ def has_gi():
                         check=False).returncode == 0
 
 
+def unmeasured(text):
+  return re.sub(r'\b[\d.]+ (ms|a second)\b', r'… \1', text)
+
+
 def run_page(page):
   """What the page says to type, in its order, in a folder of its own."""
   text = page.read_text()
@@ -225,7 +231,7 @@ def run_page(page):
     run('gps-import', '--output', place / 'grey.conf',
         'videotestsrc ! videobalance saturation=0 ! videoconvert ! '
         'autovideosink')
-  given, said = dict(env), ''
+  given, said, missed = dict(env), '', len(absent)
   for kind, block, inline in re.findall(
       r'^ *```(\w*)\n(.*?)^ *```|`((?:gps|gst)-[^`\n]*)`', text,
       flags=re.S | re.M):
@@ -255,9 +261,12 @@ def run_page(page):
       why, out = play(command, place, given)
       check(not why, f'{page.name}: "{command}": {why}')
       said += out
-  # What it promises to say.
+  # What it promises to say; how fast something is, each computer says itself.
+  if len(absent) > missed:
+    return
   for quote in re.findall(r'^> \*\*(.+?)\*\*$', text, flags=re.M):
-    check(quote in said, f'{page.name}: nothing says "{quote}"')
+    check(unmeasured(quote) in unmeasured(said),
+          f'{page.name}: nothing says "{quote}"')
 
 
 def port(name, direction, caps):

@@ -4,13 +4,13 @@ A pipeline is as fast as its slowest part. Which part that is can be seen when i
 
 ## Try it
 
-**Help > Open an Example > Find out what is slow**, then **Run**. The source makes 30 pictures a second, and one element needs 80
-milliseconds for each. After a few seconds a sentence above the measurements says so:
+**Help > Open an Example > Find out what is slow**, then **Run**. A Full HD picture is made into a video for the web, 30 pictures a second.
+After a few seconds a sentence above the measurements says what holds everything up. On our computer:
 
-> **identity_4 cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through.**
+> **vp8enc_3 cannot keep up: it needs 78 ms for each picture, so at most 13 a second get through.**
 
-Below it stands what would help, and when one change does it, a button that makes it. Here the element only stands in for slow work: it
-waits on purpose. The button sets its `sleep-time` to 0, plays again, and all 30 pictures get through.
+Below it stands what would help, and when one change does it, a button that makes it. `vp8enc` looks for the smallest file unless it is told
+otherwise. The button sets its `deadline` to 1, plays again, and all 30 pictures get through.
 
 In a terminal: `gps-monitor examples/find-the-slow-one.conf`, with [a copy of the examples](install.md#the-examples).
 
