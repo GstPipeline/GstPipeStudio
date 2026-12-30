@@ -278,7 +278,7 @@ const char* const kFace = R"py(    # ---- playing
 
     def start(self):
         """Plays. It raises when an element cannot start."""
-@ROOM@        self._error = None
+@ROOM@        self._error, self._told = None, False
         self._ended.clear()
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             message = self.pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
@@ -292,16 +292,21 @@ const char* const kFace = R"py(    # ---- playing
         """True when the end has come. An error on the way is raised."""
         ended = self._ended.wait(seconds)
         if self._error:
+            self._told = True
             raise RuntimeError(self._error)
         return ended
 
     def stop(self):
-        """Files that are being written are finished first."""
+        """Files that are being written are finished first. An error that wait() has
+        not raised is raised here: a file may be broken then."""
         if self.playing and not self._ended.is_set():
             self.pipeline.send_event(Gst.Event.new_eos())
             self._ended.wait(5)
         self._ended.set()
 @GO@        self.pipeline.set_state(Gst.State.NULL)
+        if self._error and not self._told:
+            self._told = True
+            raise RuntimeError(self._error)
 
     @property
     def playing(self):
@@ -450,7 +455,8 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
        ":\n    def __init__(self):\n        self.pipeline = "
        "Gst.Pipeline.new(" +
        Quoted(o.name) +
-       ")\n        self._calls = {}\n        self._error = None\n"
+       ")\n        self._calls = {}\n        self._error, self._told = None, "
+       "False\n"
        "        self._ended = threading.Event()\n\n";
   for (const Piece& p : o.pieces) t += AddLine(p);
   t += "\n";

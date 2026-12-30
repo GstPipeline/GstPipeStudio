@@ -306,7 +306,7 @@ const char* const kFace = R"cpp(  // ---- playing
   void start() {
 @ROOM@    {
       const std::lock_guard<std::mutex> lock(mutex_);
-      ended_ = false;
+      ended_ = told_ = false;
       error_.clear();
     }
     if (listener_.joinable()) listener_.join();
@@ -325,10 +325,13 @@ const char* const kFace = R"cpp(  // ---- playing
   void wait() {
     std::unique_lock<std::mutex> lock(mutex_);
     changed_.wait(lock, [this] { return ended_; });
-    if (!error_.empty()) throw std::runtime_error(error_);
+    if (error_.empty()) return;
+    told_ = true;
+    throw std::runtime_error(error_);
   }
 
-  // Files that are being written are finished first.
+  // Files that are being written are finished first. An error that wait() has not
+  // thrown is thrown here: a file may be broken then.
   void stop() {
     if (playing()) {
       gst_element_send_event(pipeline_.get(), gst_event_new_eos());
@@ -338,6 +341,9 @@ const char* const kFace = R"cpp(  // ---- playing
     end();
     if (listener_.joinable()) listener_.join();
 @GO@    gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
+    if (error_.empty() || told_) return;
+    told_ = true;
+    throw std::runtime_error(error_);
   }
 
   bool playing() const {
@@ -485,6 +491,7 @@ const char* const kListening = R"cpp(
   std::mutex mutex_;
   std::condition_variable changed_;
   bool ended_ = true;
+  bool told_ = false;  // the program has heard of the error
   std::string error_;
 )cpp";
 

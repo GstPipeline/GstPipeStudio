@@ -200,6 +200,52 @@ int main() {
             break
     check_eq(sorted(os.listdir(out)), ["part00.mkv", "part01.mkv"], "the command cut the recording in two, in C++")
 
+    # What goes wrong while the file is being finished is told by stop(), once: here the disk is full.
+    with open(t.path("full.conf"), "w") as f:
+        f.write("""[gstpipestudio]
+version=1
+[element:source]
+factory=videotestsrc
+prop.is-live=true
+[element:file]
+factory=filesink
+prop.location=/dev/full
+[link:1]
+src=source
+srcpad=src
+sink=file
+sinkpad=sink
+caps=video/x-raw,width=16,height=16
+""")
+    full = t.path("full")
+    for language in ("python", "cpp"):
+        check_eq(code(t, t.path("full.conf"), "full", os.path.join(full, language), language)[0], 0, f"full in {language}")
+    if HAS_GI:
+        r = subprocess.run([sys.executable, "-c", "import time, full; p = full.Full(); p.start(); time.sleep(0.5)\n"
+                            "try: p.stop()\nexcept RuntimeError as e: print(e)\np.stop()"],
+                           cwd=os.path.join(full, "python"), capture_output=True, text=True, timeout=60)
+        check(r.returncode == 0 and r.stdout.startswith("file: "), "stop() tells that the file is not whole: " + r.stdout + r.stderr[-900:])
+    with open(os.path.join(full, "cpp", "main.cpp"), "w") as f:
+        f.write("""#include <chrono>
+#include <iostream>
+#include <thread>
+#include "full.hpp"
+int main() {
+  Full p;
+  p.start();
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  try { p.stop(); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }
+  p.stop();
+}
+""")
+    build = os.path.join(full, "build")
+    for step in (["cmake", "-S", os.path.join(full, "cpp"), "-B", build], ["cmake", "--build", build], [os.path.join(build, "full")]):
+        r = subprocess.run(step, capture_output=True, text=True, timeout=120)
+        check(r.returncode == 0, " ".join(step[:2]) + ": " + (r.stdout + r.stderr)[-1500:])
+        if r.returncode:
+            break
+    check(r.stdout.startswith("file: "), "stop() tells it in C++ too: " + r.stdout + r.stderr[-900:])
+
     # A pad that comes only when the file is read, and a file that is not there.
     with open(t.path("film.conf"), "w") as f:
         f.write(f"""[gstpipestudio]
