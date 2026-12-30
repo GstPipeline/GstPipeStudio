@@ -24,6 +24,7 @@
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
 #include "engine/silence/silence.h"
+#include "engine/unset/unset.h"
 #include "engine/verdict/verdict.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
@@ -83,8 +84,36 @@ class LineQueue {
   size_t dropped_ = 0;
 };
 
-constexpr const char* kSilentStart =
-    "it could not be started, and does not say why";
+// The setting that an element which does not start is waiting for.
+std::optional<std::string> Unset(const model::Plan& plan,
+                                 const std::string& element) {
+  const model::Plan::Element* e = plan.Find(element);
+  if (e == nullptr) return std::nullopt;
+  const auto factory = gst::Factory(e->factory);
+  const auto* there = std::get_if<model::FactoryInfo>(&factory);
+  return there ? UnsetOf(*e, *there) : std::nullopt;
+}
+
+// What keeps an element from starting, with what it lacks.
+Diagnostic WhyNot(const model::Plan& plan, const gst::Refusal& refusal) {
+  const auto& [element, said, of_setting] = refusal;
+  if (auto asks = AsksFor(plan, element, said)) return *asks;
+  Diagnostic d{element, {}, said, true};
+  const auto unset =
+      said.empty() || of_setting ? Unset(plan, element) : std::nullopt;
+  if (unset) d.settings = {{*unset, ""}};
+  if (said.empty()) {
+    d.message = "It could not be started, and does not say why.";
+    if (unset) d.message += " Its " + *unset + " is not set; that may be it.";
+  }
+  return d;
+}
+
+std::vector<std::string> NamesIn(const model::Plan& plan) {
+  std::vector<std::string> names;
+  for (const model::Plan::Element& e : plan.elements) names.push_back(e.name);
+  return names;
+}
 
 PadReport ReportOf(const gst::PadState& p);
 
@@ -153,6 +182,13 @@ class LocalRun : public RunControl {
     return result;
   }
 
+  void FailedAt(const gst::Refusal& refusal, RunResult& result) const {
+    const Diagnostic why = WhyNot(plan_, refusal);
+    // In GStreamer's words it is told as every error of a run, by its name.
+    const std::string by = refusal.text.empty() ? "" : why.element + ": ";
+    result = {End::kError, by + why.message, why.element};
+    result.settings = why.settings;
+  }
   RunResult Execute(os::Moment begin) {
     if (plan_.elements.empty()) {
       return {End::kRefused, policy::kNothingYet, "", 0};
@@ -257,13 +293,16 @@ class LocalRun : public RunControl {
       const auto end = event ? EndOf(*event, pipe.snapshot()) : std::nullopt;
       if (!end) {
         if (refused && os::MsSince(played) > policy::kSilentStartMs) {
-          result = {End::kError, kSilentStart, pipe.Refusing(), 0};
+          const auto silent = pipe.Refusing(NamesIn(plan_));
+          FailedAt(silent.empty() ? gst::Refusal{} : silent.front(), result);
           break;
         }
         continue;
       }
       result = *end;
-      result.message = Plainly(result.message).value_or(result.message);
+      if (refused && result.end == End::kError && !event->disagreement) {
+        FailedAt({event->element, event->text, event->of_setting}, result);
+      }
       if (result.end == End::kEos && stopping) result.end = *stopping;
       break;
     }
@@ -409,6 +448,37 @@ void SetProblem(Report& r, Report::Status status, const Silence& silence) {
                        silence.places.end());
 }
 
+// GStreamer stops at the first that does not start. The others that may be
+// waiting for a setting are asked too: one round with the user, not one each.
+std::vector<gst::Refusal> AllThatRefuse(gst::LivePipeline& pipe,
+                                        const model::Plan& plan,
+                                        const gst::BusEvent& first) {
+  std::vector<std::string> waiting;
+  for (const std::string& name : NamesIn(plan)) {
+    if (name == first.element || Unset(plan, name)) waiting.push_back(name);
+  }
+  std::vector<gst::Refusal> all = pipe.Refusing(waiting);
+  const auto same =
+      std::ranges::find(all, first.element, &gst::Refusal::element);
+  const gst::Refusal said{first.element, first.text, first.of_setting};
+  if (same == all.end()) {
+    all.insert(all.begin(), said);
+  } else {
+    *same = said;
+  }
+  return all;
+}
+
+void SetProblems(const model::Plan& plan,
+                 const std::vector<gst::Refusal>& refusals, Report& r) {
+  for (const gst::Refusal& refusal : refusals) {
+    r.diagnostics.push_back(WhyNot(plan, refusal));
+  }
+  const Diagnostic first =
+      refusals.empty() ? WhyNot(plan, {}) : r.diagnostics.front();
+  SetProblem(r, Report::Status::kError, first.message, first.element);
+}
+
 // The loop: start, then look until the plan settled, failed, timed out or was
 // cancelled.
 void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
@@ -502,7 +572,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
     }
     if (!event) {
       if (refused && now > static_cast<double>(policy::kSilentStartMs)) {
-        SetProblem(r, Status::kError, kSilentStart, pipe.Refusing());
+        SetProblems(plan, pipe.Refusing(NamesIn(plan)), r);
         return;
       }
       continue;
@@ -525,8 +595,11 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
           r.diagnostics.push_back(At(*d));
           return;
         }
-        SetProblem(r, Status::kError,
-                   Plainly(event->text).value_or(event->text), event->element);
+        if (refused) {
+          SetProblems(plan, AllThatRefuse(pipe, plan, *event), r);
+        } else {
+          SetProblem(r, Status::kError, event->text, event->element);
+        }
         return;
       case gst::BusEvent::Kind::kWarning:
         break;
@@ -600,9 +673,10 @@ Report LocalEngine::Validate(const model::Plan& plan,
       if (first && !places.empty()) {
         SetProblem(r, Status::kError, places[0].message, places[0].element);
       }
-      for (size_t i = first ? 1 : 0; i < places.size(); ++i) {
-        r.diagnostics.push_back(
-            {places[i].element, {}, places[i].message, true});
+      for (const gst::StandIns::Problem& place : places) {
+        Diagnostic d{place.element, {}, place.message, true};
+        if (!place.property.empty()) d.settings = {{place.property, ""}};
+        r.diagnostics.push_back(d);
       }
       const gst::Snapshot snap = pipe.snapshot();
       r.missing = snap.missing_pads;

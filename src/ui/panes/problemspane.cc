@@ -171,6 +171,12 @@ void ProblemsPane::Show(const std::vector<doc::Problem>& problems,
       entry.ways.emplace_back(doc::WordThere(*p.remedy),
                               [this, r = *p.remedy] { emit RemedyWanted(r); });
     }
+    if (!p.asks.empty()) {
+      entry.ways.emplace_back("Set its " + p.asks + "…",
+                              [this, element = p.element, asks = p.asks] {
+                                emit SettingWanted(element, asks);
+                              });
+    }
     if (!p.command.empty()) {
       entry.ways.emplace_back("Copy the Command", [this, command = p.command] {
         QApplication::clipboard()->setText(Q(command));

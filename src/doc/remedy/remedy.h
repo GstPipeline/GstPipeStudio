@@ -30,7 +30,8 @@ struct PutEach {  // one behind each of these outputs of one element
   bool operator==(const PutEach&) const = default;
 };
 struct SetTo {
-  std::string element, property, value;
+  std::string element;
+  std::vector<engine::Setting> settings;
   bool operator==(const SetTo&) const = default;
 };
 struct RemoveLink {

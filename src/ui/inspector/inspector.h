@@ -50,7 +50,8 @@ class Inspector : public QFrame {
   // The document's parameters: what can be set from outside, name -> what each
   // sets.
   void ShowOutside(const doc::Values& parameters);
-  void SetCanEdit(bool can);  // off: only looked at
+  void SetCanEdit(bool can);               // off: only looked at
+  void Edit(const std::string& property);  // the keys go into its field
 
  signals:
   // nullopt: back to the default.

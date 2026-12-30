@@ -65,9 +65,12 @@ int main() {
   engine.Knows("grey", "sink");
   engine.Knows("small", "sink");
   engine.Knows("never", "sink");
+  engine.Knows("mux", "sink|<src", {"width", "height"});
+  engine.Knows("stuck", "sink|<src", {"width"});
   // Every link into "grey" has to come from a convert, into "small" from a
   // scale that comes from a convert; nothing satisfies "never", though a
-  // convert is always said to.
+  // convert is always said to. "mux" needs its two settings; for "stuck" its
+  // own does not help.
   int checks = 0;
   engine.on_validate = [&checks](const Plan& plan,
                                  const gps::engine::CancelToken&) {
@@ -97,6 +100,17 @@ int main() {
         bad(l, "convert");
       }
       if (to == "never") bad(l, "convert");
+    }
+    for (const Plan::Element& e : plan.elements) {
+      if (e.factory != "stuck" && (e.factory != "mux" || !e.props.empty())) {
+        continue;
+      }
+      r.status = Report::Status::kError;
+      r.message = "it wants a size";
+      Diagnostic d{e.name, "", r.message, true};
+      d.settings = {{"width", "1920"}};
+      if (e.factory == "mux") d.settings.push_back({"height", "1080"});
+      r.diagnostics.push_back(d);
     }
     return r;
   };
@@ -128,6 +142,17 @@ int main() {
   GPS_CHECK(m.left.size() == 1 && m.left[0].element == "camera_0");
   GPS_CHECK_EQ(Links(none.graph()), Links(was));
   GPS_CHECK_EQ(none.graph().elements().size(), was.elements().size());
+
+  std::puts("-- what an element lacks is set, unless it does not help");
+  gps::doc::Session size(engine, {});
+  Two(size, "camera", "mux", "");
+  Two(size, "mic", "stuck", "");
+  m = MendedOf(size, engine);
+  GPS_CHECK(m.made == std::vector<std::string>{
+                          "Set width to 1920 and height to 1080 in mux_1"});
+  GPS_CHECK(m.left.size() == 1 && m.left[0].element == "stuck_1");
+  GPS_CHECK_EQ(size.graph().Find("mux_1")->props.at("height"), "1080");
+  GPS_CHECK(size.graph().Find("stuck_1")->props.empty());
 
   std::puts("-- beside it another link is mended all the same");
   Two(none, "mic", "grey", "");

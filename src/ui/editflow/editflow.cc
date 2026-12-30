@@ -264,6 +264,7 @@ void EditFlow::ChooseFile(const std::string& property) {
   const auto it = std::ranges::find(all, property, &model::PropertyInfo::name);
   if (it == all.end()) return;
   const model::FileUse use = model::FileUseOf(*it);
+  if (use == model::FileUse::kNone || use == model::FileUse::kElsewhere) return;
   const auto set = box->values.find(property);
   const std::string now = set == box->values.end() ? "" : set->second;
   const std::string folder = session_.folder();

@@ -192,5 +192,27 @@ int main() {
   GPS_CHECK(cut && !cut->is_error && cut->element == "out");
   const auto ended = gps::doc::ProblemOf({End::kError, "no camera", "cam", 5});
   GPS_CHECK(ended && ended->Line() == "cam: No camera.");
+  const auto named = gps::doc::ProblemOf({End::kError, "cam: gone", "cam", 5});
+  GPS_CHECK(named && named->text == "Gone." && named->element == "cam");
+
+  std::puts(
+      "-- what it lacks: a cure when its value is known, else a question");
+  gps::engine::RunResult lacks{End::kError, "no size", "mux"};
+  lacks.settings = {{"width", "1920"}, {"height", "1080"}};
+  auto told = gps::doc::ProblemOf(lacks);
+  GPS_CHECK(told && told->remedy && told->asks.empty() &&
+            gps::doc::WordOf(*told->remedy) ==
+                "Set width to 1920 and height to 1080");
+  lacks.settings = {{"location", ""}};
+  told = gps::doc::ProblemOf(lacks);
+  GPS_CHECK(told && !told->remedy && told->asks == "location");
+  v = {};
+  v.report.status = Status::kError;
+  v.report.error_element = "file";
+  v.report.message = "No file name specified for reading.";
+  v.report.diagnostics = {{"file", "", v.report.message, true}};
+  v.report.diagnostics[0].settings = lacks.settings;
+  p = ProblemsOf(v);
+  GPS_CHECK(p.size() == 1 && !p[0].remedy && p[0].asks == "location");
   return gps::testing::Finish("problems_test");
 }

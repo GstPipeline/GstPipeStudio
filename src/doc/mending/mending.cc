@@ -35,6 +35,7 @@ class Mending {
   // Each link once, and none that begins at an element put in: it ends.
   std::variant<Mended, std::string> All() {
     Check();
+    while (const auto lacks = NextUnset()) SetAll(*lacks);
     while (const auto first = Next()) {
       begun_.insert(first->pad);
       MendLink(*first);
@@ -50,6 +51,36 @@ class Mending {
       why_not_ = *why;
     } else {
       now_.left = ProblemsOf(std::get<Validation>(checked));
+    }
+  }
+
+  // An element without which nothing starts comes first. What is only advised
+  // is left to the user.
+  std::optional<SetTo> NextUnset() const {
+    if (why_not_ || cancel_.cancelled()) return std::nullopt;
+    for (const Problem& p : now_.left) {
+      const auto* set = p.remedy ? std::get_if<SetTo>(&*p.remedy) : nullptr;
+      if (set && p.is_error && Fits(*set, session_.graph()) &&
+          !set_.contains(set->element)) {
+        return *set;
+      }
+    }
+    return std::nullopt;
+  }
+
+  void SetAll(const SetTo& set) {
+    const Mended before = now_;
+    set_.insert(set.element);
+    if (!Edit(set)) return;
+    Check();
+    const bool in_vain = std::ranges::any_of(now_.left, [&set](const auto& p) {
+      return p.is_error && p.remedy == Remedy(set);
+    });
+    if (in_vain) {
+      session_.Undo();
+      now_ = before;
+    } else {
+      now_.made.push_back(WordOf(set) + " in " + set.element);
     }
   }
 
@@ -94,12 +125,15 @@ class Mending {
     now_ = before;
   }
 
-  bool Put(const PutBehind& put, std::set<std::string>& here) {
-    const auto not_done = session_.Edit([&](model::Graph& graph) {
+  bool Edit(const Remedy& remedy) {
+    return !session_.Edit([&](model::Graph& graph) {
       Editor editor(graph, catalog_, session_.templates());
-      return Do(editor, put);
+      return Do(editor, remedy);
     });
-    if (not_done) return false;
+  }
+
+  bool Put(const PutBehind& put, std::set<std::string>& here) {
+    if (!Edit(put)) return false;
     for (const model::Graph::Link& l : session_.graph().links()) {
       if (l.src != put.pad) continue;
       here.insert(l.sink.element);
@@ -116,6 +150,7 @@ class Mending {
   std::optional<std::string> why_not_;
   std::set<model::SrcPadKey> begun_;
   std::set<std::string> put_in_;
+  std::set<std::string> set_;  // the elements whose settings were set
 };
 
 }  // namespace

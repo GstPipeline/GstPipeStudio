@@ -65,6 +65,12 @@ std::optional<Remedy> RemedyAt(const engine::Report& r,
   return std::nullopt;
 }
 
+std::string AskedFor(const std::vector<engine::Setting>& settings) {
+  const auto unknown = std::ranges::find_if(settings, &std::string::empty,
+                                            &engine::Setting::value);
+  return unknown == settings.end() ? "" : unknown->property;
+}
+
 // What the engine says of one that never came.
 std::string MissingSaid(const engine::Report& r, const model::SrcPadKey& pad) {
   const auto said =
@@ -141,7 +147,8 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
       same->pad.clear();
     } else if (d.pad.empty() || !told.contains(d.element)) {
       add({d.element, Sentence(d.message, d.element, r.absent), "", d.is_error,
-           RemedyOf(d), CommandFor(d.message, r.absent), d.pad});
+           RemedyOf(d), CommandFor(d.message, r.absent), d.pad,
+           AskedFor(d.settings)});
     }
   }
   if (r.status != Status::kOk && ErrorsIn(found) == 0) {
@@ -183,14 +190,21 @@ std::optional<Problem> ProblemOf(const engine::RunResult& ended) {
   if (ended.end == End::kEos || (stopped && ended.message.empty())) {
     return std::nullopt;
   }
+  std::string said = ended.message;
+  if (said.starts_with(ended.element + ": ")) {  // the place is told already
+    said.erase(0, ended.element.size() + 2);
+  }
+  engine::Diagnostic d{ended.element, "", said, !stopped};
+  d.settings = ended.settings;
   return Problem{ended.element,
-                 ended.message.empty()
-                     ? "The run ended, and nothing says why."
-                     : Sentence(ended.message, ended.element, ended.absent),
+                 said.empty() ? "The run ended, and nothing says why."
+                              : Sentence(said, ended.element, ended.absent),
                  "",
                  !stopped,
-                 std::nullopt,
-                 os::InstallCommand(ended.absent)};
+                 RemedyOf(d),
+                 os::InstallCommand(ended.absent),
+                 "",
+                 AskedFor(ended.settings)};
 }
 
 int ErrorsIn(const std::vector<Problem>& problems) {

@@ -348,7 +348,8 @@ class Keeper {
                std::strcmp(place->property, "location") != 0) {
       Tell(sink, place->property,
            std::string(" has no ") + place->what + ": set its " +
-               place->property);
+               place->property,
+           true);
     }
   }
 
@@ -484,7 +485,8 @@ class Keeper {
 
   // Names the element a user can change: the outermost one that has the
   // property, and before it the one of the pipeline it is in.
-  void Tell(GstElement* e, const char* property, const std::string& what) {
+  void Tell(GstElement* e, const char* property, const std::string& what,
+            bool is_unset = false) {
     GstObject *owner = GST_OBJECT(e), *named = owner;
     for (GstObject* o = owner; o != nullptr && o != pipeline_;
          o = GST_OBJECT_PARENT(o)) {
@@ -498,7 +500,9 @@ class Keeper {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (std::none_of(problems_.begin(), problems_.end(),
                      [&](const auto& p) { return p.message == message; })) {
-      problems_.push_back({name, message});
+      // Of one inside another it is the other's user who cannot set it.
+      const bool his = is_unset && named == owner;
+      problems_.push_back({name, message, his ? property : ""});
     }
   }
 

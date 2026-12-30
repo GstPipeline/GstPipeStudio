@@ -29,8 +29,9 @@ namespace gps::gst {
 class StandIns {
  public:
   struct Problem {
-    std::string element;  // of the pipeline itself: it is there or in it
-    std::string message;  // "filesink_1 has no file: set its location"
+    std::string element;     // of the pipeline itself: it is there or in it
+    std::string message;     // "filesink_1 has no file: set its location"
+    std::string property{};  // of the element, that is not set
   };
 
   StandIns();

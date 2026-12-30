@@ -701,6 +701,17 @@ void Parameters(Window& w, Written& prompt) {
   emit Canvas(w).Selected(was);
 }
 
+// The button of a problem or of a run, by its words.
+bool Press(const Window& w, const QString& text) {
+  for (auto* b : w.document().findChildren<QPushButton*>()) {
+    if (b->isVisible() && b->text() == text) {
+      b->click();
+      return true;
+    }
+  }
+  return false;
+}
+
 void ChoosesAFile(Window& w, gps::testing::FakeEngine& engine,
                   Written& prompt) {
   std::puts("-- the file a setting names is chosen, not typed");
@@ -727,6 +738,28 @@ void ChoosesAFile(Window& w, gps::testing::FakeEngine& engine,
   choose->trigger();
   GPS_CHECK_EQ(Doc(w).elements().back().props.at("uri"),
                "file:///v/my%20video.mp4");
+
+  std::puts("-- and asked for where the check says that it is not set");
+  const auto validate = engine.on_validate;
+  engine.on_validate = [box](const model::Plan&, const engine::CancelToken&) {
+    engine::Report r;
+    r.status = engine::Report::Status::kError;
+    r.message = "No URI specified to play from.";
+    r.diagnostics = {{box, "", r.message, true}};
+    r.diagnostics[0].settings = {{"uri", ""}};
+    return r;
+  };
+  Canvas(w).Select(Selection());
+  w.action(Command::kValidate)->trigger();
+  GPS_CHECK(Settled(w));
+  Shoot(w, "window-asks-for-file");
+  prompt.paths = {"/v/other.mp4"};
+  GPS_CHECK(Press(w, "Set its uri…"));
+  GPS_CHECK(QTest::qWaitFor([&] {
+    return Doc(w).elements().back().props.at("uri") == "file:///v/other.mp4";
+  }));
+  GPS_CHECK(Settled(w));
+  engine.on_validate = validate;
   prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
@@ -1124,19 +1157,10 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   Edits(w).AddFactory("videotestsrc");
   Edits(w).AddAfter("fakesink", "videotestsrc_0", "src", false);
   GPS_CHECK(Settled(w));
-  const auto press = [&w](const QString& text) {
-    for (auto* b : w.document().findChildren<QPushButton*>()) {
-      if (b->isVisible() && b->text() == text) {
-        b->click();
-        return true;
-      }
-    }
-    return false;
-  };
   w.action(Command::kValidate)->trigger();  // asked for: its answer is shown
   GPS_CHECK(Settled(w));
   Shoot(w, "window-way-out");
-  GPS_CHECK(press("Put queue there"));
+  GPS_CHECK(Press(w, "Put queue there"));
   GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 2; }));
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.document().problems().shown().empty());
@@ -1162,12 +1186,12 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   };
   w.action(Command::kRun)->trigger();
   const QString way = "Set sync to false and Run Again";
-  GPS_CHECK(QTest::qWaitFor([&] { return press(way); }));
+  GPS_CHECK(QTest::qWaitFor([&] { return Press(w, way); }));
   GPS_CHECK(QTest::qWaitFor([&] { return runs == 2; }));
   GPS_CHECK_EQ(Doc(w).Find("fakesink_1")->props.at("sync"), "false");
   GPS_CHECK(QTest::qWaitFor([&] { return w.document().running(); }));
   QApplication::processEvents();
-  GPS_CHECK(!press(way));
+  GPS_CHECK(!Press(w, way));
   Shoot(w, "window-goes-well");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(Settled(w));

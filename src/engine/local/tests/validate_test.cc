@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -320,6 +321,43 @@ void Problems() {
             model::DisplayName(r.missing[0]) == "v.nope");
 }
 
+// The setting of the element that the report asks its user for.
+std::string Asks(const engine::Report& r, const std::string& element) {
+  for (const auto& d : r.diagnostics) {
+    if (d.element == element && d.settings.size() == 1 &&
+        d.settings[0].value.empty()) {
+      return d.settings[0].property;
+    }
+  }
+  return "nothing";
+}
+
+void Unset() {
+  std::puts("-- all that lack a setting are told in one check");
+  Plan p;
+  p.elements = {El("file", "filesrc"), El("type", "typefind"),
+                El("web", "uridecodebin"), El("k", "fakesink"),
+                El("out", "filesink")};
+  p.links = {Ln("file", "src", "type", "sink"), Ln("type", "src", "k", "sink"),
+             Ln("web", "src_%u#0", "out", "sink")};
+  auto r = Validate(p);
+  GPS_CHECK(r.status == Status::kError && r.diagnostics.size() == 3);
+  GPS_CHECK_EQ(Asks(r, "file"), "location");
+  GPS_CHECK_EQ(Asks(r, "web"), "uri");
+  GPS_CHECK_EQ(Asks(r, "out"), "location");
+  GPS_CHECK_EQ(Asks(r, "k"), "nothing");
+  GPS_CHECK(!r.diagnostics.empty() && r.diagnostics[0].message == r.message &&
+            r.diagnostics[0].element == r.error_element);
+
+  std::puts("-- one that is set and will not do is no question");
+  p.elements[0].props["location"] = g_dir + "/not-there.avi";
+  p.elements[2].props["uri"] = "file://" + g_dir + "/not-there.avi";
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kError);
+  GPS_CHECK_EQ(Asks(r, "file"), "nothing");
+  GPS_CHECK_EQ(Asks(r, "web"), "nothing");
+}
+
 // What a run would stop at before its first picture; the formats are told all
 // the same.
 void Places() {
@@ -338,6 +376,7 @@ void Places() {
             !r.complete);
   GPS_CHECK_EQ(r.message, "filesink_1 has no file: set its location");
   GPS_CHECK_EQ(r.diagnostics.size(), size_t{1});
+  GPS_CHECK(Asks(r, "filesink_1") == "location");
   GPS_CHECK(Pad(r, "e", "src") && Contains(Pad(r, "e", "src")->caps, "jpeg"));
   r = Validate(recorder({{"location", g_dir + "/no/x.jpg"}}));
   GPS_CHECK_EQ(r.message, "filesink_1: there is no folder " + g_dir + "/no");
@@ -780,13 +819,13 @@ Plan Forked(bool hush, bool queues, const std::string& buffers) {
 
 void ForkOfTwoFormats() {
   std::puts("-- branches that share no format");
-  const std::string kSaid =
+  const std::string said =
       "t gives the same to all its branches, but screen takes only I420 and "
       "tint takes only ";
   const auto says = [&](const Plan& plan, const std::string& at, bool told) {
     const auto r = Validate(plan);
     GPS_CHECK(r.status == Status::kError);
-    GPS_CHECK(Starts(r.message, kSaid));
+    GPS_CHECK(Starts(r.message, said));
     GPS_CHECK(r.message.ends_with(". Put videoconvert in front of tint."));
     GPS_CHECK_EQ(r.diagnostics.size(), 1u);
     GPS_CHECK_EQ(r.diagnostics.at(0).element, at);
@@ -821,7 +860,7 @@ void ForkOfTwoFormats() {
             std::make_shared<Quiet>())
           .Wait();
   GPS_CHECK(played.end == engine::RunResult::End::kError);
-  GPS_CHECK(Starts(played.message, kSaid));
+  GPS_CHECK(Starts(played.message, said));
   GPS_CHECK_EQ(played.element, "q2");
 
   // As told, put there: it plays.
@@ -851,6 +890,7 @@ int main(int argc, char** argv) {
   RequestPads();
   SecondSinkAndUnknownData();
   Problems();
+  Unset();
   Places();
   RefusedLinks();
   FormatsThatDoNotMeet();

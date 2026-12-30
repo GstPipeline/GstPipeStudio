@@ -147,20 +147,42 @@ int main() {
   shop.elements[0].props["port"] = "127.0.0.1:0";
   GPS_CHECK(CheckDeepStream(shop).empty());
 
-  std::puts("-- a size that is not set is asked for by its name");
-  const auto size = gps::engine::Plainly("Output width not set");
-  GPS_CHECK(size && Contains(*size, "width and height"));
-  GPS_CHECK(!gps::engine::Plainly("Resource not found"));
+  std::puts("-- it names one thing at a time, and is told all it lacks");
+  Plan mux;
+  mux.elements = {{"a", "nvurisrcbin", {}, {}},
+                  {"b", "nvurisrcbin", {}, {}},
+                  {"m", "nvstreammux", {}, {}},
+                  {"t", "nvtracker", {}, {}}};
+  mux.links = {{{"a", "vsrc_%u", 0}, {"m", "sink_0"}, "", {}},
+               {{"b", "vsrc_%u", 0}, {"m", "sink_1"}, "", {}}};
+  using Settings = std::vector<gps::engine::Setting>;
+  auto asks = gps::engine::AsksFor(mux, "m", "Batch size not set");
+  GPS_CHECK(asks && asks->settings == Settings({{"batch-size", "2"},
+                                                {"width", "1920"},
+                                                {"height", "1080"}}));
+  GPS_CHECK(asks && Contains(asks->message,
+                             "batch-size to 2, width to 1920 and height to "));
+  mux.elements[2].props = {{"batch-size", "4"}, {"width", "640"}};
+  asks = gps::engine::AsksFor(mux, "m", "Output height not set");
+  GPS_CHECK(asks && asks->settings == Settings({{"height", "1080"}}));
+  GPS_CHECK(!gps::engine::AsksFor(mux, "a", "No URI specified to play from."));
+  // Silent, and the library it needs has one place where DeepStream is.
+  asks = gps::engine::AsksFor(mux, "t", "");
+  GPS_CHECK(asks && asks->settings.size() == 1 &&
+            asks->settings[0].property == "ll-lib-file");
+  mux.elements[3].props = {{"ll-lib-file", "mine.so"}};
+  GPS_CHECK(!gps::engine::AsksFor(mux, "t", ""));
 
   std::puts("-- everyone on the network could add a camera");
   shop.elements[0].props.erase("port");
   found = CheckDeepStream(shop);
   GPS_CHECK(found.size() == 1 && !found[0].is_error &&
             Contains(found[0].message, "no password") &&
-            found[0].property == "port" && found[0].value == "127.0.0.1:0");
+            found[0].settings == Settings({{"port", "127.0.0.1:0"}}));
   shop.elements[0].props["port"] = "9000";  // the number stays
   found = CheckDeepStream(shop);
-  GPS_CHECK(found.size() == 1 && found[0].value == "127.0.0.1:9000");
+  GPS_CHECK(found.size() == 1 &&
+            found[0].settings == Settings({{"port", "127.0.0.1:9000"}}));
   for (const char* port : {"127.0.0.1:9000", "0.0.0.0:9000", "127.0.0.1:0"}) {
     shop.elements[0].props["port"] = port;  // said on purpose
     GPS_CHECK(CheckDeepStream(shop).empty());
@@ -169,7 +191,7 @@ int main() {
   shop.elements[0].props["port"] = "0";
   found = CheckDeepStream(shop);
   GPS_CHECK(found.size() == 1 && Contains(found[0].message, "shows nothing") &&
-            found[0].value == "127.0.0.1:0");
+            found[0].settings == Settings({{"port", "127.0.0.1:0"}}));
   std::puts("-- a check stays off the port of the program that plays");
   shop.elements[0].props["port"] = "9000";
   GPS_CHECK_EQ(gps::engine::WithFreeDoor(shop).elements[0].props.at("port"),
@@ -221,7 +243,7 @@ int main() {
   found = CheckDeepStream(wrong);
   GPS_CHECK(found.size() == 1 && !found[0].is_error &&
             Contains(found[0].message, "model 5") &&
-            found[0].property == "infer-on-gie-id" && found[0].value == "1");
+            found[0].settings == Settings({{"infer-on-gie-id", "1"}}));
   wrong.elements[1].props["infer-on-gie-id"] = "-1";  // on what any found
   GPS_CHECK(CheckDeepStream(wrong).empty());
   wrong.elements[1].props["unique-id"] = "1";

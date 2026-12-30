@@ -122,5 +122,8 @@ int main() {
                "sudo apt install gstreamer1.0-libav && sudo bash "
                "/opt/nvidia/deepstream/deepstream/user_additional_install.sh");
   GPS_CHECK(testing::Contains(About("nvinfer", nvidia).text, "--gpus all"));
+  GPS_CHECK_EQ(About("nv3dsink", {"nvmsgconv", "nvinfer"}).text,
+               "nv3dsink is not installed. It is part of NVIDIA DeepStream, "
+               "but not of the version that is here.");
   return testing::Finish("packages_test");
 }

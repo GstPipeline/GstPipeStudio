@@ -130,6 +130,15 @@ struct BusEvent {
                                                // says "not-negotiated"
   bool window_closed = false;  // the error is only that the user closed the
                                // window the video was shown in
+  bool of_setting = false;  // by its kind, the error is about a file, a place
+                            // or a value the element was given, or was not
+};
+
+// An element that does not start.
+struct Refusal {
+  std::string element;
+  std::string text;         // GStreamer's words; "": it does not say why
+  bool of_setting = false;  // as a BusEvent's
 };
 
 struct PadState {
@@ -191,9 +200,9 @@ class LivePipeline {
   bool Play();
   bool Pause();  // false too when a source does not take the end it was sent
   bool Start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
-  // After a refusal nobody explained: each is asked again, alone, and the one
-  // that refuses is named; "" none. Then there is only Stop().
-  std::string Refusing();
+  // After a refusal: these elements are asked again, each alone, and those that
+  // refuse are told, the source first. Then there is only Stop().
+  std::vector<Refusal> Refusing(const std::vector<std::string>& elements);
   bool IsLive() const;  // Start() found a live pipeline (no preroll)
   std::optional<BusEvent> PollBus(
       int timeout_ms);  // nullopt when nothing came in time

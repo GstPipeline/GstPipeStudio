@@ -223,7 +223,9 @@ int main() {
   r.pads = {p};
   r.missing = {{"dm", "audio_%u", 0}};
   r.refused = {{{"v", "src", -1}, {"k", "sink"}, "caps do not match"}};
-  r.diagnostics = {{"dm", "audio_%u#0", "dm.audio_%u#0", false, {"queue"}}};
+  r.diagnostics = {{"dm", "audio_%u#0", "dm.audio_%u#0", false, {"queue"}},
+                   {"mux", "", "no size", true}};
+  r.diagnostics[1].settings = {{"width", "1920"}, {"config", ""}};
   GPS_CHECK_EQ(
       wire::ToJson(r),
       std::string(
@@ -244,8 +246,11 @@ int main() {
           "\"element\":\"dm\",\"pad\":\"audio_%"
           "u#0\","
           "\"message\":\"dm.audio_%u#0\",\"isError\":false,\"between\":"
-          "[\"queue\"],\"beforeCaps\":false,\"property\":\"\","
-          "\"value\":\"\"}],\"part\":false,"
+          "[\"queue\"],\"beforeCaps\":false},{\"element\":\"mux\","
+          "\"pad\":\"\",\"message\":\"no size\",\"isError\":true,"
+          "\"between\":[],\"beforeCaps\":false,\"settings\":[{"
+          "\"property\":\"width\",\"value\":\"1920\"},{"
+          "\"property\":\"config\",\"value\":\"\"}]}],\"part\":false,"
           "\"complete\":false}"));
   {  // the short form: a link that works is one line, an open pad says what it
      // could be

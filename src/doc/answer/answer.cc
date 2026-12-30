@@ -67,10 +67,23 @@ std::string Problem(const std::string& element, const std::string& message) {
                                                     : element + ": " + message;
 }
 
+// What only the user knows, where the element's words do not name it.
+std::string Asked(const std::string& message,
+                  const std::vector<engine::Setting>& settings) {
+  if (settings.empty() || !settings.front().value.empty() ||
+      message.find(settings.front().property) != std::string::npos) {
+    return message;
+  }
+  const bool ends = !message.empty() && message.back() == '.';
+  return message + (ends ? "" : ".") + " Set its " + settings.front().property +
+         ".";
+}
+
 std::vector<std::string> Problems(const engine::Report& r) {
   std::vector<std::string> all;
   for (const engine::Diagnostic& d : r.diagnostics) {
-    if (d.is_error) all.push_back(Problem(d.element, d.message));
+    if (!d.is_error) continue;
+    all.push_back(Problem(d.element, Asked(d.message, d.settings)));
   }
   const bool told = std::ranges::any_of(all, [&r](const std::string& said) {
     return said.find(r.message) != std::string::npos;
@@ -202,7 +215,7 @@ std::string Said(const engine::RunResult& result) {
     case End::kRefused:
       break;
   }
-  return kBad + Problem(result.element, result.message);
+  return kBad + Problem(result.element, Asked(result.message, result.settings));
 }
 
 std::string Said(const engine::Explanation& explanation) {

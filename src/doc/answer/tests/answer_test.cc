@@ -86,6 +86,11 @@ int main() {
   r.message = "file has no file: set its location";
   r.diagnostics = {{"file", "", r.message, true}};
   GPS_CHECK_EQ(doc::Said(r, plan), "✗ file has no file: set its location");
+  r.diagnostics[0].settings = {{"location", ""}};
+  GPS_CHECK_EQ(doc::Said(r, plan), "✗ file has no file: set its location");
+  r.message = r.diagnostics[0].message = "Nothing was given to it";
+  GPS_CHECK_EQ(doc::Said(r, plan),
+               "✗ file: Nothing was given to it. Set its location.");
   r.error_element.clear();
   r.message = "a.conf: line 3: no such key";  // before there were elements
   r.diagnostics.clear();

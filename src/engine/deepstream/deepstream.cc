@@ -186,6 +186,8 @@ bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
 }
 
 constexpr char kDesk[] = "nvmultiurisrcbin";
+constexpr char kTrackers[] =
+    "/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so";
 constexpr char kThisComputer[] = "127.0.0.1:";
 constexpr int kDeskRoom = 30;  // its max-batch-size, when nothing is set
 
@@ -357,9 +359,9 @@ void CheckModels(const model::Plan& plan, const model::Plan::Element& e,
                 "It finds nothing so.";
     d.is_error = false;
     if (before.front().id) {
-      d.property = "infer-on-gie-id";
-      d.value = std::to_string(*before.front().id);
-      d.message += " " + before.front().element + " is number " + d.value + ".";
+      const std::string id = std::to_string(*before.front().id);
+      d.settings = {{"infer-on-gie-id", id}};
+      d.message += " " + before.front().element + " is number " + id + ".";
     }
     out.push_back(d);
   }
@@ -452,8 +454,7 @@ void CheckDoor(const model::Plan& plan, const model::Plan::Element& e,
                 "web server asks for no password. With port " +
                 desk->door + " only this computer can.";
   d.is_error = false;
-  d.property = "port";
-  d.value = desk->door;
+  d.settings = {{"port", desk->door}};
   out.push_back(d);
 }
 
@@ -607,12 +608,41 @@ model::Plan WithFreeDoor(model::Plan plan) {
   return plan;
 }
 
-std::optional<std::string> Plainly(const std::string& said) {
-  if (said != "Output width not set" && said != "Output height not set") {
+std::optional<Diagnostic> AsksFor(const model::Plan& plan,
+                                  const std::string& element,
+                                  const std::string& said) {
+  const model::Plan::Element* e = plan.Find(element);
+  if (e == nullptr) return std::nullopt;
+  Diagnostic d;
+  d.element = element;
+  if (e->factory == "nvtracker" && Prop(*e, "ll-lib-file").empty()) {
+    d.message =
+        "It follows the objects with a library, and none is set: set its "
+        "ll-lib-file.";
+    d.settings = {{"ll-lib-file", os::Exists(kTrackers) ? kTrackers : ""}};
+    return d;
+  }
+  // It names one at a time; whoever has put it in has set none of them.
+  if (said != "Batch size not set" && said != "Output width not set" &&
+      said != "Output height not set") {
     return std::nullopt;
   }
-  return "It brings the pictures of all cameras to one size, and needs to know "
-         "which. Set its width and height, to 1920 and 1080 for example.";
+  const auto want = [&d, e](const char* property, const std::string& value) {
+    if (PositiveInt(Prop(*e, property)) == 0) {
+      d.settings.push_back({property, value});
+    }
+  };
+  if (e->factory == "nvstreammux") {
+    want("batch-size",
+         std::to_string(std::max(1, StreamCountForMux(plan, element))));
+  }
+  want("width", "1920");
+  want("height", "1080");
+  d.message =
+      "It brings the pictures of all cameras to one size and puts them into "
+      "one batch. Set its " +
+      Say(d.settings) + ", for example.";
+  return d;
 }
 
 std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,

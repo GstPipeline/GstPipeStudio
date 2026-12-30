@@ -416,8 +416,11 @@ void Write(json::Writer& w, const Edited& edited) {
 void Write(json::Writer& w, const Remedy& remedy) {
   if (const auto* set = std::get_if<SetTo>(&remedy)) {
     w.BeginObject().Key("op").String("set_property");
-    w.Key("element").String(set->element).Key("property").String(set->property);
-    w.Key("value").String(set->value).End();
+    w.Key("element").String(set->element).Key("properties").BeginObject();
+    for (const engine::Setting& s : set->settings) {
+      w.Key(s.property).String(s.value);
+    }
+    w.End().End();
     return;
   }
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {

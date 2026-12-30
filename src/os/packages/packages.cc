@@ -88,6 +88,8 @@ constexpr Family kDeepStream = {
 constexpr char kNoCard[] =
     " It is part of NVIDIA DeepStream, which is here but finds no NVIDIA "
     "graphics card. In Docker, start the container with --gpus all.";
+constexpr char kOtherVersion[] =
+    " It is part of NVIDIA DeepStream, but not of the version that is here.";
 
 bool Has(const Family& family, const std::string& element) {
   std::istringstream names(family.elements);
@@ -104,6 +106,10 @@ bool Has(const Family& family, const std::string& element) {
 // One of its elements that needs no graphics card is here.
 bool DeepStreamIsHere(const Names& installed) {
   return std::ranges::count(installed, "nvmsgconv") > 0;
+}
+// One that needs it is here.
+bool FindsItsCard(const Names& installed) {
+  return std::ranges::count(installed, "nvinfer") > 0;
 }
 
 // Some of what the package brings is installed.
@@ -217,7 +223,8 @@ Absent About(const std::string& element, const Names& installed) {
   }
   a.similar = Meant(element, installed);
   if (a.similar.empty() && Has(kDeepStream, element)) {
-    a.text += DeepStreamIsHere(installed)
+    a.text += FindsItsCard(installed) ? kOtherVersion
+              : DeepStreamIsHere(installed)
                   ? kNoCard
                   : std::string(" ") + kDeepStream.about;
     return a;

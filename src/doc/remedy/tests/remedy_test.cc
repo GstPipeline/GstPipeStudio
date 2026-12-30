@@ -79,12 +79,16 @@ int main() {
   std::puts("-- nothing is known to help, or it is not in this document");
   d.between.clear();
   GPS_CHECK(!RemedyOf(d));
-  d.property = "leaky";
-  d.value = "2";
-  GPS_CHECK(RemedyOf(d) == Remedy(SetTo{d.element, "leaky", "2"}));
+  d.settings = {{"leaky", "2"}, {"silent", "true"}, {"max-size-bytes", "0"}};
+  const auto several = RemedyOf(d);
+  GPS_CHECK(several == Remedy(SetTo{d.element, d.settings}));
+  GPS_CHECK_EQ(WordOf(*several),
+               "Set leaky to 2, silent to true and max-size-bytes to 0");
+  d.settings[1].value.clear();  // only the user knows it
+  GPS_CHECK(!RemedyOf(d));
   GPS_CHECK(!RemedyOf(gps::engine::Explanation{}));
   GPS_CHECK(!Fits(PutBehind{"queue", {"in_a_template", "src", -1}}, g));
-  GPS_CHECK(!Fits(SetTo{"in_a_template", "sync", "false"}, g));
+  GPS_CHECK(!Fits(SetTo{"in_a_template", {{"sync", "false"}}}, g));
 
   std::puts("-- what holds a run up");
   gps::engine::Explanation slow;

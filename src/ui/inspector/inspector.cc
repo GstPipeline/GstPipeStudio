@@ -285,6 +285,16 @@ void Inspector::Sift() {
   GiveRoom();
 }
 
+void Inspector::Edit(const std::string& property) {
+  const auto field = std::ranges::find(fields_, property, &Field::name);
+  if (field == fields_.end()) return;
+  search_->Line().clear();  // it may be hidden by either
+  changed_->setChecked(false);
+  GiveRoom();
+  scroll_->ensureWidgetVisible(*field);
+  (*field)->setFocus();
+}
+
 void Inspector::GiveRoom() {
   QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
 }

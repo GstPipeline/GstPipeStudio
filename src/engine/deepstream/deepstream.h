@@ -25,9 +25,12 @@ namespace gps::engine {
 std::vector<Diagnostic> CheckDeepStream(
     const model::Plan& plan, const std::vector<os::Absent>& absent = {});
 
-// What an element of DeepStream asks for in words that do not name it; nullopt:
-// what it said is as clear.
-std::optional<std::string> Plainly(const std::string& said);
+// What an element that did not start asks for, when it said so in words that do
+// not name it, or in none, with the settings that will do; nullopt: what it
+// said is as clear.
+std::optional<Diagnostic> AsksFor(const model::Plan& plan,
+                                  const std::string& element,
+                                  const std::string& said);
 
 // Where cameras come and go while it plays: nvmultiurisrcbin has a web server
 // of its own for that. (Measured with 6.4, and read in its source.)

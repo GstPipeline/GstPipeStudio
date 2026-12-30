@@ -46,6 +46,21 @@ struct PadReport {
   std::vector<model::CapsStructure> allowed_structures;
 };
 
+struct Setting {
+  std::string property;
+  std::string value;  // "": only the user knows it
+  bool operator==(const Setting&) const = default;
+};
+// "batch-size to 2, width to 1920 and height to 1080".
+inline std::string Say(const std::vector<Setting>& settings) {
+  std::string said;
+  for (std::size_t i = 0; i < settings.size(); ++i) {
+    if (i > 0) said += i + 1 < settings.size() ? ", " : " and ";
+    said += settings[i].property + " to " + settings[i].value;
+  }
+  return said;
+}
+
 struct RunResult {
   enum class End { kEos, kInterrupted, kTimeout, kError, kRefused };
   End end = End::kError;  // Refused: a src pad without a link, or a link
@@ -57,6 +72,7 @@ struct RunResult {
   double ms = 0;        // how long the run took
   std::vector<os::Absent> absent{};  // what the plan needs and is not installed
   std::vector<PadReport> pads{};     // measured runs: negotiated src pads
+  std::vector<Setting> settings{};   // of that element, as a Diagnostic's
 };
 
 // What is said of a run that did not end when it should have.
@@ -108,10 +124,7 @@ struct Diagnostic {
   // It is the caps written on the link that ask: what is put there goes before
   // them.
   bool before_caps = false;
-  // The property of the element that gets rid of it, and its value; empty:
-  // none is known.
-  std::string property{};
-  std::string value{};
+  std::vector<Setting> settings{};  // of the element, that get rid of it
   bool operator==(const Diagnostic&) const = default;
 };
 

@@ -24,6 +24,7 @@ struct Problem {
   std::optional<Remedy> remedy{};  // an edit that should help
   std::string command{};  // what a person types to get what is not installed
   std::string pad{};      // the output whose link it is about, PadText(); or ""
+  std::string asks{};     // the element's setting that only its user knows
   bool operator==(const Problem&) const = default;
 
   std::string Line() const;  // "scale: cannot be linked to …", in one line

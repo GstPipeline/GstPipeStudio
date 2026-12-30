@@ -110,6 +110,7 @@ Field::Field(const model::PropertyInfo& property, bool outside)
   top->setSpacing(2);
   editor_ = Editor(property);
   editor_->setObjectName(Q(name_));
+  setFocusProxy(editor_);
   const bool is_switch = property.kind == "boolean";  // it says its name
   if (is_switch) {
     top->addWidget(editor_, 1);

@@ -62,6 +62,7 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | [`engine.policy`](../../src/engine/policy) | 3 | How long things may take, when a validation has seen enough, and what a run that met a problem ends as. | The numbers and the verdicts. |
 | [`engine.silence`](../../src/engine/silence) | 5 | Names what a check, or a run, waits for in vain. | How it is found from what came through each pad, what to ask about each kind of source that says nothing, when a run in which something says nothing is asked about it, and what a pipeline without a source is good for. |
 | [`engine.supervisor`](../../src/engine/supervisor) | 6 | The engine in child processes: what the engine does, where a crash or a hang cannot reach the caller. | Worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL escalation. |
+| [`engine.unset`](../../src/engine/unset) | 3 | The setting that an element which does not start is waiting for. | That it is the first, in its author's order, which names a file or a place on the network and has neither a value nor a default. |
 | [`engine.verdict`](../../src/engine/verdict) | 5 | What a live pipeline's state means as a run's result. | Which of the things gst.pipeline reports ends a run, as what, and in which words. |
 
 ## Document
@@ -88,7 +89,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 | [`doc.launchtext`](../../src/doc/launchtext) | 0 | A gst-launch command as a person pastes it: recognised, and cleaned into a pipeline description. | What surrounds the description (continued lines, VAR=value, the command's name and flags, what follows a \| or >), and what a shell and gst-launch-1.0 make of its quotes and backslashes before GStreamer's parser sees them. |
 | [`doc.library`](../../src/doc/library) | 3 | The factory catalog, asked once. | What is kept (every answer of the catalog but a plugin file's) and when it is forgotten (Refresh). |
 | [`doc.lookup`](../../src/doc/lookup) | 2 | The boxes of a document that fit what is typed. | What of a box is looked through: its name, its factory or its template, and every value that was set in it. |
-| [`doc.mending`](../../src/doc/mending) | 7 | Puts into a document what its links lack. | How it is known that an element put in has helped, and that what was put into a link in vain goes again. |
+| [`doc.mending`](../../src/doc/mending) | 7 | Puts into a document what its links and its elements lack. | How it is known that an edit has helped, and that what was done in vain is undone. |
 | [`doc.ownsource`](../../src/doc/ownsource) | 3 | The pipeline's own element, not built yet, told as that. | How the source of an element is known beside a document (a folder of its name, as gps-element keeps one), and what a person types to build it. |
 | [`doc.pace`](../../src/doc/pace) | 5 | How each box of a running pipeline keeps up. | What is told of a box that several elements are drawn in (the one that works longest), and which share of the time between two pictures an element needs. |
 | [`doc.padrows`](../../src/doc/padrows) | 2 | Which rows of pads a box shows. | What is shown of a pad that is not there from the beginning. |

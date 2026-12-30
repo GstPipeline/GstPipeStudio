@@ -49,6 +49,12 @@ const char* const kEndSinkPad = "sink";  // of the queue and of the fakesink
 // as an error when its window is closed.
 constexpr std::string_view kWindowClosed = "Output window was closed";
 
+// GStreamer's own kinds for a file, a place or a value that will not do.
+bool IsOfSetting(const GError* error) {
+  return error->domain == GST_RESOURCE_ERROR ||
+         g_error_matches(error, GST_LIBRARY_ERROR, GST_LIBRARY_ERROR_SETTINGS);
+}
+
 std::string CapsText(const GstCaps* caps) {
   return caps ? Take(gst_caps_to_string(caps)) : "";
 }
@@ -1114,6 +1120,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
                           g_error_matches(error, GST_RESOURCE_ERROR,
                                           GST_RESOURCE_ERROR_NOT_FOUND) &&
                           std::string_view(error->message) == kWindowClosed;
+    event.of_setting = is_error && IsOfSetting(error);
     if (event.disagreement) {
       impl_->Say("formats: " + event.disagreement->message);
     }
@@ -1135,24 +1142,40 @@ bool LivePipeline::SendEos() {
 
 Ending LivePipeline::ending() const { return impl_->ender.Progress(); }
 
-std::string LivePipeline::Refusing() {
-  std::string found;
+std::vector<Refusal> LivePipeline::Refusing(
+    const std::vector<std::string>& elements) {
+  std::vector<Refusal> all;
   GstIterator* sinks_first = gst_bin_iterate_sorted(GST_BIN(impl_->pipeline));
   GValue item = G_VALUE_INIT;
-  while (found.empty() &&
-         gst_iterator_next(sinks_first, &item) == GST_ITERATOR_OK) {
-    auto* element = GST_ELEMENT(g_value_get_object(&item));
-    if (gst_element_set_state(element, GST_STATE_PAUSED) ==
-        GST_STATE_CHANGE_FAILURE) {
-      for (const auto& [name, node] : impl_->nodes) {
-        if (node == element) found = name;
-      }
+  while (gst_iterator_next(sinks_first, &item) == GST_ITERATOR_OK) {
+    auto* node = GST_ELEMENT(g_value_get_object(&item));
+    const auto name = std::ranges::find_if(
+        elements, [&](const auto& e) { return impl_->ByName(e) == node; });
+    if (name != elements.end() &&
+        gst_element_set_state(node, GST_STATE_PAUSED) ==
+            GST_STATE_CHANGE_FAILURE) {
+      all.push_back({*name, "", false});
     }
     g_value_reset(&item);
   }
   g_value_unset(&item);
   gst_iterator_free(sinks_first);
-  return found;
+  while (GstMessage* msg =
+             gst_bus_pop_filtered(impl_->bus, GST_MESSAGE_ERROR)) {
+    const auto told = std::ranges::find(
+        all, impl_->PlanElementOf(GST_MESSAGE_SRC(msg)), &Refusal::element);
+    if (told != all.end() && told->text.empty()) {
+      GError* error = nullptr;
+      gchar* debug = nullptr;
+      gst_message_parse_error(msg, &error, &debug);
+      *told = {told->element, ErrorText(error, debug), IsOfSetting(error)};
+      g_clear_error(&error);
+      g_free(debug);
+    }
+    gst_message_unref(msg);
+  }
+  std::ranges::reverse(all);
+  return all;
 }
 
 void LivePipeline::CheckMissing(bool nothing_came) {

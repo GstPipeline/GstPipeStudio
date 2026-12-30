@@ -3,6 +3,7 @@
 #include "doc/remedy/remedy.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <string>
 #include <variant>
@@ -17,8 +18,12 @@
 namespace gps::doc {
 
 std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
-  if (!diagnostic.property.empty()) {
-    return SetTo{diagnostic.element, diagnostic.property, diagnostic.value};
+  if (!diagnostic.settings.empty()) {
+    if (std::ranges::any_of(diagnostic.settings, &std::string::empty,
+                            &engine::Setting::value)) {
+      return std::nullopt;
+    }
+    return SetTo{diagnostic.element, diagnostic.settings};
   }
   const auto pad = model::SrcFromText(diagnostic.element, diagnostic.pad);
   if (diagnostic.between.empty() || !pad) return std::nullopt;
@@ -31,7 +36,7 @@ std::optional<Remedy> RemedyOf(const engine::Explanation& explanation) {
     return PutBehind{"queue", queue->pad};
   }
   if (const auto* set = std::get_if<engine::SetProperty>(&explanation.remedy)) {
-    return SetTo{set->element, set->property, set->value};
+    return SetTo{set->element, {{set->property, set->value}}};
   }
   return std::nullopt;
 }
@@ -74,8 +79,7 @@ std::string WordOf(const Remedy& remedy) {
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
     return "Remove the link from " + model::SpokenName(link->pad);
   }
-  const auto& set = std::get<SetTo>(remedy);
-  return "Set " + set.property + " to " + set.value;
+  return "Set " + engine::Say(std::get<SetTo>(remedy).settings);
 }
 
 std::string WordThere(const Remedy& remedy) {
@@ -122,7 +126,9 @@ Why Do(Editor& editor, const Remedy& remedy) {
     return editor.Disconnect(link->pad.element, model::PadText(link->pad));
   }
   const auto& set = std::get<SetTo>(remedy);
-  return editor.SetProperties(set.element, {{set.property, set.value}});
+  std::map<std::string, std::optional<std::string>> values;
+  for (const engine::Setting& s : set.settings) values[s.property] = s.value;
+  return editor.SetProperties(set.element, values);
 }
 
 }  // namespace gps::doc

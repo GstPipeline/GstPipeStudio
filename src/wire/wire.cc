@@ -128,6 +128,7 @@ template <class V>
 void Fields(V& v, RunEnd& e) {
   Fields(v, e.result);
   v("element", e.result.element);
+  v.Unless(e.result.settings.empty(), "settings", e.result.settings);
   v.Unless(e.result.pads.empty(), "pads", e.result.pads);
 }
 
@@ -224,6 +225,11 @@ void Fields(V& v, engine::PadReport& p) {
   v("allowedStructures", p.allowed_structures);
 }
 template <class V>
+void Fields(V& v, engine::Setting& s) {
+  v("property", s.property);
+  v("value", s.value);
+}
+template <class V>
 void Fields(V& v, engine::Diagnostic& d) {
   v("element", d.element);
   v("pad", d.pad);
@@ -231,8 +237,7 @@ void Fields(V& v, engine::Diagnostic& d) {
   v("isError", d.is_error);
   v("between", d.between);
   v("beforeCaps", d.before_caps);
-  v("property", d.property);
-  v("value", d.value);
+  v.Unless(d.settings.empty(), "settings", d.settings);
 }
 template <class V, class Pads>
 void Fields(V& v, Report& r, Pads& pads) {

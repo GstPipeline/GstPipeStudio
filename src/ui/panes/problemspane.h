@@ -50,6 +50,8 @@ class ProblemsPane : public QWidget {
   void Clicked(int index);                          // an entry with a where
   void ElementClicked(const std::string& element);  // the same, by name
   void RemedyWanted(const doc::Remedy& remedy);
+  // To be asked for: only the user knows its value.
+  void SettingWanted(const std::string& element, const std::string& property);
   void Said(const std::string& text);  // for the bar below
 
  private:
