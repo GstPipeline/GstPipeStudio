@@ -265,6 +265,48 @@ int main(int argc, char** argv) {
               sum[3].in == sum[1].out && sum[2].lost == 0);
   }
 
+  std::puts("-- what flows through each pad, and who is at its other end");
+  {
+    Plan plan = Chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
+                       {"t", "tee", {}, {{"src_%u", 2}}},
+                       {"a", "fakesink", {{"async", "false"}}, {}},
+                       {"e", "jpegenc", {}, {}},
+                       {"b", "fakesink", {{"async", "false"}}, {}}});
+    // Its filter is an element of its own, which is not the plan's.
+    plan.links = {{{"v", "src", -1},
+                   {"t", "sink"},
+                   "video/x-raw, format=I420, width=64, height=48",
+                   {}},
+                  {{"t", "src_%u", 0}, {"a", "sink"}, "", {}},
+                  {{"t", "src_%u", 1}, {"e", "sink"}, "", {}},
+                  {{"e", "src", -1}, {"b", "sink"}, "", {}}};
+    auto p = Make(plan);
+    std::vector<MeterReading> sum;
+    std::uint64_t in = 0, out = 0, small = 0;
+    std::vector<MeterReading> last;
+    p->Play();
+    bool eos = false;
+    for (int i = 0; i < 200 && !eos; ++i) {
+      if (const auto e = p->PollBus(25)) {
+        eos = e->kind == gst::BusEvent::Kind::kEos;
+      }
+      last = p->ReadMeter();
+      in += last[1].passages.at(0).buffers;
+      out += last[1].passages.at(2).buffers;
+      small += last[3].passages.at(1).bytes;
+    }
+    GPS_CHECK(eos);
+    const auto& tee = last[1].passages;
+    GPS_CHECK_EQ(tee.size(), 3U);
+    GPS_CHECK(!tee[0].out && tee[0].other == "v" && tee[1].out &&
+              tee[1].other == "a" && tee[2].other == "e");
+    GPS_CHECK(tee[2].caps.find("width=(int)64") != std::string::npos);
+    GPS_CHECK_EQ(last[0].passages.at(0).other, std::string("t"));
+    GPS_CHECK_EQ(in, 10U);
+    GPS_CHECK_EQ(out, 10U);
+    GPS_CHECK(small > 0 && small < std::uint64_t{10} * 64 * 48 * 3 / 2);
+  }
+
   std::puts("-- an element that begins to hold pictures: the sink hears of it");
   {
     GstElement* playing = nullptr;

@@ -120,9 +120,15 @@ int main() {
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(sees),
         "\"found\":[{\"camera\":1,\"label\":\"person\",\"count\":3}]"));
+    sees.elements[0].passages = {{"src", true, "k", "video/x-raw", 7, 700}};
+    GPS_CHECK(gps::testing::Contains(
+        gps::wire::ToJson(sees),
+        "\"pads\":[{\"pad\":\"src\",\"out\":true,\"other\":\"k\","
+        "\"caps\":\"video/x-raw\",\"buffers\":7,\"bytes\":700}]"));
     const auto seen = gps::wire::Frame::Of(gps::wire::SampleLine(sees));
     GPS_CHECK(seen && seen->Read(back) &&
-              back.elements[0].found == sees.elements[0].found);
+              back.elements[0].found == sees.elements[0].found &&
+              back.elements[0].passages == sees.elements[0].passages);
     const gps::engine::MetricsSample waits{5250, {}, {"q", "A queue"}};
     GPS_CHECK_EQ(gps::wire::ToJson(waits),
                  std::string("{\"type\":\"sample\",\"elapsedMs\":5250,"

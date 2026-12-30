@@ -97,6 +97,7 @@ struct ElementMetrics {
   // that was seen before and is gone has a count of 0, and so has the label ""
   // of a model that has found nothing yet. Empty: there is no model in it.
   std::vector<model::Tally> found{};
+  std::vector<model::Passage> passages{};  // what went through each of its pads
 };
 // What the stream waits for, in the sentence a check says it in.
 struct Silence {

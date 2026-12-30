@@ -20,6 +20,17 @@ struct Tally {
   bool operator==(const Tally&) const = default;
 };
 
+// What went through one of an element's pads between two readings.
+struct Passage {
+  std::string pad;    // its name while it plays: "src_0"
+  bool out = false;   // it goes out of the element
+  std::string other;  // the element at its other end; "": none that is known
+  std::string caps;   // what flows, as GStreamer writes it; "": not known yet
+  std::uint64_t buffers = 0;
+  std::uint64_t bytes = 0;  // of pictures on a graphics card: not theirs
+  bool operator==(const Passage&) const = default;
+};
+
 struct MeterReading {
   std::string element;
   std::uint64_t in = 0, out = 0;  // buffers through its sink pads, its src pads
@@ -46,6 +57,7 @@ struct MeterReading {
   // is gone from the picture stays, with a count of 0. A model that has found
   // nothing yet has a label "" with a count of 0.
   std::vector<Tally> found{};
+  std::vector<Passage> passages{};  // a pad each, in the order they came
 };
 
 }  // namespace gps::model

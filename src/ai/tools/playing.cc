@@ -85,6 +85,7 @@ class Samples : public engine::RunObserver {
       whole.qos_processed = e.qos_processed;
       whole.qos_dropped = e.qos_dropped;
       whole.lost_buffers = e.lost_buffers;
+      whole.passages.clear();  // the formats are a check's to tell
       e = whole;
     }
     return sum_;

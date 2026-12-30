@@ -159,6 +159,9 @@ struct Meter::Impl {
     gulong id = 0;
     std::atomic<std::uint64_t> last{0};  // buffers in what came last
     std::atomic<std::int64_t> passed{0};
+    std::atomic<std::uint64_t> bytes{0};
+    std::int64_t told_passed = 0;  // of those, by Read()
+    std::uint64_t told_bytes = 0;
     std::mutex segment_mutex;
     GstSegment segment;
   };
@@ -266,16 +269,19 @@ struct Meter::Impl {
     }
     // One buffer, or several at once (an RTP payloader's packets).
     GstBuffer* first = nullptr;
-    std::uint64_t count = 1;
+    std::uint64_t count = 1, bytes = 0;
     if (type & GST_PAD_PROBE_TYPE_BUFFER_LIST) {
       GstBufferList* list = gst_pad_probe_info_get_buffer_list(info);
       count = gst_buffer_list_length(list);
       if (count > 0) first = gst_buffer_list_get(list, 0);
+      bytes = gst_buffer_list_calculate_size(list);
     } else {
       first = gst_pad_probe_info_get_buffer(info);
+      if (first != nullptr) bytes = gst_buffer_get_size(first);
     }
     if (first == nullptr) return GST_PAD_PROBE_OK;
     p.passed += static_cast<std::int64_t>(count);
+    p.bytes += bytes;
     if (p.is_src) {
       p.owner->Out(p, first, count, GST_PAD_PROBE_INFO_DATA(info));
     } else {
@@ -355,6 +361,61 @@ struct Meter::Impl {
       ++node.cycles;
     }
     if (!node.is_queue) Went(node, first);  // behind the times: not measured
+  }
+
+  // The watched element at the pad's other end. The filter a link asks for is
+  // an element between the two, which nobody watches: it is looked through.
+  std::string OtherEnd(GstPad* pad) {
+    std::string name;
+    const bool down = GST_PAD_DIRECTION(pad) == GST_PAD_SRC;
+    GstPad* at = GST_PAD(gst_object_ref(pad));
+    while (at != nullptr && name.empty()) {
+      GstPad* peer = gst_pad_get_peer(at);
+      gst_object_unref(at);
+      at = nullptr;
+      if (peer == nullptr) break;
+      GstElement* there = gst_pad_get_parent_element(peer);
+      gst_object_unref(peer);
+      if (there == nullptr) break;
+      for (const Node& n : nodes) {
+        if (n.element == there) name = n.name;
+      }
+      if (name.empty()) {
+        at = gst_element_get_static_pad(there, down ? "src" : "sink");
+      }
+      gst_object_unref(there);
+    }
+    return name;
+  }
+
+  std::vector<model::Passage> Passages(const Node& n) {
+    std::vector<Probe*> mine;
+    {
+      std::lock_guard<std::mutex> lock(probes_mutex);
+      for (Probe& p : probes) {  // none goes before the pipeline is at NULL
+        if (p.node == &n) mine.push_back(&p);
+      }
+    }
+    std::vector<model::Passage> all;
+    for (Probe* p : mine) {
+      model::Passage& passage = all.emplace_back();
+      passage.pad = GST_PAD_NAME(p->pad);
+      passage.out = p->is_src;
+      passage.other = OtherEnd(p->pad);
+      if (GstCaps* caps = gst_pad_get_current_caps(p->pad)) {
+        gchar* text = gst_caps_to_string(caps);
+        passage.caps = text;
+        g_free(text);
+        gst_caps_unref(caps);
+      }
+      const std::int64_t passed = p->passed;
+      const std::uint64_t bytes = p->bytes;
+      passage.buffers = static_cast<std::uint64_t>(passed - p->told_passed);
+      passage.bytes = bytes - p->told_bytes;
+      p->told_passed = passed;
+      p->told_bytes = bytes;
+    }
+    return all;
   }
 
   // What went into the queue, did not come out and is not in it. Its input
@@ -482,6 +543,7 @@ std::vector<model::MeterReading> Meter::Read() {
       r.queue_ms = static_cast<double>(held) / GST_MSECOND;
     }
     if (n.is_queue) r.queue_full = Fullness(n.element);
+    r.passages = impl_->Passages(n);
     r.in_thread = n.in_thread;
     r.out_thread = n.out_thread;
     {

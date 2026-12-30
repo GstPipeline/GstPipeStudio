@@ -139,6 +139,15 @@ void Fields(V& v, model::Tally& t) {
   v("count", t.count);
 }
 template <class V>
+void Fields(V& v, model::Passage& p) {
+  v("pad", p.pad);
+  v("out", p.out);
+  v("other", p.other);
+  v("caps", p.caps);
+  v("buffers", p.buffers);
+  v("bytes", p.bytes);
+}
+template <class V>
 void Fields(V& v, engine::ElementMetrics& m) {
   v("element", m.element);
   v.Optional("ageMs", m.age_ms);
@@ -157,6 +166,7 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v("inThread", m.in_thread);
   v("outThread", m.out_thread);
   v.Unless(m.found.empty(), "found", m.found);
+  v.Unless(m.passages.empty(), "pads", m.passages);
 }
 template <class V>
 void Fields(V& v, engine::Silence& s) {
