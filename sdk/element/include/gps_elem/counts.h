@@ -7,6 +7,7 @@
 
 #if __has_include(<gstnvdsmeta.h>) && __has_include(<nvds_analytics_meta.h>)
 #define GPS_ELEM_READS_NVDS_COUNTS 1
+#include <dlfcn.h>
 #include <gstnvdsmeta.h>
 #include <nvds_analytics_meta.h>
 #endif
@@ -25,6 +26,22 @@ struct Counts {                               // of one camera's picture
     std::map<std::string, bool> crowded;      // area -> more than its object-threshold
 };
 
+#ifdef GPS_ELEM_READS_NVDS_COUNTS
+namespace detail {
+// The number DeepStream gave to nvdsanalytics' kind of metadata in this process. Its library is there when a buffer has any.
+inline int analyticsKind() {
+    void* const library = dlopen("libnvds_meta.so", RTLD_LAZY | RTLD_NOLOAD);
+    if (library == nullptr) return -1;
+    // Its macro calls this function: here, the one in the library that is loaded.
+    const auto nvds_get_user_meta_type =
+        reinterpret_cast<decltype(&::nvds_get_user_meta_type)>(dlsym(library, "nvds_get_user_meta_type"));
+    const int kind = nvds_get_user_meta_type != nullptr ? static_cast<int>(NVDS_USER_FRAME_META_NVDSANALYTICS) : -1;
+    dlclose(library);
+    return kind;
+}
+}  // namespace detail
+#endif
+
 inline std::vector<Counts> countsIn(GstBuffer* buffer) {
     std::vector<Counts> out;
     if (buffer == nullptr) return out;
@@ -35,12 +52,13 @@ inline std::vector<Counts> countsIn(GstBuffer* buffer) {
         if (!gst_meta_api_type_has_tag(meta->info->api, tag)) continue;
         const auto* nvds = reinterpret_cast<const NvDsMeta*>(meta);
         if (nvds->meta_type != NVDS_BATCH_GST_META || nvds->meta_data == nullptr) continue;
+        static const int kind = detail::analyticsKind();
         const auto* batch = static_cast<const NvDsBatchMeta*>(nvds->meta_data);
         for (const GList* f = batch->frame_meta_list; f != nullptr; f = f->next) {
             const auto& frame = *static_cast<const NvDsFrameMeta*>(f->data);
             for (const GList* u = frame.frame_user_meta_list; u != nullptr; u = u->next) {
                 const auto& user = *static_cast<const NvDsUserMeta*>(u->data);
-                if (user.base_meta.meta_type != NVDS_USER_FRAME_META_NVDSANALYTICS) continue;
+                if (static_cast<int>(user.base_meta.meta_type) != kind) continue;
                 const auto& counted = *static_cast<const NvDsAnalyticsFrameMeta*>(user.user_meta_data);
                 Counts counts;
                 counts.source = frame.source_id;
