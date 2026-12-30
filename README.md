@@ -55,7 +55,7 @@ sudo apt install ./GstPipeStudio-x86_64.deb
 gstpipestudio
 ```
 
-GStreamer comes with it. DeepStream's elements also need an NVIDIA card and [DeepStream 6.4 or later](docs/guide/deepstream.md).
+GStreamer comes with it. DeepStream's elements also need an NVIDIA card and [DeepStream](docs/guide/deepstream.md).
 [More about installing, and how to build it yourself](docs/guide/install.md).
 
 Each package is installed and used on a clean system before it is released. No account, no tracking, and it works offline.
@@ -101,7 +101,7 @@ Something does not work, or a sentence was not clear? [Tell us](https://github.c
 [Working on GstPipeStudio](docs/development/README.md).
 
 GstPipeStudio is free under the [MIT licence](LICENSE): use it at work, change it, ship what you make with it. If it saved you an evening, a
-star helps others find it.
+star helps others find it, and [a sponsor](https://github.com/sponsors/mevlt01001) keeps it going.
 
 An independent project, not affiliated with GStreamer, NVIDIA or
 [GstPipelineStudio](https://dabrain34.pages.freedesktop.org/GstPipelineStudio). NVIDIA, DeepStream, GStreamer and Qt are names of their

@@ -201,6 +201,8 @@ int main(int argc, char** argv) {
   Shoot("about");
   Button("Project Page")->click();
   GPS_CHECK(pages.size() == 3 && Contains(pages[2], "github.com"));
+  Button("Support the Work")->click();
+  GPS_CHECK(pages.size() == 4 && Contains(pages[3], "/sponsors/"));
   Close();
   GPS_CHECK(Open() == nullptr);
   return gps::testing::Finish("help_test");

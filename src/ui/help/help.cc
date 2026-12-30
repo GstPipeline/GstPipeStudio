@@ -369,7 +369,7 @@ void Help::About() {
   name->setTextInteractionFlags(Qt::TextSelectableByMouse);
   sheet.all->addWidget(name);
   auto* words = Words(
-      "Build, check, measure and ship GStreamer pipelines.\n\n"
+      "Draw the vision pipeline. Drive it from your code.\n\n"
       "GStreamer " +
       Q(info.gstreamer) + ", Qt " + qVersion() +
       "\nFree software, under the MIT licence");
@@ -378,6 +378,8 @@ void Help::About() {
   sheet.all->addStretch(1);
   connect(sheet.Button("Project Page"), &QPushButton::clicked, this,
           [this] { Browse(addresses::kRepository); });
+  connect(sheet.Button("Support the Work"), &QPushButton::clicked, this,
+          [this] { Browse(addresses::kSupport); });
   sheet.Open();
 }
 

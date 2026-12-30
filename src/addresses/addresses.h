@@ -12,6 +12,8 @@ inline constexpr const char* kRepository =
     "https://github.com/GstPipeline/GstPipeStudio";
 inline constexpr const char* kSite =
     "https://gstpipeline.github.io/GstPipeStudio/";
+inline constexpr const char* kSupport =
+    "https://github.com/sponsors/mevlt01001";
 
 }  // namespace gps::addresses
 
