@@ -257,6 +257,24 @@ def heard(path):
     check(0 < most < 100, "gps-monitor saw no car")
 
 
+def recorded():
+    """An mp4 behind the cameras: named when it is checked, and whole with what the button puts there."""
+    print("-- an mp4 of the cameras can be opened")
+    film = os.path.join(TMP, "film.mp4")
+    line = (f"nvmultiurisrcbin name=cameras uri-list=file://{SAMPLES}/streams/sample_720p.mp4 max-batch-size=1 width=640 height=360 "
+            "port=127.0.0.1:0 ! nvmultistreamtiler name=grid width=640 height=360 ! {}nvv4l2h264enc name=compress ! h264parse ! "
+            f"mp4mux ! filesink location={film}")
+    code, answer, said = tool("gps-check", imported("broken", line.format("")), "--timeout-ms", "30000")
+    check("Put videorate before compress" in said, f"not named: {said[-800:]}")
+    path = imported("whole", line.format("videorate ! "))
+    code, answer, said = tool("gps-check", path, "--timeout-ms", "30000")
+    check("The recording of" not in said, f"named although it is whole: {said[-800:]}")
+    played("whole", path, timeout_s=300)
+    p = subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={film}", "!", "qtdemux", "!", "fakesink"],
+                       capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and "ERROR" not in p.stderr, f"it does not open: {p.stderr[-500:]}")
+
+
 def model():
     """DeepStream's own sample model, its configuration changed to live in the cache: the engine is written beside it."""
     source = f"{SAMPLES}/models/Primary_Detector"
@@ -344,7 +362,8 @@ def main():
     if code != 0 or "padTemplates" not in answer:
         print("skipped: there is no nvstreammux here")
         return SKIPPED
-    {"elements": elements, "model": model}[GROUP]()
+    for part in {"elements": (elements, recorded), "model": (model,)}[GROUP]:
+        part()
     return finish("deepstream_test " + GROUP)
 
 

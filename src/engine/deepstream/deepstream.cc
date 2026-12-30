@@ -530,6 +530,52 @@ void CheckConvert(const model::Plan& plan, const model::Plan::Element& e,
   out.push_back(d);
 }
 
+// At its end nvmultiurisrcbin lets one last batch without a time through, and
+// these do not finish their file then: nothing opens it (measured with 6.4;
+// behind nvstreammux, and into matroskamux or mpegtsmux, all is well).
+constexpr char kLeavesOut[] = "videorate";  // what has no time
+
+bool NeedsTimes(const model::Plan::Element& e) {
+  if (e.factory == "splitmuxsink") {
+    return Prop(e, "muxer").empty() && Prop(e, "muxer-factory").empty();
+  }
+  return e.factory == "mp4mux" || e.factory == "qtmux";
+}
+
+void CheckRecording(const model::Plan& plan, const model::Plan::Element& e,
+                    std::vector<Diagnostic>& out) {
+  const auto way = Before(plan, e.name, {"nvstreamdemux", kLeavesOut});
+  const auto desk = std::ranges::find(way, std::string_view(kDesk),
+                                      &model::Plan::Element::factory);
+  if (desk == way.end()) return;
+  // Before the pictures are compressed: behind that nothing can leave one out.
+  const auto coder =
+      std::ranges::find_if(way, [](const model::Plan::Element* before) {
+        return before->factory.find("enc") != std::string::npos;
+      });
+  const auto link = coder == way.end()
+                        ? plan.links.end()
+                        : std::ranges::find(plan.links, (*coder)->name,
+                                            [](const model::Plan::Link& l) {
+                                              return l.sink.element;
+                                            });
+  Diagnostic d;
+  d.element = e.name;
+  d.message = "The recording of " + e.name +
+              " cannot be opened when it is done: " + (*desk)->name +
+              " ends with a picture that has no time, and " + e.name +
+              " gives up on it.";
+  d.is_error = false;
+  if (link != plan.links.end()) {
+    d.element = link->src.element;
+    d.pad = model::PadText(link->src);
+    d.between = {kLeavesOut};
+    d.message += std::string(" Put ") + kLeavesOut + " before " +
+                 (*coder)->name + ": it leaves that picture out.";
+  }
+  out.push_back(d);
+}
+
 }  // namespace
 
 std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
@@ -601,6 +647,8 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan,
       CheckConvert(plan, e, out);
     } else if (e.factory == kDesk) {
       CheckDoor(plan, e, out);
+    } else if (NeedsTimes(e)) {
+      CheckRecording(plan, e, out);
     }
   }
   return out;

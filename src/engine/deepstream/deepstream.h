@@ -2,9 +2,10 @@
 // Secret: how DeepStream elements interpret their properties and INI config
 // files (nvinfer paths relative to config-file-path, nvtracker library/config
 // paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid
-// capacity, which element lets cameras come and go and what limits them), and
-// where two of them contradict each other. A value that is a matter of taste, a
-// threshold for one, is nobody's business here.
+// capacity, which element lets cameras come and go, what limits them and what
+// it leaves behind at the end), and where two of them contradict each other. A
+// value that is a matter of taste, a threshold for one, is nobody's business
+// here.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 #define GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_

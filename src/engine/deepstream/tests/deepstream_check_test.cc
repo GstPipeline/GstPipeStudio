@@ -262,6 +262,39 @@ int main() {
   GPS_CHECK(CheckDeepStream(ends, {{"nvinfer", "", "", "not installed", ""}})
                 .empty());
 
+  std::puts("-- an mp4 behind the cameras is never finished");
+  Plan kept;
+  kept.elements = {{"cams", "nvmultiurisrcbin", {{"port", "0"}}, {}},
+                   {"grid", "nvmultistreamtiler", {}, {}},
+                   {"compress", "nvv4l2h264enc", {}, {}},
+                   {"parse", "h264parse", {}, {}},
+                   {"film", "mp4mux", {}, {}}};
+  for (std::size_t i = 1; i < kept.elements.size(); ++i) {
+    kept.links.push_back({{kept.elements[i - 1].name, "src", -1},
+                          {kept.elements[i].name, "sink"},
+                          "",
+                          {}});
+  }
+  found = CheckDeepStream(kept);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            found[0].element == "grid" && found[0].pad == "src" &&
+            found[0].between == std::vector<std::string>{"videorate"} &&
+            Contains(found[0].message, "The recording of film cannot be"));
+  for (const char* fine : {"matroskamux", "mpegtsmux"}) {
+    kept.elements[4].factory = fine;
+    GPS_CHECK(CheckDeepStream(kept).empty());
+  }
+  kept.elements[4].factory = "splitmuxsink";
+  GPS_CHECK_EQ(CheckDeepStream(kept).size(), std::size_t{1});
+  kept.elements[4].props["muxer-factory"] = "matroskamux";
+  GPS_CHECK(CheckDeepStream(kept).empty());
+  kept.elements[4] = {"film", "qtmux", {}, {}};
+  GPS_CHECK_EQ(CheckDeepStream(kept).size(), std::size_t{1});
+  kept.elements[1].factory = "nvstreamdemux";
+  GPS_CHECK(CheckDeepStream(kept).empty());
+  kept.elements[1].factory = "videorate";
+  GPS_CHECK(CheckDeepStream(kept).empty());
+
   std::puts("-- absent factories are skipped");
   GPS_CHECK(
       CheckDeepStream(p, {{"nvinfer", "", "", "not installed", ""}}).empty());
