@@ -348,7 +348,7 @@ def cameras():
 
     print("-- without its web server it mostly shows nothing: said, with the port that mends it")
     code, answer, said = tool("gps-check", imported("closed", line.replace("max-batch", "port=0 max-batch")))
-    told = [(d.get("property"), d.get("value")) for d in answer["diagnostics"]]
+    told = [(s["property"], s["value"]) for d in answer["diagnostics"] for s in d.get("settings", [])]
     check(answer["complete"] and told == [("port", "127.0.0.1:0")], f"port 0: {answer}")
 
 
