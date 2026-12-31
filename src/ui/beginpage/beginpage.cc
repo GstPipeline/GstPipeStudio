@@ -69,13 +69,12 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   ways->addWidget(picture);
   ways->addWidget(open);
   ways->addStretch(1);
-  auto* more = new QHBoxLayout;
-  more->setSpacing(16);
-  more->addStretch(1);
-  more->addWidget(example);
-  more->addWidget(model);
-  more->addWidget(own);
-  more->addStretch(1);
+  // One under the other: three in a row are cut in a narrow window.
+  auto* more = new QVBoxLayout;
+  more->setSpacing(2);
+  for (QToolButton* link : {example, model, own}) {
+    more->addWidget(link, 0, Qt::AlignHCenter);
+  }
   auto* layout = new QVBoxLayout(this);
   layout->setSpacing(8);
   layout->addWidget(title);
