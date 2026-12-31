@@ -159,7 +159,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`qtui.background`](../../src/qtui/background) | 0 | Work done off the GUI thread, its end told back on it. | The threads, and how a result crosses back to the thread that asked (Qt's queued calls). |
-| [`qtui.dragged`](../../src/qtui/dragged) | 0 | An element or a template on its way from a list to a canvas. | – |
+| [`qtui.dragged`](../../src/qtui/dragged) | 0 | What is on its way to a canvas: an element or a template from a list, files from another program. | – |
 | [`qtui.filewatch`](../../src/qtui/filewatch) | 0 | Tells when a file changed on the disk. | How Qt is made to tell it: editors and the studio replace a file instead of writing into it, after which Qt watches nothing, so its folder is watched too; what comes in a burst is told once, when it is over. |
 | [`qtui.frame`](../../src/qtui/frame) | 0 | A window without the desktop's title bar: moved by its own bar, resized by its edges. | How near an edge the mouse must be, and how the desktop is asked to move or resize (QWindow's startSystemMove and startSystemResize, so it snaps and tiles as a framed window does). |
 | [`qtui.portal`](../../src/qtui/portal) | 0 | What the desktop says of the user's settings. | That it is asked over the desktop's portal (D-Bus), how its answers are wrapped, and that nobody waits for a desktop that has none. |

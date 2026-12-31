@@ -23,6 +23,8 @@
 #include "doc/library/library.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
+#include "doc/view/view.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "qtui/background/background.h"
 #include "qtui/dragged/dragged.h"
@@ -69,6 +71,10 @@ class EditFlow {
   // done: when it is; not, when it cannot be.
   void Mend(const doc::Remedy& remedy, std::function<void()> done);
   void Drop(const qtui::Dragged& what, const Selection& on, QPointF at);
+  // On a box they are for its setting; elsewhere there is a source for each.
+  // A model goes to hooks.model.
+  void DropFiles(const std::vector<std::string>& files, const Selection& on,
+                 std::optional<QPointF> at);
   void Connect(const doc::Ends& ends);
   void Move(const Boxes& boxes, double dx, double dy);
 
@@ -94,6 +100,8 @@ class EditFlow {
   using Adding = std::function<std::variant<doc::Editor::Added, std::string>(
       doc::Editor&)>;
 
+  void SetFiles(const doc::ElementView& box, const model::PropertyInfo& setting,
+                const std::vector<std::string>& files);
   void Undo();  // the last step: of the document, or a move
   void Redo();
   void Copy() const;

@@ -31,7 +31,8 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
       "Every pipeline begins with a source, changes what the source gives "
       "from element to element, and ends in a sink that shows or saves it.\n\n"
       "Double-click an element in the list on the left and go on with the + "
-      "beside it. Or paste a gst-launch command here: Ctrl+V.");
+      "beside it. Or drop a video, a model or a pipeline here, or paste a "
+      "gst\u2011launch command: Ctrl+V.");
   how->setObjectName("Hint");
   how->setWordWrap(true);
   for (QLabel* l : {title, how}) l->setAlignment(Qt::AlignCenter);
@@ -44,10 +45,14 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
     b->setCursor(Qt::PointingHandCursor);
     return b;
   };
-  auto* picture = button("Primary", "Start with a test picture",
-                         "A moving picture and a window that shows it, to go "
-                         "on from");
-  auto* open = button("Second", "Open a pipeline…", "A .conf or .gpsproj file");
+  street_ = button("Primary", "Find people and cars in a video",
+                   "DeepStream's own detector and its video of a street, to go "
+                   "on from: another camera, another model, your program");
+  street_->hide();
+  picture_ = button("Primary", "Start with a test picture",
+                    "A moving picture and a window that shows it, to go on "
+                    "from");
+  auto* open = button("Second", "Open a pipeline…", "A .conf file");
   auto* example = button("LinkButton", "Look at an example…",
                          "Pipelines that work, each with a few words on it");
   auto* model = button("LinkButton", "Try your own model…",
@@ -55,7 +60,9 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
                        "yours, with NVIDIA DeepStream");
   auto* own = button("LinkButton", "Make an element of your own…",
                      "Your code in the pipeline: a small script, or C++");
-  connect(picture, &QToolButton::clicked, this,
+  connect(street_, &QToolButton::clicked, this,
+          [this] { emit StreetWanted(); });
+  connect(picture_, &QToolButton::clicked, this,
           [this] { emit TestPictureWanted(); });
   connect(open, &QToolButton::clicked, this, [this] { emit OpenWanted(); });
   connect(example, &QToolButton::clicked, this,
@@ -66,7 +73,7 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   auto* ways = new QHBoxLayout;
   ways->setSpacing(8);
   ways->addStretch(1);
-  ways->addWidget(picture);
+  ways->addWidget(picture_);
   ways->addWidget(open);
   ways->addStretch(1);
   // One under the other: three in a row are cut in a narrow window.
@@ -80,8 +87,14 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   layout->addWidget(title);
   layout->addWidget(how);
   layout->addSpacing(8);
+  layout->addWidget(street_, 0, Qt::AlignHCenter);
   layout->addLayout(ways);
   layout->addLayout(more);
+}
+
+void BeginPage::OfferStreet() {
+  street_->show();
+  picture_->setObjectName("Second");
 }
 
 }  // namespace gps::ui

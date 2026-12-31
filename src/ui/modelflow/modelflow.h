@@ -12,6 +12,7 @@
 #include <string>
 #include <variant>
 
+#include <QObject>
 #include <QPointer>
 
 #include "detector/fitting/fitting.h"
@@ -63,6 +64,8 @@ class ModelFlow {
   detector::Request request_;
   detector::Fitted fitted_;
   std::shared_ptr<std::atomic<bool>> stop_;
+  std::unique_ptr<QObject>
+      receiver_;  // what is said comes to it: gone with this
 };
 
 }  // namespace gps::ui

@@ -1,10 +1,12 @@
-// dragged.h – an element or a template on its way from a list to a canvas.
+// dragged.h – what is on its way to a canvas: an element or a template from a
+// list, files from another program.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_QTUI_DRAGGED_DRAGGED_H_
 #define GPS_QTUI_DRAGGED_DRAGGED_H_
 
 #include <optional>
 #include <string>
+#include <vector>
 
 class QMimeData;
 
@@ -16,6 +18,7 @@ struct Dragged {
 };
 QMimeData* ToMime(const Dragged& dragged);                // the caller's
 std::optional<Dragged> DraggedIn(const QMimeData& mime);  // nullopt: no such
+std::vector<std::string> FilesIn(const QMimeData& mime);  // on this computer
 
 }  // namespace gps::qtui
 

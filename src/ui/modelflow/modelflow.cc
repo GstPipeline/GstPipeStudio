@@ -31,7 +31,8 @@ ModelFlow::ModelFlow(Fit fit, qtui::Prompt& prompt,
       prompt_(prompt),
       background_(background),
       over_(over),
-      use_(std::move(use)) {}
+      use_(std::move(use)),
+      receiver_(std::make_unique<QObject>()) {}
 
 void ModelFlow::Begin(std::string onnx, const std::string& box,
                       const std::string& video) {
@@ -85,13 +86,15 @@ void ModelFlow::Try(const detector::Request& request) {
       std::make_shared<std::variant<detector::Fitted, std::string>>("");
   const QPointer<ModelView> view = view_;
   background_.Run(
-      [fit = fit_, request, stop, answer, view] {
+      [fit = fit_, request, stop, answer, view, receiver = receiver_.get()] {
         *answer = fit(
             request,
-            [view](const std::string& words) {
-              if (!view) return;
+            [view, receiver](const std::string& words) {
               QMetaObject::invokeMethod(
-                  view, [view, words] { view->Tell(words); },
+                  receiver,
+                  [view, words] {
+                    if (view) view->Tell(words);
+                  },
                   Qt::QueuedConnection);
             },
             [stop] { return stop->load(); });

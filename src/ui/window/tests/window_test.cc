@@ -28,11 +28,15 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QList>
 #include <QListWidget>
 #include <QMenu>
+#include <QMimeData>
 #include <QObject>
 #include <QPlainTextEdit>
 #include <QPoint>
@@ -45,6 +49,7 @@
 #include <QTest>
 #include <QThread>
 #include <QToolButton>
+#include <QUrl>
 #include <QWheelEvent>
 #include <QWidget>
 #include <Qt>
@@ -52,6 +57,7 @@
 #include "ai/audit/audit.h"
 #include "ai/bridge/bridge.h"
 #include "commands/commands.h"
+#include "detector/sample/sample.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
 #include "doc/known/known.h"
@@ -766,6 +772,50 @@ void ChoosesAFile(Window& w, gps::testing::FakeEngine& engine,
   GPS_CHECK(Settled(w));
 }
 
+void Drop(QWidget& on, QPoint at, const std::vector<std::string>& files) {
+  QMimeData mime;
+  QList<QUrl> urls;
+  for (const std::string& file : files) {
+    urls << QUrl::fromLocalFile(QString::fromStdString(file));
+  }
+  mime.setUrls(urls);
+  QDragEnterEvent enter(at, Qt::CopyAction, &mime, Qt::LeftButton, {});
+  QApplication::sendEvent(&on, &enter);
+  QDropEvent drop(at, Qt::CopyAction, &mime, Qt::LeftButton, {});
+  QApplication::sendEvent(&on, &drop);
+  GPS_CHECK(enter.isAccepted() && drop.isAccepted());
+}
+
+void DropsFiles(Window& w, Written& prompt) {
+  std::puts("-- files from the desktop: a source, a setting, a pipeline");
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  QWidget& canvas = *Canvas(w).viewport();
+  Drop(canvas, {40, 40}, {"/v/my video.mp4", "/v/two.mp4"});
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 &&
+            Doc(w).elements()[0].factory == "uridecodebin" &&
+            Doc(w).elements()[0].props.at("uri") ==
+                "file:///v/my%20video.mp4" &&
+            Doc(w).elements()[1].props.at("uri") == "file:///v/two.mp4");
+  const std::string box = Doc(w).elements()[1].name;
+  Drop(canvas, *Canvas(w).Where(Selection(box)), {"/v/other.mp4"});
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 &&
+            Doc(w).elements()[1].props.at("uri") == "file:///v/other.mp4");
+  prompt.errors.clear();
+  Drop(canvas, {2, 2}, {"/v/helmet.onnx"});  // DeepStream is not here, or the
+  Drop(w, {5, 5}, {"/v/none.conf"});         // file is not
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(prompt.errors.size() == 2 &&
+            Contains(prompt.errors[1], "/v/none.conf") &&
+            Doc(w).elements().size() == 2);
+  prompt.errors.clear();
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+}
+
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
 // and opened again.
 void CustomElements(Window& w, Written& prompt) {
@@ -940,6 +990,11 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   emit w.document().findChild<gps::ui::BeginPage*>()->OwnWanted();
   GPS_CHECK(Settled(w) && prompt.elements.empty());
   prompt.errors.clear();
+  emit w.document().findChild<gps::ui::BeginPage*>()->StreetWanted();
+  if (!gps::detector::HasSample()) {  // it is offered only where it is
+    GPS_CHECK_EQ(prompt.errors.size(), 1U);
+    prompt.errors.clear();
+  }
   emit w.document().findChild<gps::ui::BeginPage*>()->TestPictureWanted();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), 1U);
@@ -1733,6 +1788,7 @@ int main(int argc, char** argv) {
   Newcomer(w, engine, prompt);
   LongValidation(w, engine);
   ChoosesAFile(w, engine, prompt);
+  DropsFiles(w, prompt);
   GoesOn(w, prompt);
   ByHand(w, prompt);
 

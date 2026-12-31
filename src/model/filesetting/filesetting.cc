@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "model/catalog/catalog.h"
 #include "utf8/utf8.h"
@@ -67,6 +68,22 @@ FileUse FileUseOf(const PropertyInfo& property) {
   return HasOne(said, {"write", "written", "save", "store", "output", "cache"})
              ? FileUse::kWritten
              : FileUse::kRead;
+}
+
+const PropertyInfo* FileSettingOf(const std::vector<PropertyInfo>& properties) {
+  std::vector<const PropertyInfo*> all;
+  for (const PropertyInfo& p : properties) {
+    const FileUse use = FileUseOf(p);
+    if (use == FileUse::kRead || use == FileUse::kAddress ||
+        use == FileUse::kAddresses) {
+      all.push_back(&p);
+    }
+  }
+  if (all.size() == 1) return all.front();
+  const auto of_sources = std::ranges::find_if(all, [](const PropertyInfo* p) {
+    return p->name == "uri" || p->name == "uri-list" || p->name == "location";
+  });
+  return of_sources == all.end() ? nullptr : *of_sources;
 }
 
 }  // namespace gps::model

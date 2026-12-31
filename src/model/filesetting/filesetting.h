@@ -5,6 +5,8 @@
 #ifndef GPS_MODEL_FILESETTING_FILESETTING_H_
 #define GPS_MODEL_FILESETTING_FILESETTING_H_
 
+#include <vector>
+
 #include "model/catalog/catalog.h"
 
 namespace gps::model {
@@ -19,6 +21,9 @@ enum class FileUse {
   kElsewhere,  // never a file: an address on the network
 };
 FileUse FileUseOf(const PropertyInfo& property);
+// The setting a file that is there is given to: the only one, or of several
+// the one that sources have. nullptr: none, or it is not to be told which.
+const PropertyInfo* FileSettingOf(const std::vector<PropertyInfo>& properties);
 
 }  // namespace gps::model
 

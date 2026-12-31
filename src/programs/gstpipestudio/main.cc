@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
         }},
        places.mcp_audit,
        places.home,
+       places.samples,
        doc::KnownFiles(places.known, {places.examples, places.templates})},
       check);
   window.ShowScheme(scheme);

@@ -3,9 +3,12 @@
 #include "qtui/dragged/dragged.h"
 
 #include <optional>
+#include <string>
+#include <vector>
 
 #include <QByteArray>
 #include <QMimeData>
+#include <QUrl>
 
 namespace gps::qtui {
 namespace {
@@ -30,6 +33,14 @@ std::optional<Dragged> DraggedIn(const QMimeData& mime) {
     }
   }
   return std::nullopt;
+}
+
+std::vector<std::string> FilesIn(const QMimeData& mime) {
+  std::vector<std::string> files;
+  for (const QUrl& url : mime.urls()) {
+    if (url.isLocalFile()) files.push_back(url.toLocalFile().toStdString());
+  }
+  return files;
 }
 
 }  // namespace gps::qtui

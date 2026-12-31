@@ -69,14 +69,20 @@ class Document : public QWidget {
     const doc::KnownFiles& known;
     std::string projects;  // doc::Session's list of them
     std::function<doc::Own()> own = [] { return doc::Own(); };
-    std::string home = "";  // the user's folder: private when a pipeline is
-                            // given to others
+    std::string home = "";     // the user's folder: private when a pipeline is
+                               // given to others
+    std::string samples = "";  // where what DeepStream brings is copied to
   };
   explicit Document(Shared shared);
   Document(const Document&) = delete;
   Document& operator=(const Document&) = delete;
   ~Document() override;  // its export and import stopped, its run ended
 
+  // Files dropped on it, or on the window around it: a pipeline goes to
+  // OpenWanted.
+  void TakeFiles(const std::vector<std::string>& files,
+                 const Selection& on = std::monostate{},
+                 std::optional<QPointF> at = std::nullopt);
   // Its commands: Save to Stop (not New, Open, Import, Close Tab, Quit).
   void Do(commands::Command command);
   // The commands' state of it: all but engine_ready.
@@ -148,7 +154,8 @@ class Document : public QWidget {
   void CancelWanted();
   void FileChanged();       // the templates beside it may be others
   void TemplatesChanged();  // one may have been saved
-  void OpenWanted(const std::string& path);  // a reference's template
+  // A reference's template, a pipeline that was dropped.
+  void OpenWanted(const std::string& path);
   void FollowWanted(const std::string& box, const std::string& pad);
   void ExampleWanted();                  // one that comes with the studio
   void OwnWanted();                      // an element of one's own
@@ -176,6 +183,7 @@ class Document : public QWidget {
   // Tries a model. onnx: ""; it is asked for. box: the nvinfer it is for; "":
   // one that has none yet, or a pipeline of its own.
   void BringModel(const std::string& onnx, std::string box);
+  void BringStreet();  // DeepStream's own detector at work, to go on from
   void Take(const ModelFlow::Use& use);
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
@@ -188,6 +196,7 @@ class Document : public QWidget {
   doc::Seen seen_;  // drawn now
   const doc::KnownFiles& known_;
   std::function<doc::Own()> own_;  // the factories the user made
+  std::string samples_;
   int number_ = 1;
   int serial_;
   int busy_ = 0;

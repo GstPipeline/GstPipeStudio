@@ -18,6 +18,9 @@ gps-import --output webcam.conf "v4l2src ! videoconvert ! autovideosink"
 No GStreamer at hand? The [viewer](https://gstpipeline.github.io/GstPipeStudio/view/) on the website draws a command in
 your browser. What you type stays there.
 
+A file and no command? Drop the file on the window. A video becomes an element that opens it, a pipeline opens in its tab, and on a box the
+file becomes the one its setting names.
+
 ## A command that does not work
 
 It opens all the same. An element this computer lacks is there as a box, and **Problems** gives the command that installs it. Where two

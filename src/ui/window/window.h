@@ -74,7 +74,8 @@ class Window : public QMainWindow {
     SettingsDialog::Clients clients = {};  // how one is connected
     Help::From help = {};
     std::string ai_activity = "";  // where what AI clients did is written
-    std::string home = "";         // ui.document's
+    std::string home = "";         // ui.document's,
+    std::string samples = "";      // and this
     doc::KnownFiles known = doc::KnownFiles("");  // checked when opened
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
@@ -130,6 +131,9 @@ class Window : public QMainWindow {
 
  protected:
   void closeEvent(QCloseEvent* event) override;
+  // Files let go anywhere but over a pipeline, which takes its own.
+  void dragEnterEvent(QDragEnterEvent* event) override;
+  void dropEvent(QDropEvent* event) override;
   // Of every widget: Ctrl and the wheel, but over a pipeline, are the scale's.
   bool eventFilter(QObject* watched, QEvent* event) override;
 

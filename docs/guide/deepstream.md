@@ -18,6 +18,13 @@ and where it comes from. `gps-inspect list --domain deepstream` names all of NVI
 | 6.4 to 7.1 | 22.04 |
 | 8.0 and newer | 24.04 |
 
+## See it work first
+
+On an empty page, **Find people and cars in a video** opens a pipeline with the detector and the street that come with DeepStream. Press
+**Run**: the boxes are there. The first start takes about a minute, the next one seconds.
+
+In a terminal, `gps-model --sample` copies that detector into a folder of yours and answers with a `gst-launch` command that plays it.
+
 ## The usual row
 
 ```
@@ -39,7 +46,8 @@ camera → decoder → nvstreammux → nvinfer → nvtracker → nvdsosd → win
 ## A model of yours
 
 You have trained a detector and have its `.onnx`. `nvinfer` wants three things more: a file with settings, the labels, and a C++ function that
-finds the boxes among the model's numbers. **Elements > Use Your Own Model** makes them, and so does a terminal:
+finds the boxes among the model's numbers. Drop the `.onnx` on the window, or take **Elements > Use Your Own Model**, and they are made. In a
+terminal:
 
 ```sh
 gps-model helmet.onnx --video file:///home/me/site.mp4

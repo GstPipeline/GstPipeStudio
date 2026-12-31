@@ -132,6 +132,8 @@ class CanvasView : public QGraphicsView {
   // scene.
   void Dropped(const gps::qtui::Dragged& what, const gps::ui::Selection& on,
                QPointF at);
+  void FilesDropped(const std::vector<std::string>& files,
+                    const gps::ui::Selection& on, QPointF at);
   // A src pad was clicked, or dragged to an empty place: what comes next?
   void FollowWanted(const std::string& box, const std::string& pad);
   // A right click; what is under it is selected by then.

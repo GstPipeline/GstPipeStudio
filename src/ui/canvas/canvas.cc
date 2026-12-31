@@ -22,6 +22,7 @@
 #include <QHideEvent>
 #include <QImage>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
@@ -571,14 +572,11 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent* event) {
 // ---- from the lists
 
 void CanvasView::dragEnterEvent(QDragEnterEvent* event) {
-  event->setAccepted(qtui::DraggedIn(*event->mimeData()).has_value());
+  const QMimeData& mime = *event->mimeData();
+  event->setAccepted(qtui::DraggedIn(mime) || !qtui::FilesIn(mime).empty());
 }
 
 void CanvasView::dragMoveEvent(QDragMoveEvent* event) {
-  if (!qtui::DraggedIn(*event->mimeData())) {
-    event->ignore();  // a file: the window's
-    return;
-  }
   Hover(drawing_.Under(mapToScene(event->position().toPoint())));
   event->acceptProposedAction();
 }
@@ -590,13 +588,14 @@ void CanvasView::dragLeaveEvent(QDragLeaveEvent* /*event*/) {
 void CanvasView::dropEvent(QDropEvent* event) {
   const auto dragged = qtui::DraggedIn(*event->mimeData());
   Hover(std::monostate{});
-  if (!dragged) {
-    event->ignore();
-    return;
-  }
   event->acceptProposedAction();
   const QPointF at = mapToScene(event->position().toPoint());
-  emit Dropped(*dragged, drawing_.Under(at), at);
+  if (dragged) {
+    emit Dropped(*dragged, drawing_.Under(at), at);
+  } else {
+    emit FilesDropped(qtui::FilesIn(*event->mimeData()), drawing_.Under(at),
+                      at);
+  }
 }
 
 // ---- asked about

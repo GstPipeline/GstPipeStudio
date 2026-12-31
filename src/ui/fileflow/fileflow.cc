@@ -54,19 +54,21 @@ bool FileFlow::AskDiscard() {
   return false;
 }
 
-void FileFlow::Open(const std::string& path) {
-  Replace(path, &doc::Session::Open, From::kFile);
+bool FileFlow::Open(const std::string& path) {
+  return Replace(path, &doc::Session::Open, From::kFile);
 }
 
 void FileFlow::OpenCopy(const std::string& path) {
   Replace(path, &doc::Session::OpenCopy, From::kCopy);
 }
 
-void FileFlow::Replace(const std::string& path, Opening open, From from) {
-  if (!AskDiscard()) return;
+bool FileFlow::Replace(const std::string& path, Opening open, From from) {
+  if (!AskDiscard()) return false;
   session_.New();  // what was there is let go: Open does not go over it
-  if (auto why = (session_.*open)(path)) prompt_.ShowError(*why);
+  const auto why = (session_.*open)(path);
+  if (why) prompt_.ShowError(*why);
   hooks_.opened(from);
+  return !why;
 }
 
 bool FileFlow::Import() {

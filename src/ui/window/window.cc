@@ -17,6 +17,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -53,6 +55,7 @@
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "os/toolchain/toolchain.h"
+#include "qtui/dragged/dragged.h"
 #include "qtui/frame/frame.h"
 #include "qtui/prompt/prompt.h"
 #include "qtui/scale/scale.h"
@@ -288,7 +291,9 @@ void Window::Open(const std::string& path) {
       return;
     }
   }
-  Target().files().Open(path);
+  const bool fresh = !(document().untouched() && document().idle());
+  Document& d = Target();
+  if (!d.files().Open(path) && fresh) Close(&d);  // the tab made for it
 }
 
 bool Window::idle() const {
@@ -362,6 +367,16 @@ void Window::SetScale(int percent) {
   emit ScaleChanged(to);
 }
 
+void Window::dragEnterEvent(QDragEnterEvent* event) {
+  event->setAccepted(!qtui::FilesIn(*event->mimeData()).empty());
+}
+
+void Window::dropEvent(QDropEvent* event) {
+  event->acceptProposedAction();
+  tabs_->setCurrentWidget(document_);  // an element's tab takes none
+  document_->TakeFiles(qtui::FilesIn(*event->mimeData()));
+}
+
 bool Window::eventFilter(QObject* watched, QEvent* event) {
   if (event->type() != QEvent::Wheel || !watched->isWidgetType()) return false;
   const auto* wheel = static_cast<QWheelEvent*>(event);
@@ -383,6 +398,7 @@ bool Window::eventFilter(QObject* watched, QEvent* event) {
 
 void Window::Lay() {
   resize(1280, 800);
+  setAcceptDrops(true);
   setMinimumSize(760, 480);  // the top bar's buttons always fit
   qtui::Frameless(this);
   setMenuWidget(top_);
@@ -644,7 +660,7 @@ Document* Window::AddDocument() {
                           folders_.packaging, [this] { return ready_.ready; },
                           backups_ ? &*backups_ : nullptr, folders_.known,
                           folders_.projects, [this] { return finder_->own(); },
-                          folders_.home});
+                          folders_.home, folders_.samples});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {

@@ -47,7 +47,7 @@ class FileFlow {
   bool AskDiscard();  // the changes asked about; true: go on
   bool Reading() const { return reading_ != nullptr; }  // a command
   void Cancel();  // the command that is read: nothing comes of it
-  void Open(const std::string& path);
+  bool Open(const std::string& path);  // false: it could not be, and is told
   void OpenCopy(const std::string& path);  // as one that is in no file
   bool Import();  // false: nothing was asked for (cancelled)
   // What Import takes, without the question: a gst-launch command or a link.
@@ -65,7 +65,7 @@ class FileFlow {
  private:
   using Opening =
       std::optional<std::string> (doc::Session::*)(const std::string&);
-  void Replace(const std::string& path, Opening open, From from);
+  bool Replace(const std::string& path, Opening open, From from);
   bool Ask(const std::string& suggested, const std::string& why);
   // What a line describes, off the GUI thread, into the document; or why not.
   void Read(const std::string& launch, std::int64_t probe_ms,

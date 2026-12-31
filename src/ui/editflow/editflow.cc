@@ -31,6 +31,7 @@
 #include "model/filesetting/filesetting.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "os/files/files.h"
 #include "qtui/background/background.h"
 #include "qtui/dragged/dragged.h"
 #include "qtui/prompt/prompt.h"
@@ -41,6 +42,12 @@ namespace gps::ui {
 namespace {
 
 using commands::Command;
+
+// Whether the setting is for a file that is made from a model.
+bool TakesModel(const doc::ElementView& box, const std::string& property) {
+  return box.info.entry.factory == "nvinfer" &&
+         property == detector::kSettingsProperty;
+}
 
 }  // namespace
 
@@ -275,14 +282,12 @@ void EditFlow::ChooseFile(const std::string& property) {
   const model::FileUse use = model::FileUseOf(*it);
   if (use == model::FileUse::kNone || use == model::FileUse::kElsewhere) return;
   const auto set = box->values.find(property);
-  const std::string now = set == box->values.end() ? "" : set->second;
-  const std::string folder = session_.folder();
-  const std::string at = doc::LookFrom(use, now, folder);
-  const bool settings = box->info.entry.factory == "nvinfer" &&
-                        property == detector::kSettingsProperty;
+  const std::string at = doc::LookFrom(
+      use, set == box->values.end() ? "" : set->second, session_.folder());
   const std::string title =
       property + " of " + *id +
-      (settings ? ", or a model of yours: its .onnx file" : "");
+      (TakesModel(*box, property) ? ", or a model of yours: its .onnx file"
+                                  : "");
   std::vector<std::string> chosen;
   if (use == model::FileUse::kFolder) {
     if (auto path = prompt_.AskFolder(title)) chosen = {std::move(*path)};
@@ -291,12 +296,71 @@ void EditFlow::ChooseFile(const std::string& property) {
   } else {
     chosen = prompt_.AskFiles(title, at, use == model::FileUse::kAddresses);
   }
-  if (chosen.empty()) return;
-  if (settings && detector::IsModel(chosen.front())) {
-    hooks_.model(chosen.front(), *id);
+  if (!chosen.empty()) SetFiles(*box, *it, chosen);
+}
+
+void EditFlow::SetFiles(const doc::ElementView& box,
+                        const model::PropertyInfo& setting,
+                        const std::vector<std::string>& files) {
+  if (TakesModel(box, setting.name) && detector::IsModel(files.front())) {
+    hooks_.model(files.front(), box.name);
     return;
   }
-  SetProperty(property, doc::NameFiles(use, chosen, now, folder));
+  const auto set = box.values.find(setting.name);
+  const std::string value = doc::NameFiles(
+      model::FileUseOf(setting), files,
+      set == box.values.end() ? "" : set->second, session_.folder());
+  Edit([&](doc::Editor& e) {
+    return e.SetProperties(box.name, {{setting.name, value}});
+  });
+}
+
+void EditFlow::DropFiles(const std::vector<std::string>& files,
+                         const Selection& on, std::optional<QPointF> at) {
+  const auto* id = std::get_if<std::string>(&on);
+  const doc::Shown shown =
+      id ? doc::BoxShows(session_, library_, *id) : doc::Shown{};
+  if (const auto* box = std::get_if<doc::ElementView>(&shown)) {
+    canvas_.Select(Selection(*id));
+    hooks_.selected();
+    const auto& all = box->info.properties;
+    const auto model =
+        std::ranges::find_if(all, [box](const model::PropertyInfo& p) {
+          return TakesModel(*box, p.name);
+        });
+    const model::PropertyInfo* setting =
+        model == all.end() ? model::FileSettingOf(all) : &*model;
+    if (setting) {
+      SetFiles(*box, *setting, files);
+    } else {
+      hooks_.say(*id +
+                 " has no setting, or several, that a file could be for: "
+                 "choose it in its settings");
+    }
+    return;
+  }
+  if (detector::IsModel(files.front())) {
+    hooks_.model(files.front(), "");
+    return;
+  }
+  // Something to play: DeepStream's source leaves its pictures in the graphics
+  // card.
+  const std::vector<model::FactoryEntry> all = library_.Factories();
+  constexpr const char* kTheirs = "nvurisrcbin";
+  const std::string source =
+      std::ranges::find(all, kTheirs, &model::FactoryEntry::factory) ==
+              all.end()
+          ? "uridecodebin"
+          : kTheirs;
+  WithFactories({source}, [this, source, files, at] {
+    if (at) arrangement_.PutNext(layoutengine::Placed{at->x(), at->y()});
+    for (const std::string& file : files) {
+      AddNew([&](doc::Editor& e) {
+        return e.Add(source, {{"uri", os::FileUriOf(file)}});
+      });
+      arrangement_.PutNext(std::nullopt);
+    }
+  });
 }
 
 void EditFlow::AddParameter(const std::string& property) {

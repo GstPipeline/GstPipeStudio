@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "model/catalog/catalog.h"
 #include "testing/check.h"
@@ -78,9 +79,30 @@ void WhichOnes() {
                "boolean") == FileUse::kNone);
 }
 
+void TheOne() {
+  const auto one = [](const std::vector<const char*>& names) {
+    std::vector<model::PropertyInfo> all;
+    for (const char* name : names) {
+      model::PropertyInfo p;
+      p.name = name;
+      p.kind = "string";
+      p.writable = true;
+      p.blurb = "A file to read";
+      all.push_back(p);
+    }
+    const model::PropertyInfo* found = model::FileSettingOf(all);
+    return found ? found->name : "";
+  };
+  GPS_CHECK_EQ(one({}), "");
+  GPS_CHECK_EQ(one({"config-file"}), "config-file");
+  GPS_CHECK_EQ(one({"ll-lib-file", "ll-config-file"}), "");  // which?
+  GPS_CHECK_EQ(one({"suburi", "uri"}), "uri");
+}
+
 }  // namespace
 
 int main() {
   WhichOnes();
+  TheOne();
   return gps::testing::Finish("filesetting_test");
 }

@@ -51,6 +51,8 @@ bool SameWork(model::Graph mine, const model::Graph& other) {
 
 }  // namespace
 
+bool NamesPipeline(const std::string& path) { return path.ends_with(kConf); }
+
 engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel) {
   engine::Report report;
@@ -172,7 +174,7 @@ std::optional<std::string> Session::Save(const std::string& path,
   const std::string& asked = path.empty() ? path_ : path;
   if (auto why = PathProblem(asked)) return why;
   const std::string file = os::AbsolutePath(asked);
-  if (file != path_ && !file.ends_with(kConf)) {  // ~/.bashrc is no pipeline
+  if (file != path_ && !NamesPipeline(file)) {  // ~/.bashrc is no pipeline
     return "a pipeline's file ends with " + std::string(kConf) + ": " + file +
            " does not";
   }

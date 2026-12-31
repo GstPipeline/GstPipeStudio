@@ -56,6 +56,9 @@ enum class OnDisk {
   kGone,     // no longer there; said once, the document is not saved then
 };
 
+// Whether a pipeline is in a file of this name.
+bool NamesPipeline(const std::string& path);
+
 class Session {
  public:
   // The last library is the user's own: where a template is saved. projects:

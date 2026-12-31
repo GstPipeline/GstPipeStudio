@@ -21,6 +21,7 @@
 #include "commands/commands.h"
 #include "detector/fitting/fitting.h"
 #include "detector/nvinfer/nvinfer.h"
+#include "detector/sample/sample.h"
 #include "doc/arrangement/arrangement.h"
 #include "doc/backups/backups.h"
 #include "doc/diagram/diagram.h"
@@ -71,6 +72,7 @@ Document::Document(Shared shared)
                std::move(shared.projects)),
       known_(shared.known),
       own_(std::move(shared.own)),
+      samples_(std::move(shared.samples)),
       serial_([] {
         static int last = 0;
         return ++last;
@@ -245,6 +247,9 @@ void Document::Connect() {
           [this](const qtui::Dragged& what, const Selection& on, QPointF at) {
             edits_.Drop(what, on, at);
           });
+  connect(canvas_, &CanvasView::FilesDropped, this,
+          [this](const std::vector<std::string>& files, const Selection& on,
+                 QPointF at) { TakeFiles(files, on, at); });
   connect(canvas_, &CanvasView::Moved, this,
           [this](const Boxes& boxes, double dx, double dy) {
             edits_.Move(boxes, dx, dy);
@@ -256,6 +261,9 @@ void Document::Connect() {
           });
   connect(canvas_, &CanvasView::MenuWanted, this,
           [this](const QPoint& at) { emit MenuWanted(at); });
+  if (detector::HasSample()) stage_->begin().OfferStreet();
+  connect(&stage_->begin(), &BeginPage::StreetWanted, this,
+          [this] { BringStreet(); });
   connect(&stage_->begin(), &BeginPage::TestPictureWanted, this, [this] {
     files_.Begin(forge::TestPicture() + " ! videoconvert ! autovideosink");
   });
@@ -349,6 +357,19 @@ void Document::OpenTemplate(const std::string& box) {
   }
 }
 
+void Document::TakeFiles(const std::vector<std::string>& files,
+                         const Selection& on, std::optional<QPointF> at) {
+  std::vector<std::string> others;
+  for (const std::string& file : files) {
+    if (doc::NamesPipeline(file)) {
+      emit OpenWanted(file);
+    } else {
+      others.push_back(file);
+    }
+  }
+  if (!others.empty()) edits_.DropFiles(others, on, at);
+}
+
 void Document::BringModel(const std::string& onnx, std::string box) {
   if (const auto why = detector::WhyNotHere()) {
     prompt_.ShowError(*why);
@@ -361,6 +382,16 @@ void Document::BringModel(const std::string& onnx, std::string box) {
     if (box.empty()) box = detector::WithoutModel(*p);
   }
   models_.Begin(onnx, box, video);
+}
+
+void Document::BringStreet() {
+  const auto brought = detector::SampleIn(samples_);
+  if (const auto* why = std::get_if<std::string>(&brought)) {
+    prompt_.ShowError(*why);
+    return;
+  }
+  const auto& sample = std::get<detector::Sample>(brought);
+  files_.Begin(detector::PipelineOf(sample.settings, sample.video));
 }
 
 void Document::Take(const ModelFlow::Use& use) {
