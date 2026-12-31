@@ -57,6 +57,9 @@ It lets the model look at a video, finds out where the boxes are in what it give
 rest into `helmet-deepstream/` beside the model, and shows pictures with the boxes drawn. When the file does not say how the pictures were
 prepared, several ways are tried, and you choose the row that is right. All of it is yours: readable C++ and a text file to change.
 
+A model that others published often does not say what it finds. If it was trained on COCO, as most of them were, add `--labels coco`; in the
+window, press **Fill in COCO's 80**.
+
 The first time takes minutes. When you train the model again, run it again: DeepStream goes on with the old one otherwise, and says nothing.
 
 ## Five things to know

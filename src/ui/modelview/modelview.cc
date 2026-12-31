@@ -27,11 +27,13 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QString>
+#include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <Qt>
 
+#include "detector/coco/coco.h"
 #include "detector/fitting/fitting.h"
 #include "detector/nvinfer/nvinfer.h"
 #include "os/files/files.h"
@@ -130,6 +132,20 @@ QWidget* ModelView::Questions(const detector::Told& told) {
     names_->setTabChangesFocus(true);
     names_->setMaximumHeight(110);
     all->addWidget(names_);
+    auto* published = new QHBoxLayout;
+    auto* coco = new QPushButton("Fill in COCO's 80");
+    coco->setObjectName("Coco");
+    coco->setAutoDefault(false);
+    coco->setToolTip("person, bicycle, car and 77 more, in their usual order");
+    connect(coco, &QPushButton::clicked, this, [this] {
+      QStringList names;
+      for (const std::string& name : detector::CocoNames()) names << Q(name);
+      names_->setPlainText(names.join('\n'));
+    });
+    published->addWidget(coco);
+    published->addWidget(
+        Quiet("Most models that were published ready to use find these."), 1);
+    all->addLayout(published);
   }
   if (told.picture.width <= 0 || told.picture.height <= 0) {
     all->addSpacing(8);

@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "detector/coco/coco.h"
 #include "detector/fitting/fitting.h"
 #include "detector/nvinfer/nvinfer.h"
 #include "detector/sample/sample.h"
@@ -45,7 +46,8 @@ the boxes, built. Then it tries them, and shows what the model found.
 --into <folder>      Where the files go. Otherwise <model>-deepstream, beside
                      the model, and for --sample the studio's own folder
 --labels <file>      The names of its classes, one in a line, when the .onnx
-                     does not say them
+                     does not say them. For a published model that finds the 80
+                     things of COCO: --labels coco
 --size <N> or <W>x<H>
                      The model's picture, when the .onnx leaves it open
 --prepare <number>   How a picture is prepared for it. Otherwise it is found
@@ -65,7 +67,8 @@ Examples
 
 const char* const kUsage =
     "gps-model <model.onnx> [--video <address>] [--into <folder>] [--labels "
-    "<file>] [--size <N>|<W>x<H>] [--prepare <number>] | gps-model --sample "
+    "<file>|coco] [--size <N>|<W>x<H>] [--prepare <number>] | gps-model "
+    "--sample "
     "[--into <folder>]";
 constexpr std::int64_t kForceEndMs = 5000;
 
@@ -154,6 +157,8 @@ int main(int argc, char** argv) {
       request.video = value;
     } else if (word == "--into") {
       request.folder = value;
+    } else if (word == "--labels" && value == "coco") {
+      request.names = detector::CocoNames();
     } else if (word == "--labels") {
       const auto text = os::ReadFile(value);
       if (!text) return Usage(out, "cannot read " + value);

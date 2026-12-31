@@ -151,5 +151,16 @@ int main(int argc, char** argv) {
   const std::vector<std::string> names{"helmet", "vest"};
   GPS_CHECK(tried.back().names == names && tried.back().picture.width == 640 &&
             tried.back().picture.height == 384 && tried.back().video.empty());
+
+  ModelView published("/x/yolox_s.onnx", {{640, 640}, {}}, "", nullptr);
+  published.setAttribute(Qt::WA_DeleteOnClose, false);
+  QObject::connect(&published, &ModelView::TryWanted,
+                   [&tried](const Request& r) { tried.push_back(r); });
+  published.show();
+  Press(published, "Coco");
+  gps::testing::Shoot(published, "model-of-coco");
+  Press(published, "Try");
+  GPS_CHECK(tried.back().names.size() == 80 && tried.back().names[5] == "bus" &&
+            tried.back().names[79] == "toothbrush");
   return gps::testing::Finish("modelview_test");
 }
