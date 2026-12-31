@@ -31,7 +31,7 @@ const char* const kPythonMember =
     def @NAME@(self, call, *after):
         def seen(pad, info):
             try:
-                for picture in _found_in(info.get_buffer()):
+                for picture in _found_in(info.get_buffer(), pad.get_current_caps()):
                     call(picture)
             except Exception:
                 traceback.print_exc()  # a mistake in yours; the stream goes on
@@ -99,7 +99,7 @@ def _text(address):
     return ctypes.string_at(address).decode(errors="replace")
 
 
-def _found_in(buffer):
+def _found_in(buffer, caps):
     batch_at = _nvidia("gst_buffer_get_nvds_batch_meta", _POINTER)(hash(buffer))
     if not batch_at:
         return []
@@ -108,6 +108,10 @@ def _found_in(buffer):
     if size not in _PLACES:
         raise RuntimeError(f"this DeepStream is unknown: its objects have {size} bytes")
     label_at, classes_at = _PLACES[size]
+    # A frame says its size until something converts the picture, and the places with
+    # it: from there on the caps say it. The new nvstreammux scales none, says none.
+    now = [caps.get_structure(0).get_value(side) for side in ("width", "height")]
+    unscaled = os.environ.get("USE_NEW_NVSTREAMMUX") == "yes"
     _nvidia("nvds_acquire_meta_lock")(batch_at)
     try:
         for frame_at in _each(batch.frames):
@@ -123,7 +127,9 @@ def _found_in(buffer):
                     _text(at + label_at) or str(one.class_id), one.id, one.confidence,
                     *(round(side) for side in one.box), one.class_id, details,
                 ))
-            width, height = frame.size if frame.size[0] else frame.own_size
+            width, height = (
+                frame.size if frame.size[0] else frame.own_size if unscaled else now
+            )
             pictures.append(
                 FoundPicture(frame.camera, frame.time / 1e9, width, height, objects)
             )
@@ -131,6 +137,27 @@ def _found_in(buffer):
         _nvidia("nvds_release_meta_lock")(batch_at)
     return pictures
 )py";
+
+const char* const kPythonOnPicture =
+    R"py(        # What the models found on it, in this picture's own pixels; [] before them.
+        found = _found_in(buffer, caps)
+        self.objects = [thing for one in found for thing in one.objects]
+        if len(found) == 1 and found[0].time:
+            self.time = found[0].time  # as @NAME@() says it
+)py";
+
+const char* const kCppOnPicture =
+    R"cpp(#ifdef NVDS_META_STRING
+    const auto found = found_in(buffer, caps);
+    for (const FoundPicture& one : found) {
+      picture.objects.insert(picture.objects.end(), one.objects.begin(),
+                             one.objects.end());
+    }
+    if (found.size() == 1 && found[0].time > 0) {
+      picture.time = found[0].time;  // as @NAME@() says it
+    }
+#endif
+)cpp";
 
 const char* const kCppAround = R"cpp(
 #if __has_include(<gstnvdsmeta.h>)
@@ -185,12 +212,13 @@ const char* const kCppReader = R"cpp(
   std::list<Finder> found_calls_;
 
 #ifdef NVDS_META_STRING
-  static GstPadProbeReturn seen(GstPad*, GstPadProbeInfo* info, gpointer data) {
+  static GstPadProbeReturn seen(GstPad* pad, GstPadProbeInfo* info, gpointer data) {
     Finder& finder = *static_cast<Finder*>(data);
     try {
-      for (const FoundPicture& p : found_in(GST_PAD_PROBE_INFO_BUFFER(info))) {
-        finder.call(p);
-      }
+      GstCaps* caps = gst_pad_get_current_caps(pad);
+      const auto pictures = found_in(GST_PAD_PROBE_INFO_BUFFER(info), caps);
+      if (caps) gst_caps_unref(caps);
+      for (const FoundPicture& p : pictures) finder.call(p);
     } catch (const std::exception& problem) {
       finder.owner->end(std::string("@NAME@: ") + problem.what());
     } catch (...) {
@@ -199,17 +227,32 @@ const char* const kCppReader = R"cpp(
     return GST_PAD_PROBE_OK;
   }
 
-  static std::vector<FoundPicture> found_in(GstBuffer* buffer) {
+  static std::vector<FoundPicture> found_in(GstBuffer* buffer, GstCaps* caps) {
     std::vector<FoundPicture> pictures;
     NvDsBatchMeta* batch = gst_buffer_get_nvds_batch_meta(buffer);
     if (!batch) return pictures;
+    // A frame says its size until something converts the picture, and the places
+    // with it: from there on the caps say it. The new nvstreammux scales none, says
+    // none.
+    int width = 0, height = 0;
+    if (caps) {
+      const GstStructure* now = gst_caps_get_structure(caps, 0);
+      gst_structure_get_int(now, "width", &width);
+      gst_structure_get_int(now, "height", &height);
+    }
+    const bool unscaled = g_strcmp0(g_getenv("USE_NEW_NVSTREAMMUX"), "yes") == 0;
     nvds_acquire_meta_lock(batch);
     for (GList* f = batch->frame_meta_list; f; f = f->next) {
       const auto& frame = *static_cast<NvDsFrameMeta*>(f->data);
-      const bool scaled = frame.pipeline_width > 0;
+      if (frame.pipeline_width > 0) {
+        width = frame.pipeline_width;
+        height = frame.pipeline_height;
+      } else if (unscaled) {
+        width = frame.source_frame_width;
+        height = frame.source_frame_height;
+      }
       pictures.push_back({frame.source_id, frame.buf_pts / 1e9,
-                          scaled ? frame.pipeline_width : frame.source_frame_width,
-                          scaled ? frame.pipeline_height : frame.source_frame_height,
+                          static_cast<unsigned>(width), static_cast<unsigned>(height),
                           {}});
       for (GList* o = frame.obj_meta_list; o; o = o->next) {
         const auto& one = *static_cast<NvDsObjectMeta*>(o->data);
@@ -272,12 +315,13 @@ std::string About(const Finding& finding, const char* text,
 FoundText FoundInPython(const Finding& finding) {
   return {kPythonAround,
           About(finding, kPythonMember, "[" + Listed(finding.elements) + "]"),
-          kPythonReader};
+          kPythonReader, Filled(kPythonOnPicture, "@NAME@", finding.name)};
 }
 
 FoundText FoundInCpp(const Finding& finding, const std::string& class_name) {
   return {kCppAround, About(finding, kCppMember, Listed(finding.elements)),
-          Filled(About(finding, kCppReader, ""), "@CLASS@", class_name)};
+          Filled(About(finding, kCppReader, ""), "@CLASS@", class_name),
+          Filled(kCppOnPicture, "@NAME@", finding.name)};
 }
 
 std::string FoundInCMake(const std::string& program) {

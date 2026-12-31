@@ -123,14 +123,16 @@ p.on_message("splitmuxsink-fragment-closed", heard.append)
 made = []
 p.on_files_muxer_added(lambda muxer: made.append(muxer.get_factory().get_name()))
 p.start()
-first = door.array(p.read_picture())
-assert first.shape[:2] == (48, 65), first.shape
+first = p.read_picture()
+assert (first.width, first.height, first.format, first.time >= 0) == (65, 48, "BGR", True), first.caps
+image = first.array()
+assert image.shape == (48, 65, 3), image.shape  # 65 wide: each row has a byte more
+image[:] = 0  # it is the program's to draw on
+assert not hasattr(first, "objects"), "no model, nothing found"
 p.files_split_now()
 n = 1
-while True:
-    sample = p.read_picture()
-    if sample is None: break
-    n += 1
+while p.read_picture(): n += 1
+assert p.read_picture(0.01) is None, "after the end"
 assert p.wait(20)
 p.stop()
 assert 20 <= n <= 40, n
@@ -177,10 +179,11 @@ int main() {
   p.on_files_muxer_added(G_CALLBACK(count), &made);
   p.start();
   int n = 0;
-  while (GstSample* sample = p.read_picture()) {
+  while (const auto picture = p.read_picture()) {
     if (n++ == 0) p.files_split_now();
-    gst_sample_unref(sample);
+    if (picture->width != 65 || picture->stride != 196 || picture->format != "BGR" || picture->data.size() != 196 * 48) return 4;
   }
+  if (p.read_picture(0.01)) return 5;
   p.wait();
   p.stop();
   std::cout << "fine " << n << " " << heard << std::endl;

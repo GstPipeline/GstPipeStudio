@@ -16,6 +16,8 @@
 #include "engine/api/api.h"
 #include "engine/deepstream/deepstream.h"
 #include "engine/metadata/metadata.h"
+#include "model/caps/caps.h"
+#include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
 #include "model/change/change.h"
 #include "model/padkey/padkey.h"
@@ -29,23 +31,106 @@ namespace gps::ship {
 namespace {
 
 // Words of either language, and the names the class has of its own.
-const char* const kTaken[] = {
-    "and",       "array",    "as",        "assert",   "async",     "auto",
-    "await",     "bool",     "break",     "case",     "catch",     "char",
-    "class",     "const",    "continue",  "def",      "default",   "del",
-    "delete",    "do",       "double",    "elif",     "element",   "else",
-    "enum",      "except",   "explicit",  "export",   "extern",    "false",
-    "finally",   "float",    "for",       "friend",   "from",      "global",
-    "goto",      "gst",      "if",        "import",   "in",        "inline",
-    "int",       "is",       "lambda",    "long",     "mutable",   "namespace",
-    "new",       "none",     "nonlocal",  "not",      "operator",  "or",
-    "pass",      "pipeline", "playing",   "private",  "protected", "public",
-    "raise",     "register", "return",    "self",     "short",     "signed",
-    "sizeof",    "start",    "static",    "stop",     "struct",    "switch",
-    "template",  "this",     "threading", "throw",    "true",      "try",
-    "typedef",   "typename", "union",     "unsigned", "using",     "virtual",
-    "void",      "volatile", "wait",      "while",    "with",      "yield",
-    "on_message"};
+const char* const kTaken[] = {"and",
+                              "as",
+                              "assert",
+                              "async",
+                              "auto",
+                              "await",
+                              "bool",
+                              "break",
+                              "case",
+                              "catch",
+                              "char",
+                              "class",
+                              "close",
+                              "const",
+                              "continue",
+                              "def",
+                              "default",
+                              "del",
+                              "delete",
+                              "do",
+                              "double",
+                              "element",
+                              "elif",
+                              "else",
+                              "end",
+                              "enum",
+                              "except",
+                              "explicit",
+                              "export",
+                              "extern",
+                              "false",
+                              "finally",
+                              "find_door",
+                              "float",
+                              "for",
+                              "friend",
+                              "from",
+                              "global",
+                              "goto",
+                              "gst",
+                              "has_ended",
+                              "if",
+                              "import",
+                              "in",
+                              "inline",
+                              "int",
+                              "is",
+                              "lambda",
+                              "let_cameras_go",
+                              "listen",
+                              "long",
+                              "mutable",
+                              "namespace",
+                              "new",
+                              "none",
+                              "nonlocal",
+                              "not",
+                              "on_message",
+                              "operator",
+                              "or",
+                              "pass",
+                              "pipeline",
+                              "playing",
+                              "private",
+                              "protected",
+                              "public",
+                              "raise",
+                              "register",
+                              "return",
+                              "self",
+                              "short",
+                              "signed",
+                              "sizeof",
+                              "start",
+                              "static",
+                              "stop",
+                              "struct",
+                              "switch",
+                              "template",
+                              "this",
+                              "threading",
+                              "throw",
+                              "true",
+                              "try",
+                              "typedef",
+                              "typename",
+                              "union",
+                              "unsigned",
+                              "using",
+                              "virtual",
+                              "void",
+                              "volatile",
+                              "wait",
+                              "while",
+                              "with",
+                              "yield"};
+
+// GStreamer's own ends for a program.
+constexpr const char* kSink = "appsink";
+constexpr const char* kSource = "appsrc";
 
 class Names {
  public:
@@ -124,6 +209,7 @@ class Drafter {
     }
     for (const model::Plan::Link& l : plan_.links) Join(l);
     for (const Param& p : std::get<Manifest>(face).params) Offer(p);
+    for (const model::Plan::Element& e : plan_.elements) TakeEnd(e);
     for (const Port& p : std::get<Manifest>(face).ports) Open(p);
     out_.cameras = engine::CameraDeskOf(plan_);
     if (out_.cameras) KeepDoorHere(*out_.cameras);
@@ -131,11 +217,13 @@ class Drafter {
     // name.
     if (auto behind = engine::FoundBehind(plan_); !behind.empty()) {
       out_.finding = Finding{std::move(behind), members_.Fresh("on_objects")};
-      // The class has two of its own then.
-      if (out_.class_name == "FoundObject" ||
-          out_.class_name == "FoundPicture") {
-        out_.class_name += "Pipeline";
-      }
+    }
+    // What stands beside the class, or in it, by these names.
+    const std::string& own = out_.class_name;
+    const bool reads = std::ranges::any_of(out_.pictures, &Picture::is_src);
+    if ((out_.finding && (own == "FoundObject" || own == "FoundPicture")) ||
+        (reads && own == "Picture")) {
+      out_.class_name += "Pipeline";
     }
     return std::move(out_);
   }
@@ -159,6 +247,9 @@ class Drafter {
     }
     out_.nvidia = out_.nvidia || info.entry.nvidia;
     out_.own_elements = out_.own_elements || order_.modules.contains(e.factory);
+    // The program's own end is asked with read_ and push_. An event of one
+    // never comes while its emit-signals is off, as it is.
+    if (e.factory == kSink || e.factory == kSource) return "";
     for (const model::SignalInfo& s : info.own_signals) {
       if (s.is_action) {
         out_.commands.push_back({members_.Fresh(e.name + "_" + s.name), e.name,
@@ -179,6 +270,41 @@ class Drafter {
                                e.factory, m.name, m.fields});
     }
     return "";
+  }
+
+  // Whether this pad gives nothing but what stays on the graphics card, and
+  // whether it can give pictures in the computer's memory. Of an element that
+  // passes on what it gets only a check knows it (engine.copies).
+  bool GivesCard(const std::string& element, const std::string& pad) {
+    const model::PadTemplateInfo* t = TemplateOf(element, pad, true);
+    return t && !t->structures.empty() &&
+           std::ranges::all_of(t->structures, IsOnCard);
+  }
+  bool GivesPictures(const std::string& element, const std::string& pad) {
+    const model::PadTemplateInfo* t = TemplateOf(element, pad, true);
+    return t && std::ranges::any_of(t->structures, [](const auto& s) {
+             return s.media == "video/x-raw" && !IsOnCard(s);
+           });
+  }
+  static bool IsOnCard(const model::CapsStructure& s) {
+    return std::ranges::any_of(s.features, [](const std::string& f) {
+      return model::IsOnCard(f.substr(f.find(':') + 1));
+    });
+  }
+
+  // A drawn appsink or appsrc is the program's end as it stands.
+  void TakeEnd(const model::Plan::Element& e) {
+    const bool is_src = e.factory == kSink;
+    if (!is_src && e.factory != kSource) return;
+    const auto into = std::ranges::find_if(
+        plan_.links, [&e](const auto& l) { return l.sink.element == e.name; });
+    const bool on_card =
+        is_src && into != plan_.links.end() &&
+        (into->caps.empty()
+             ? GivesCard(into->src.element, into->src.template_name)
+             : model::IsOnCard(model::MemoryOf(into->caps)));
+    out_.pictures.push_back(
+        {members_.Fresh(e.name), e.name, e.name, is_src, on_card});
   }
 
   // The class is the one that asks the cameras' web server, so nobody else on
@@ -281,12 +407,20 @@ class Drafter {
     variables_[name] = local_.Fresh(name);
     if (p.is_src) {
       // The newest pictures wait; an older one is dropped when the program is
-      // slower than the stream.
+      // slower than the stream. What can give them so gives rows of colours.
+      std::vector<Value> settings{{"drop", "boolean", "true"},
+                                  {"max-buffers", "uint", "4"}};
+      if (GivesPictures(p.element, p.pad)) {
+        settings.insert(settings.begin(),
+                        {"caps", "caps",
+                         // OpenCV's own first: the giver would choose by its
+                         // own order within one list.
+                         "video/x-raw,format=BGR;"
+                         "video/x-raw,format={RGB,BGRx,RGBA,GRAY8};"
+                         "video/x-raw"});
+      }
       out_.pieces.push_back(
-          {variables_[name],
-           "appsink",
-           name,
-           {{"drop", "boolean", "true"}, {"max-buffers", "uint", "4"}}});
+          {variables_[name], kSink, name, std::move(settings)});
       out_.joints.push_back({variables_[p.element],
                              p.element,
                              p.pad,
@@ -297,7 +431,7 @@ class Drafter {
                              {}});
     } else {
       out_.pieces.push_back({variables_[name],
-                             "appsrc",
+                             kSource,
                              name,
                              {{"do-timestamp", "boolean", "true"},
                               {"format", "enum", "time"},
@@ -311,7 +445,8 @@ class Drafter {
                              p.pad,
                              {}});
     }
-    out_.pictures.push_back({members_.Fresh(p.name), name, p.pad, p.is_src});
+    out_.pictures.push_back({members_.Fresh(p.name), name, p.element, p.is_src,
+                             p.is_src && GivesCard(p.element, p.pad)});
   }
 
   engine::Catalog& catalog_;
@@ -447,12 +582,16 @@ std::vector<Door> DoorsOf(const Outline& outline) {
                      {}});
   }
   for (const Picture& p : outline.pictures) {
+    const char* const words =
+        p.on_card  ? "Its pictures stay on the graphics card, where a program "
+                     "cannot read them. Put nvvideoconvert there."
+        : p.is_src ? "Your program takes what comes out there."
+                   : "Your program gives what goes in there.";
     doors.push_back({Kind::kPicture,
                      (p.is_src ? "read_" : "push_") + p.name,
-                     p.element,
-                     p.is_src ? "Your program takes what comes out there."
-                              : "Your program gives what goes in there.",
-                     true,
+                     p.drawn,
+                     words,
+                     !p.on_card,
                      {}});
   }
   return doors;

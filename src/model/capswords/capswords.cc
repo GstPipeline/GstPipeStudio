@@ -141,11 +141,7 @@ std::pair<std::string, std::string> KindOf(const std::string& type) {
 std::string Where(const std::string& memory) {
   if (memory.empty()) return "";
   if (memory == "SystemMemory") return "in the computer's memory";
-  if (memory == "NVMM" || memory == "CUDAMemory" || memory == "GLMemory" ||
-      memory == "VASurface" || memory == "VAMemory" ||
-      memory == "D3D11Memory") {
-    return "on the graphics card (" + memory + ")";
-  }
+  if (IsOnCard(memory)) return "on the graphics card (" + memory + ")";
   return "in " + memory + " memory";
 }
 
@@ -258,6 +254,12 @@ std::string MemoryOf(const std::string& caps) {
   if (!memory.empty()) return memory;
   if (type == "video/x-raw" || type == "audio/x-raw") return "SystemMemory";
   return "";
+}
+
+bool IsOnCard(const std::string& memory) {
+  return memory == "NVMM" || memory == "CUDAMemory" || memory == "GLMemory" ||
+         memory == "VASurface" || memory == "VAMemory" ||
+         memory == "D3D11Memory";
 }
 
 std::string FieldOf(const std::string& caps, const std::string& name) {

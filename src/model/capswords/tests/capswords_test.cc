@@ -105,5 +105,8 @@ int main() {
   GPS_CHECK_EQ(gps::model::MemoryOf("video/x-h264, stream-format=byte-stream"),
                std::string());
   GPS_CHECK_EQ(gps::model::MemoryOf(""), std::string());
+  GPS_CHECK(gps::model::IsOnCard("NVMM") && gps::model::IsOnCard("GLMemory"));
+  GPS_CHECK(!gps::model::IsOnCard("SystemMemory") &&
+            !gps::model::IsOnCard("DMABuf") && !gps::model::IsOnCard(""));
   return gps::testing::Finish("capswords_test");
 }

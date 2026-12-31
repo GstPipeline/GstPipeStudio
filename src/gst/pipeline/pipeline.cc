@@ -313,6 +313,13 @@ struct LivePipeline::Impl {
         }
         Say("property: " + pe.name + "." + kv.first + " = " + kv.second);
       }
+      if (owns_pipeline && pe.factory == kProgramsEnd) {
+        // No program takes the pictures here. An end that waits for one holds
+        // up the rest, and never comes to its own.
+        g_object_set(element, "drop", TRUE, "max-buffers", 1, "wait-on-eos",
+                     FALSE, nullptr);
+        Say(pe.name + " is a program's end: here its pictures are let go");
+      }
       if (!gst_bin_add(GST_BIN(pipeline), element)) {
         return BuildError{pe.name,
                           "unable to add " + pe.name + " to the pipeline"};

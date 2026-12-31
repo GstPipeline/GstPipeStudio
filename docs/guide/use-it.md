@@ -34,13 +34,16 @@ counter.on_objects(look)                             # what the model found, pic
 counter.on_message("crossed", lambda s: open_door())  # what an element posts on GStreamer's bus
 counter.start()
 counter.recorder_split_now()                         # an element's action signal: a new file begins
-picture = counter.read_preview()                     # a pad you left open: pictures come out of it
+picture = counter.read_preview()                     # a pad you left open: the next picture that comes out of it
+cv2.imshow("preview", picture.array())               # as numpy, for OpenCV
 counter.element("tracker")                           # any element itself, for all the rest of GStreamer
 ```
 
 - **Settings** are the ones you chose with *Set from outside*. One that an element takes only before it starts says so when you set it late.
 - **What the model found** comes with `on_objects`, when the pipeline has a DeepStream model: [an example](deepstream.md#do-something-with-what-was-found).
-- **Pads you leave open** give pictures to your program (`read_…`) or take them from it (`push_…`).
+- **Pads you leave open** give pictures to your program (`read_…`) or take them from it (`push_…`). So do an `appsink` and an `appsrc` that
+  you draw. A picture you read is your own copy: draw on it, keep it, give it to another thread. It has `data`, `format`, `width`, `height`
+  and `time`, and behind a DeepStream model `objects`, what was found on it. `None` says that the pipeline has ended.
 - **C++** also gets a `CMakeLists.txt` and a `main.cpp` to begin from. They are yours: they are written once.
 - When you change the file by hand, it is yours: exporting there again says so and leaves it alone. Build around the class
   and you can export as often as you like.

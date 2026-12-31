@@ -60,8 +60,13 @@ void CloseSinks(GstElement* pipeline) {
       all,
       [](const GValue* item, gpointer) {
         auto* element = GST_ELEMENT(g_value_get_object(item));
-        if (!GST_IS_BIN(element) &&
-            GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
+        if (GST_IS_BIN(element) ||
+            !GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
+          return;
+        }
+        gst_element_set_state(element, GST_STATE_NULL);
+        if (FactoryOf(element) == kProgramsEnd) {
+          gst_element_set_state(element, GST_STATE_READY);
           gst_element_set_state(element, GST_STATE_NULL);
         }
       },

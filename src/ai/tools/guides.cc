@@ -156,7 +156,8 @@ Neither way needs GstPipeStudio on the machine that runs it.
 ## Code
 
 `write_pipeline_code` writes one class that calls GStreamer directly; the person may read and change it. It has, in the words of
-the pipeline: the exposed settings, one function per action signal (`recorder_split_now()`), `read_<port>()` / `push_<port>()`,
+the pipeline: the exposed settings, one function per action signal (`recorder_split_now()`), `read_<port>()` / `push_<port>()` for
+an open pad or a drawn appsink / appsrc (a picture is the program's own copy, with `array()` and, behind a model, `objects`),
 `on_message(name, call)` for what elements post on the bus, and `element(id)`, the GStreamer element itself, for all the rest.
 Build the program around the class, not into it: a file that was changed by hand is not written again.
 

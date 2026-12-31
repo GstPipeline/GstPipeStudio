@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "engine/api/tests/fake.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "ship/package/package.h"
@@ -157,6 +159,53 @@ int main() {
   const auto without = ship::CodeOf(engine, Demo(), ship::Language::kPython);
   GPS_CHECK(
       !Contains(std::get<ship::Code>(without).files.front().text, "ctypes"));
+
+  std::puts("-- a drawn appsink or appsrc is the program's end as it stands");
+  ship::Order ends;
+  ends.name = "picture";  // a name the class has of its own
+  ends.plan.elements = {{"feed", "appsrc", {}, {}},
+                        {"see", "nvinfer", {}, {}},
+                        {"out", "appsink", {}, {}},
+                        {"far", "appsink", {}, {}}};
+  ends.plan.links = {{{"feed", "src", -1}, {"out", "sink"}, "", {}},
+                     {{"see", "src", -1}, {"far", "sink"}, "", {}}};
+  engine.Knows("appsrc", "<src");
+  engine.Knows("appsink", "sink");
+  engine.Knows("nvinfer", "sink|<src");
+  for (const char* const end : {"appsrc", "appsink"}) {
+    model::SignalInfo told;
+    told.name = "told";
+    engine.known[end].own_signals = {told};
+  }
+  model::CapsStructure card;
+  card.media = "video/x-raw";
+  card.features = {"memory:NVMM"};
+  engine.known["nvinfer"].pad_templates[1].structures = {card};
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto made = ship::CodeOf(engine, ends, language);
+    GPS_CHECK(std::holds_alternative<ship::Code>(made));
+    if (!std::holds_alternative<ship::Code>(made)) continue;
+    const ship::Code& code = std::get<ship::Code>(made);
+    GPS_CHECK_EQ(code.class_name, std::string("PicturePipeline"));
+    std::map<std::string, const ship::Door*> doors;
+    for (const ship::Door& door : code.doors) {
+      if (door.kind == ship::Door::Kind::kEvent) {
+        GPS_CHECK_EQ(door.name, std::string("on_objects"));  // none of theirs
+      }
+      if (door.kind == ship::Door::Kind::kPicture) doors[door.name] = &door;
+    }
+    const bool all = doors.contains("read_out") &&
+                     doors.contains("push_feed") && doors.contains("read_far");
+    GPS_CHECK(all);
+    if (!all) continue;
+    GPS_CHECK(doors["read_out"]->is_open && doors["push_feed"]->is_open);
+    GPS_CHECK(doors["read_out"]->element == "out" &&
+              doors["read_out"]->lines.first > 0);
+    // What stays on the card no program can read.
+    GPS_CHECK(!doors["read_far"]->is_open &&
+              Contains(doors["read_far"]->words, "nvvideoconvert"));
+  }
 
   std::puts("-- a file beside the pipeline is found beside the class");
   const os::TempFolder folder("gps-native");

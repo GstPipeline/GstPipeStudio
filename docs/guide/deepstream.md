@@ -110,6 +110,21 @@ Each thing has `label`, `id` (the same from picture to picture behind a tracker)
 and `details`, what further models say of it. `picture.camera` and `picture.time` say where and when. The C++ class has the same. The pipeline
 waits until your function returns, so give long work to another thread.
 
+### With the picture itself
+
+End the pipeline with `nvvideoconvert`, `video/x-raw,format=BGR` and an `appsink`, and call that one `eye`. The class then has `read_eye`:
+
+```python
+robot.start()
+for picture in iter(robot.read_eye, None):           # until it ends
+    image = picture.array()                          # numpy, yours: OpenCV can draw on it
+    for thing in picture.objects:                    # what was found on it, in its own pixels
+        cv2.putText(image, thing.label, (thing.left, thing.top), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0))
+```
+
+Give the `appsink` `drop=true` and `max-buffers=1`: a program that is slower than the camera then gets the newest picture and holds up
+nothing. Pictures that stay on the card no program can read. Check says where that is so, and one button brings them out.
+
 ### In the pipeline itself
 
 What has to happen on the picture, before it goes on, belongs into an [element of your own](own-element.md). It reads every object with a few

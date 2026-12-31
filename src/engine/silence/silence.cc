@@ -39,9 +39,13 @@ constexpr Question kNetwork{
 constexpr Question kDevice{
     " Is the device connected, and does no other program use it?",
     " Are the devices connected, and does no other program use them?"};
+constexpr Question kProgram{
+    " Your program gives the pictures there, and it does not run here.",
+    " Your program gives the pictures there, and it does not run here."};
 constexpr Question kNone{"", ""};
 
 Question QuestionFor(const Element& e, const model::FactoryEntry* factory) {
+  if (e.factory == "appsrc") return kProgram;
   // The address tells more than the class: rtmpsrc's class says "File".
   bool address = false;
   for (const auto& [name, value] : e.props) {

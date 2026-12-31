@@ -168,13 +168,10 @@ std::string EventText(const Event& e) {
 
 std::string PictureText(const Picture& p) {
   if (p.is_src) {
-    return "  // Waits for the next one; nullptr after the end. "
-           "gst_sample_unref() it.\n  GstSample* read_" +
-           p.name +
-           "() {\n    GstSample* sample = nullptr;\n"
-           "    g_signal_emit_by_name(element(" +
-           CppLiteral(p.element) +
-           "), \"pull-sample\", &sample);\n    return sample;\n  }\n";
+    return "  // Waits for the next one. Nothing: the end has come, or so many "
+           "seconds passed.\n  std::optional<Picture> read_" +
+           p.name + "(double seconds = -1) {\n    return read(" +
+           CppLiteral(p.element) + ", seconds);\n  }\n";
   }
   return "  // Gives it a copy of the bytes. The first time caps says what "
          "they "
@@ -203,6 +200,65 @@ std::string PictureText(const Picture& p) {
          "    g_signal_emit_by_name(element(" +
          CppLiteral(p.element) + "), \"end-of-stream\", &flow);\n  }\n";
 }
+
+const char* const kPicture =
+    R"cpp(  // A picture of the stream. It is your own copy: keep it as long as you like.
+  // BGR for OpenCV: cv::Mat(p.height, p.width, CV_8UC3, p.data.data(), p.stride)
+  struct Picture {
+    std::vector<unsigned char> data;
+    std::string format;       // "BGR"
+    int width = 0, height = 0;
+    std::size_t stride = 0;   // bytes from one row to the next
+    double time = -1;         // seconds of the stream; -1: it has none
+@OBJECTS@  };
+)cpp";
+
+const char* const kObjects =
+    R"cpp(    // What the models found on it, in its own pixels; empty before them.
+    std::vector<FoundObject> objects;
+)cpp";
+
+const char* const kRead = R"cpp(
+  std::optional<Picture> read(const char* name, double seconds) {
+    GstSample* sample = nullptr;
+    if (seconds < 0) {
+      g_signal_emit_by_name(element(name), "pull-sample", &sample);
+    } else {
+      g_signal_emit_by_name(element(name), "try-pull-sample",
+                            static_cast<guint64>(seconds * GST_SECOND), &sample);
+    }
+    if (!sample) return std::nullopt;
+    const std::unique_ptr<GstSample, void (*)(GstSample*)> held(sample, gst_sample_unref);
+    GstBuffer* buffer = gst_sample_get_buffer(sample);
+    GstCaps* caps = gst_sample_get_caps(sample);
+    if (!gst_caps_features_contains(gst_caps_get_features(caps, 0),
+                                    GST_CAPS_FEATURE_MEMORY_SYSTEM_MEMORY)) {
+      throw std::runtime_error(
+          "these pictures stay on the graphics card: put nvvideoconvert and "
+          "video/x-raw,format=BGR before this end of the pipeline");
+    }
+    Picture picture;
+    picture.data.resize(gst_buffer_get_size(buffer));
+    gst_buffer_extract(buffer, 0, picture.data.data(), picture.data.size());
+    const GstStructure* kind = gst_caps_get_structure(caps, 0);
+    if (const char* format = gst_structure_get_string(kind, "format")) {
+      picture.format = format;
+    }
+    gst_structure_get_int(kind, "width", &picture.width);
+    gst_structure_get_int(kind, "height", &picture.height);
+    if (picture.height > 0) picture.stride = picture.data.size() / picture.height;
+    if (GST_BUFFER_PTS_IS_VALID(buffer)) picture.time = GST_BUFFER_PTS(buffer) / 1e9;
+@FOUND@    return picture;
+  }
+)cpp";
+
+const char* const kLetGo = R"cpp(          if (std::string("appsink") ==
+              GST_OBJECT_NAME(gst_element_get_factory(sink))) {
+            // It lets the last picture it gave go only when it begins anew.
+            gst_element_set_state(sink, GST_STATE_READY);
+            gst_element_set_state(sink, GST_STATE_NULL);
+          }
+)cpp";
 
 const char* const kCameras =
     R"cpp(  // A camera joins while it plays: add_camera("door", "rtsp://...").
@@ -473,9 +529,10 @@ const char* const kListening = R"cpp(
     GstIterator* sinks = gst_bin_iterate_sinks(GST_BIN(pipeline_.get()));
     gst_iterator_foreach(
         sinks,
-        [](const GValue* sink, gpointer) {
-          gst_element_set_state(GST_ELEMENT(g_value_get_object(sink)), GST_STATE_NULL);
-        },
+        [](const GValue* item, gpointer) {
+          GstElement* sink = GST_ELEMENT(g_value_get_object(item));
+          gst_element_set_state(sink, GST_STATE_NULL);
+@LET_GO@        },
         nullptr);
     gst_iterator_free(sinks);
     gst_element_set_state(pipeline_.get(), GST_STATE_NULL);
@@ -518,8 +575,9 @@ std::string BesideText(const Outline& o) {
 }
 
 std::string HeaderText(const Outline& o) {
-  bool late = false;
+  bool late = false, takes = false;
   for (const Joint& j : o.joints) late = late || j.late >= 0;
+  for (const Picture& p : o.pictures) takes = takes || p.is_src;
   std::string t =
       "// A GStreamer pipeline as a C++ class. GstPipeStudio wrote it; it is "
       "yours to change.\n//\n//   " +
@@ -539,11 +597,12 @@ std::string HeaderText(const Outline& o) {
   t += "#include <condition_variable>\n#include <cstddef>\n#include "
        "<functional>\n";
   if (late || o.finding) t += "#include <list>\n";
-  t += "#include <map>\n#include <memory>\n#include <mutex>\n#include "
-       "<stdexcept>\n";
+  t += "#include <map>\n#include <memory>\n#include <mutex>\n";
+  if (takes) t += "#include <optional>\n";
+  t += "#include <stdexcept>\n";
   t += "#include <string>\n#include <thread>\n#include "
        "<utility>\n" +
-       std::string(o.finding || o.files ? "#include <vector>\n" : "") +
+       std::string(o.finding || o.files || takes ? "#include <vector>\n" : "") +
        "\nclass " + o.class_name + " {\n public:\n  " + o.class_name +
        "() {\n    gst_init(nullptr, nullptr);\n";
   if (o.own_elements) {
@@ -602,6 +661,9 @@ std::string HeaderText(const Outline& o) {
   }
   if (!o.pictures.empty()) {
     t += "  // ---- pictures\n\n";
+    if (takes) {
+      t += Filled(kPicture, "@OBJECTS@", o.finding ? kObjects : "") + "\n";
+    }
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
   t += Filled(Filled(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : ""),
@@ -612,7 +674,9 @@ std::string HeaderText(const Outline& o) {
                 "@CAMERAS@", CppLiteral(o.cameras->element));
   }
   if (o.files) t += BesideText(o);
-  t += found.reader + kListening;
+  t += found.reader;
+  if (takes) t += Filled(kRead, "@FOUND@", found.on_picture);
+  t += Filled(kListening, "@LET_GO@", takes ? kLetGo : "");
   if (late) t += "  std::list<Later> later_;\n";
   if (o.cameras) {
     t += "  int cameras_ = 0;  // on the listener's thread, then on stop()'s\n";

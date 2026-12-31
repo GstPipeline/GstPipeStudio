@@ -169,6 +169,9 @@ int main() {
   GPS_CHECK_EQ(asked("rtmpsrc", {{"location", "rtmp://10.0.0.7/a"}}), network);
   GPS_CHECK_EQ(asked("v4l2src", {}),
                " Is the device connected, and does no other program use it?");
+  GPS_CHECK_EQ(asked("appsrc", {}),
+               " Your program gives the pictures there, and it does not run "
+               "here.");
   GPS_CHECK_EQ(asked("filesrc", {{"location", "/tmp/pipe"}}), "");
   GPS_CHECK_EQ(asked("nvurisrcbin", {{"uri", "file:///tmp/a.mp4"}}), "");
 

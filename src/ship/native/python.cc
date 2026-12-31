@@ -148,11 +148,12 @@ std::string EventText(const Event& e) {
 std::string PictureText(const Picture& p) {
   if (p.is_src) {
     return "    def read_" + p.name +
-           "(self):\n"
-           "        \"\"\"Waits for the next one: a Gst.Sample, None after the "
-           "end. array() makes numpy of it.\"\"\"\n"
-           "        return self.element(" +
-           Quoted(p.element) + ").emit(\"pull-sample\")\n";
+           "(self, seconds=None):\n"
+           "        \"\"\"Waits for the next Picture. None: the end has come, "
+           "or "
+           "so many seconds passed.\"\"\"\n"
+           "        return self._read(" +
+           Quoted(p.element) + ", seconds)\n";
   }
   return "    def push_" + p.name +
          "(self, data, caps=None):\n"
@@ -239,18 +240,61 @@ const char* const kCountCameras = R"py(
         self.on_message("stream-remove", lambda camera: self._count(-1))
 )py";
 
-const char* const kArray = R"py(
+const char* const kPicture = R"py(
 
-def array(sample):
-    """A picture as numpy: height x width x colours, for RGB, BGR, RGBA, BGRx and GRAY8."""
-    import numpy
+class Picture:
+    """A picture of the stream. It is your own copy: keep it as long as you like."""
 
-    kind = sample.get_caps().get_structure(0)
-    width, height = kind.get_value("width"), kind.get_value("height")
-    colours = {"GRAY8": 1, "RGB": 3, "BGR": 3}.get(kind.get_value("format"), 4)
-    data = sample.get_buffer()
-    rows = numpy.frombuffer(data.extract_dup(0, data.get_size()), numpy.uint8)
-    return rows.reshape(height, -1)[:, : width * colours].reshape(height, width, colours)
+    def __init__(self, sample):
+        buffer, caps = sample.get_buffer(), sample.get_caps()
+        if not caps.get_features(0).contains("memory:SystemMemory"):
+            raise RuntimeError(
+                "these pictures stay on the graphics card: put nvvideoconvert and "
+                "video/x-raw,format=BGR before this end of the pipeline"
+            )
+        kind = caps.get_structure(0)
+        self.width, self.height = kind.get_value("width"), kind.get_value("height")
+        self.format = kind.get_value("format")  # "BGR"
+        self.caps = caps.to_string()  # all that GStreamer says of it
+        self.data = buffer.extract_dup(0, buffer.get_size())  # its bytes
+        timed = buffer.pts != Gst.CLOCK_TIME_NONE
+        self.time = buffer.pts / Gst.SECOND if timed else -1  # seconds of the stream
+@FOUND@
+    def array(self):
+        """It as numpy: height x width x colours, as OpenCV takes it, yours to draw on."""
+        import numpy
+
+        four = dict.fromkeys(("RGBA", "BGRA", "RGBx", "BGRx"), 4)
+        colours = {"GRAY8": 1, "RGB": 3, "BGR": 3, **four}.get(self.format)
+        if colours is None:
+            raise ValueError(
+                f"{self.format} is no row of colours: put videoconvert and "
+                "video/x-raw,format=BGR before this end of the pipeline"
+            )
+        rows = numpy.frombuffer(self.data, numpy.uint8).reshape(self.height, -1)
+        wide = rows[:, : self.width * colours]
+        return wide.reshape(self.height, self.width, colours).copy()
+)py";
+
+const char* const kRead = R"py(
+    def _read(self, name, seconds):
+        sink = self.element(name)
+        if seconds is None:
+            sample = sink.emit("pull-sample")
+        else:
+            sample = sink.emit("try-pull-sample", int(seconds * Gst.SECOND))
+        return Picture(sample) if sample else None
+)py";
+
+// An appsink of GStreamer 1.20 has the last picture it gave until then.
+const char* const kClose = R"py(
+
+def _close(sink):
+    sink.set_state(Gst.State.NULL)
+    if sink.get_factory().get_name() == "appsink":
+        # It lets the last picture it gave go only when it begins anew.
+        sink.set_state(Gst.State.READY)
+        sink.set_state(Gst.State.NULL)
 )py";
 
 const char* const kBeside = R"py(
@@ -305,7 +349,7 @@ const char* const kFace = R"py(    # ---- playing
         self._ended.set()
 @GO@        # A window holds its last picture until it is closed, and nvtracker waits,
         # as it stops, for each picture it has seen: the sinks go first.
-        self.pipeline.iterate_sinks().foreach(lambda sink: sink.set_state(Gst.State.NULL))
+        self.pipeline.iterate_sinks().foreach(@CLOSE@)
         self.pipeline.set_state(Gst.State.NULL)
         if self._error and not self._told:
             self._told = True
@@ -432,7 +476,7 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   if (o.finding) t += "import collections\nimport ctypes\n";
   const bool finds_door = o.cameras && o.cameras->door == engine::kFreeDoor;
   if (o.cameras) t += "import json\n";
-  if (o.own_elements || o.files) t += "import os\n";
+  if (o.own_elements || o.files || o.finding) t += "import os\n";
   if (finds_door) t += "import socket\n";
   t += "import threading\n";
   if (o.cameras) t += "import time\n";
@@ -447,7 +491,9 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
          "    os.path.join(os.path.dirname(os.path.abspath(__file__)), "
          "\"plugins\")\n)\n";
   }
-  t += found.before + "\n\nclass " + o.class_name +
+  t += found.before;
+  if (takes) t += Filled(kPicture, "@FOUND@", found.on_picture);
+  t += "\n\nclass " + o.class_name +
        ":\n    def __init__(self):\n        self.pipeline = "
        "Gst.Pipeline.new(" +
        Quoted(o.name) +
@@ -486,11 +532,15 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Filled(Filled(kFace, "@GO@",
-                     o.cameras ? "        self._let_cameras_go()\n" : ""),
-              "@DOOR@", finds_door ? "        self._find_door()\n" : "") +
-       "\n" + kMachinery + (late ? kLate : "") + kListening + kWrite +
-       (takes ? kArray : "") + (o.files ? BesideText(o) : "") + found.reader;
+  t +=
+      Filled(Filled(Filled(kFace, "@GO@",
+                           o.cameras ? "        self._let_cameras_go()\n" : ""),
+                    "@DOOR@", finds_door ? "        self._find_door()\n" : ""),
+             "@CLOSE@",
+             takes ? "_close" : "lambda sink: sink.set_state(Gst.State.NULL)") +
+      "\n" + kMachinery + (late ? kLate : "") + (takes ? kRead : "") +
+      kListening + kWrite + (takes ? kClose : "") +
+      (o.files ? BesideText(o) : "") + found.reader;
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +
        "()\n    pipeline.start()\n    try:\n        pipeline.wait()\n"
        "    except KeyboardInterrupt:\n        pass\n    finally:\n"

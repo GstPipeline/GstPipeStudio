@@ -24,6 +24,7 @@ struct FoundText {
   std::string member;  // the one it is asked with
   std::string
       reader;  // C++: among the private members; Python: after the class
+  std::string on_picture;  // where one the program reads is made
 };
 FoundText FoundInPython(const Finding& finding);
 FoundText FoundInCpp(const Finding& finding, const std::string& class_name);

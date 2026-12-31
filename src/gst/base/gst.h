@@ -29,9 +29,12 @@ std::vector<GstPad*> PadsOf(GstElement* element,
 // that is_only_around names are only on the way there.
 GstPad* PeerOf(GstPad* pad, bool (*is_only_around)(GstElement* bin));
 // The sinks, at any depth, are closed: always before a pipeline is stopped. A
-// window holds its last picture until then, and DeepStream's nvtracker waits,
-// as it stops, for each picture it has seen (measured with 6.4).
+// window holds its last picture until then, an appsink until it begins anew
+// (GStreamer 1.20), and DeepStream's nvtracker waits, as it stops, for each
+// picture it has seen (measured with 6.4).
 void CloseSinks(GstElement* pipeline);
+// The factory of GStreamer's own end for a program that takes the pictures.
+inline constexpr const char* kProgramsEnd = "appsink";
 // Reads a value text with the property's own spec where GStreamer can (arrays
 // and the like).
 bool Deserialize(GValue* value, const std::string& text, GParamSpec* spec);

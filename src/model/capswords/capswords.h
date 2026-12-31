@@ -42,6 +42,9 @@ std::string MediaWords(const std::string& type);
 // "GLMemory", "SystemMemory" (for uncompressed raw video/audio without another
 // memory feature), or "" for compressed/container/empty caps.
 std::string MemoryOf(const std::string& caps);
+// Whether such a memory is on a graphics card: a program that reads pictures
+// does not reach them there.
+bool IsOnCard(const std::string& memory);
 
 // What the caps' first structure says of one field: "high" for "profile"; ""
 // when it says nothing.

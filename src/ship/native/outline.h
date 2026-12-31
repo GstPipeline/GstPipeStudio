@@ -56,9 +56,13 @@ struct Message {  // what an element says it posts on the bus
   std::vector<std::string> fields;
 };
 
-struct Picture {  // an open pad: the program takes from it or gives to it
-  std::string name, element, pad;
-  bool is_src = false;
+// An end of the pipeline that is the program's: a pad left open, or a drawn
+// appsink or appsrc.
+struct Picture {
+  std::string name, element;  // the appsink or appsrc
+  std::string drawn;          // the box it is at
+  bool is_src = false;        // it comes out of the pipeline
+  bool on_card = false;       // and surely stays where no program reads it
 };
 
 struct Outline {
