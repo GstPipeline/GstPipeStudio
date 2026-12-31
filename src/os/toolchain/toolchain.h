@@ -58,9 +58,10 @@ BuildResult CheckSyntax(const CMakeBuild& what, const std::string& file,
                         const std::function<bool()>& stop);
 
 std::vector<Diagnostic> DiagnosticsOf(const std::string& output);
-// The last lines of the output, after a newline, when the build failed and no
-// diagnostic is an error: what CMake or the linker said. Otherwise "".
-std::string Unexplained(const BuildResult& result);
+// Why nothing was built, for a person: what to install, as a shell line, or
+// what went wrong, with the last lines of the output when no diagnostic is an
+// error. "" when it was built.
+std::string WhyFailed(const BuildResult& result);
 
 }  // namespace gps::os
 

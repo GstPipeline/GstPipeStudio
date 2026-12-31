@@ -200,11 +200,12 @@ std::vector<Diagnostic> DiagnosticsOf(const std::string& output) {
   return out;
 }
 
-std::string Unexplained(const BuildResult& result) {
-  const auto& all = result.diagnostics;
-  if ((result.end != BuildResult::End::kConfigureFailed &&
-       result.end != BuildResult::End::kCompileFailed) ||
-      std::any_of(all.begin(), all.end(), [](const Diagnostic& d) {
+namespace {
+
+// What CMake or the linker said last, after a newline; "" when the compiler
+// has told its errors one by one.
+std::string LastLinesOf(const BuildResult& result) {
+  if (std::ranges::any_of(result.diagnostics, [](const Diagnostic& d) {
         return d.severity == "error" || d.severity == "fatal error";
       })) {
     return "";
@@ -216,6 +217,28 @@ std::string Unexplained(const BuildResult& result) {
     at = text.rfind('\n', at - 1);
   }
   return text.substr(at);
+}
+
+}  // namespace
+
+std::string WhyFailed(const BuildResult& result) {
+  switch (result.end) {
+    case BuildResult::End::kOk:
+      return "";
+    case BuildResult::End::kMissingTool:
+      return std::string("This needs CMake, a C++ compiler and pkg-config.\n") +
+             kInstallTools;
+    case BuildResult::End::kMissingPackages:
+      return std::string("The GStreamer development packages are missing.\n") +
+             kInstallTools;
+    case BuildResult::End::kConfigureFailed:
+      return "CMake configuration failed." + LastLinesOf(result);
+    case BuildResult::End::kCompileFailed:
+      return "The compilation failed." + LastLinesOf(result);
+    case BuildResult::End::kStopped:
+      return "The build was stopped.";
+  }
+  return "";
 }
 
 namespace {

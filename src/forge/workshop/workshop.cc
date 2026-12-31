@@ -25,28 +25,6 @@
 namespace gps::forge {
 namespace {
 
-std::string FailureOf(os::BuildResult::End end) {
-  switch (end) {
-    case os::BuildResult::End::kOk:
-      return "";
-    case os::BuildResult::End::kMissingTool:
-      return std::string(
-                 "Custom plugins need CMake, a C++ compiler and "
-                 "pkg-config.\n") +
-             os::kInstallTools;
-    case os::BuildResult::End::kMissingPackages:
-      return std::string("The GStreamer development packages are missing.\n") +
-             os::kInstallTools;
-    case os::BuildResult::End::kConfigureFailed:
-      return "CMake configuration failed.";
-    case os::BuildResult::End::kCompileFailed:
-      return "Plugin compilation failed.";
-    case os::BuildResult::End::kStopped:
-      return "The build was stopped.";
-  }
-  return "";
-}
-
 const char* const kNoSource = "This plugin has no buildable source.";
 
 // What is known of a factory whose source is not: its definition is only shown.
@@ -469,7 +447,7 @@ wire::ElementReply Workshop::Analyze(const std::string& id,
   reply.source = element.source;
   reply.diagnostics =
       Located(element.spec, element.source, written, checked.diagnostics);
-  const std::string why = FailureOf(checked.end) + os::Unexplained(checked);
+  const std::string why = os::WhyFailed(checked);
   reply.status = why.empty() ? "ok" : "error";
   reply.message = why;
   return reply;
@@ -510,7 +488,7 @@ BuildReport Workshop::Build(const std::string& id,
   report.diagnostics =
       Located(element.spec, element.source,
               store_.Text(id, SourceFile(id)).value_or(""), made.diagnostics);
-  std::string why = FailureOf(made.end) + os::Unexplained(made);
+  std::string why = os::WhyFailed(made);
   if (made.end == os::BuildResult::End::kStopped) return failed(why);
   const std::string module = store_.ModuleHash(
       id);  // before it is loaded: what is verified is what may be installed

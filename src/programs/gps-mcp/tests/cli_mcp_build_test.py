@@ -26,7 +26,7 @@ def element(m, folder):
     m.tool("update_custom_plugin_code", id="tint", source=mine.replace("uint8_t* row", "nonsense* row"))
     bad = json.loads(m.no("build_custom_plugin", id="tint").removeprefix("build_custom_plugin: "))
     line = mine.split("\n").index(next(l for l in mine.split("\n") if "uint8_t* row" in l)) + 1
-    check(bad["status"] == "error" and bad["message"] == "Plugin compilation failed." and
+    check(bad["status"] == "error" and bad["message"] == "The compilation failed." and
           any(d["line"] == line and "nonsense" in d["message"] for d in bad["diagnostics"]), f"why not: {bad}")
     check("nosuch" in m.no("build_custom_plugin", id="nosuch"), "one that is not there")
 

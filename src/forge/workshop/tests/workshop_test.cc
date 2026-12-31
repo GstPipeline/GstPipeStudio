@@ -172,7 +172,7 @@ int main() {
 
   compiler("echo 'el.cpp:3:1: error: no'; exit 1\n");
   auto report = build();
-  GPS_CHECK(!report.ok && report.message == "Plugin compilation failed." &&
+  GPS_CHECK(!report.ok && report.message == "The compilation failed." &&
             report.diagnostics.size() == 1 && report.module.empty());
   Script(tools + "/cmake",
          "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do "
@@ -188,8 +188,8 @@ int main() {
       "The GStreamer development packages are missing.\nsudo apt install "));
   os::Remove(tools + "/pkg-config");
   GPS_CHECK(Contains(build().message,
-                     "Custom plugins need CMake, a C++ compiler and "
-                     "pkg-config.\nsudo apt install "));
+                     "This needs CMake, a C++ compiler and pkg-config.\n"
+                     "sudo apt install "));
   Script(tools + "/pkg-config", "");
   compiler(make);
 

@@ -289,7 +289,7 @@ with Pipeline('./libnamed.so') as pipe:
     packed(DEMO, "elsewhere", "out/elsewhere", GPS_PACKAGE_KIT_DIR="kit")  # from where it is started
     write("kit/module.h", "#error broken\n")
     code, r, _ = ship(demo, "again", out, GPS_PACKAGE_KIT_DIR=kit)
-    check(code == 1 and r["message"] == "Module compilation failed." and any("broken" in x["message"] and x["severity"] == "error" for x in r["diagnostics"]), f"broken: {r}")
+    check(code == 1 and r["message"] == "The compilation failed." and any("broken" in x["message"] and x["severity"] == "error" for x in r["diagnostics"]), f"broken: {r}")
     check_eq(content(out), before, "the folder is as it was")
 
     # ---- stopped
@@ -300,7 +300,7 @@ with Pipeline('./libnamed.so') as pipe:
     p.send_signal(signal.SIGINT)
     text = p.communicate(timeout=20)[0]
     r = json.loads(text)
-    check_eq((p.returncode, r["status"], r["message"]), (1, "error", "The packaging was stopped."), "SIGINT")
+    check_eq((p.returncode, r["status"], r["message"]), (1, "error", "The build was stopped."), "SIGINT")
     check_eq(content(out), before, "stopped: the folder is as it was")
     check_eq(os.listdir(os.path.join(tmp, "t")), [], "nothing is left in TMPDIR")
 

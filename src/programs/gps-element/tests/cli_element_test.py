@@ -151,7 +151,7 @@ def building(tmp, env):
     # a source that does not compile: its place is told, and the installed module goes on working
     good = open(source).read()
     write(source, good + "#error on purpose\n")
-    d = refused("Plugin compilation failed.", "build", id)
+    d = refused("The compilation failed.", "build", id)
     lines = good.count("\n") + 1
     check(any(x["file"] == source and x["line"] == lines and "on purpose" in x["message"] and "error" in x["severity"] for x in d["diagnostics"]), f"diagnostics: {d}")
     check(d["id"] == id and not d["module"] and state(id) == "failed old", f"not built: {d} {state(id)}")

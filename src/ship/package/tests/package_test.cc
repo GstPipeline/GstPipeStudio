@@ -393,7 +393,7 @@ int main() {
   // the toolchain
   compiler("echo 'demo.cpp:3:1: error: no'; exit 1\n");
   Outcome o = pack();
-  GPS_CHECK(!o.package && o.message == "Module compilation failed." &&
+  GPS_CHECK(!o.package && o.message == "The compilation failed." &&
             o.diagnostics.size() == 1 && !os::Exists(out));
   Script(tools + "/cmake", "exit 1\n");
   GPS_CHECK(Contains(why_not(), "CMake configuration failed.\n$ "));
@@ -402,14 +402,13 @@ int main() {
       why_not(),
       "The GStreamer development packages are missing.\nsudo apt install "));
   os::Remove(tools + "/pkg-config");
-  GPS_CHECK(
-      Contains(why_not(),
-               "Packaging needs CMake, a C++ compiler and pkg-config.\nsudo "
-               "apt install "));
+  GPS_CHECK(Contains(why_not(),
+                     "This needs CMake, a C++ compiler and pkg-config.\nsudo "
+                     "apt install "));
   Script(tools + "/pkg-config", "");
   compiler(make);
   GPS_CHECK_EQ(package(catalog, order, places, {}, [] { return true; }).message,
-               std::string("The packaging was stopped."));
+               std::string("The build was stopped."));
 
   // the library
   catalog.plugin = "";
@@ -423,7 +422,7 @@ int main() {
   catalog.while_loading = [&](const std::string&) { asked = true; };
   GPS_CHECK_EQ(
       package(catalog, order, places, {}, [&] { return asked; }).message,
-      std::string("The packaging was stopped."));
+      std::string("The build was stopped."));
   GPS_CHECK(!os::Exists(out));
 
   // a package: what is in it, what it says, what was compiled

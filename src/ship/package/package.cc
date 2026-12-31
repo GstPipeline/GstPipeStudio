@@ -227,28 +227,6 @@ std::optional<std::string> Publish(const std::string& staged,
   return std::nullopt;
 }
 
-std::string Failure(os::BuildResult::End end) {
-  using End = os::BuildResult::End;
-  switch (end) {
-    case End::kOk:
-      return "";
-    case End::kMissingTool:
-      return std::string(
-                 "Packaging needs CMake, a C++ compiler and pkg-config.\n") +
-             os::kInstallTools;
-    case End::kMissingPackages:
-      return std::string("The GStreamer development packages are missing.\n") +
-             os::kInstallTools;
-    case End::kConfigureFailed:
-      return "CMake configuration failed.";
-    case End::kCompileFailed:
-      return "Module compilation failed.";
-    case End::kStopped:
-      return "The packaging was stopped.";
-  }
-  return "";
-}
-
 // The module's source and its CMake project, in folder.
 std::optional<std::string> WriteSources(const std::string& folder,
                                         const Manifest& m,
@@ -412,7 +390,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
       line, stop);
   out.diagnostics = built.diagnostics;
   if (built.end != os::BuildResult::End::kOk) {
-    return failed(Failure(built.end) + os::Unexplained(built));
+    return failed(os::WhyFailed(built));
   }
   files.push_back({made + "/" + library,
                    library});  // the last one: who sees it sees all it needs
@@ -428,7 +406,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                   ".");
   }
 
-  if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
+  if (stop && stop()) {
+    return failed(os::WhyFailed({os::BuildResult::End::kStopped, {}, {}}));
+  }
   const doc::Shareable shown = doc::WithoutPrivate(order.plan);
   const PackageDependencies deps = DependenciesOf(catalog, order, manifest);
   std::vector<std::string> relative = {
