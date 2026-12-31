@@ -1660,6 +1660,45 @@ void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
   GPS_CHECK(w.close() && prompt.saves.empty());
 }
 
+// Each file the program is started with: in a tab, whatever it is.
+void StartedWith(gps::testing::FakeEngine& engine, Window::Folders folders,
+                 const std::function<gps::doc::Readiness()>& check,
+                 Written& prompt, const std::string& folder) {
+  std::puts("-- started with a pipeline, a program and a video");
+  folders.backups = folder + "/started";
+  const std::string file = folder + "/started.conf";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      file, "[gstpipestudio]\nversion=1\n\n[element:k]\nfactory=fakesink\n"));
+  const std::string app = folder + "/started.py";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      app, "Gst.parse_launch(\"videotestsrc ! fakesink\")\n"));
+  const auto import = engine.on_import;
+  std::string read;
+  engine.on_import = [&read](const std::string& text)
+      -> std::variant<model::Imported, std::string> {
+    read = text;
+    model::Imported imported;
+    imported.plan.elements = {{"s", "fakesink", {}, {}}};
+    return imported;
+  };
+  {
+    Window w(engine, folders, check, &prompt);
+    w.show();
+    w.Take({file, app, "/v/street.mp4"});
+    GPS_CHECK(w.tabs().count() == 1 && Doc(w).elements().size() == 1);
+    w.Start();  // the others need GStreamer
+    GPS_CHECK(Settled(w));
+    GPS_CHECK_EQ(w.tabs().count(), 3);
+    GPS_CHECK(Contains(read, "videotestsrc ! fakesink"));
+    GPS_CHECK(Doc(w).elements().size() == 1 &&
+              Doc(w).elements()[0].props.at("uri") == "file:///v/street.mp4");
+    for (int i = 0; i < 2; ++i) prompt.saves.push_back(SaveAnswer::kDontSave);
+    w.action(Command::kQuit)->trigger();
+  }
+  prompt.saves.clear();
+  engine.on_import = import;
+}
+
 // A file or a link from somewhere else starts nothing before Check is pressed.
 void FromElsewhere(gps::testing::FakeEngine& engine, Window::Folders folders,
                    const std::function<gps::doc::Readiness()>& check,
@@ -1950,6 +1989,8 @@ int main(int argc, char** argv) {
               check, prompt);
   FromElsewhere(engine, {{library}, {}, elements, ""}, check, prompt,
                 folder.path());
+  StartedWith(engine, {{library}, {}, elements, ""}, check, prompt,
+              folder.path());
 
   std::puts("-- View > AI Activity: what the helpers did");
   w.action(Command::kActivity)->trigger();

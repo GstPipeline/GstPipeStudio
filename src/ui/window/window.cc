@@ -245,6 +245,31 @@ void Window::Start() {
                     library_.Refresh();  // what was asked before it was ready
                     ReadElements();
                     for (Document* d : Documents()) d->Opened();
+                    TakeGiven();
+                  });
+}
+
+void Window::Take(const std::vector<std::string>& files) {
+  for (const std::string& file : files) {
+    if (doc::NamesPipeline(file)) {
+      Open(file);
+    } else {
+      given_.push_back(file);
+    }
+  }
+  if (ready_.ready) TakeGiven();
+}
+
+void Window::TakeGiven() {
+  if (given_.empty()) return;
+  Busy(+1);
+  // The first question for the elements takes a while.
+  background_.Run([this] { (void)library_.Factories(); },
+                  [this] {
+                    Busy(-1);
+                    for (const std::string& file : std::exchange(given_, {})) {
+                      Target().TakeFiles({file});
+                    }
                   });
 }
 

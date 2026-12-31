@@ -1,6 +1,5 @@
 // main.cc – gstpipestudio: the studio's window, one pipeline at work.
-//   gstpipestudio [<pipeline.conf> ... | --example] [--gst-* ...] [Qt's
-//   options]
+//   gstpipestudio [<file> ... | --example] [--gst-* ...] [Qt's options]
 // The window opens even when GStreamer cannot start: it says why, and Retry
 // tries again. Exit: 0, 2 usage. It reads arguments and wires the modules; it
 // holds no rule.
@@ -42,9 +41,10 @@ namespace gst = gps::gst;
 namespace os = gps::os;
 
 const char* const kUsage =
-    "Usage: gstpipestudio [<pipeline.conf> ...]\n\n"
+    "Usage: gstpipestudio [<file> ...]\n\n"
     "The window: build a GStreamer pipeline, see what does not fit, play it.\n"
-    "Each file opens in a tab.\n\n"
+    "Each file opens in a tab: a pipeline, a Python or C++ program that holds\n"
+    "one, a video, or a model (.onnx).\n\n"
     "  --example    Choose one of the pipelines that come with it\n"
     "  -h, --help   This text\n"
     "  --version    Which version this is\n";
@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
   if (ours) qunsetenv(kTheme);
   QApplication::setWindowIcon(
       QIcon::fromTheme("gstpipestudio", gps::qtui::Mark()));
-  std::vector<std::string> paths;
+  std::vector<std::string> files;
   bool example = false;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
                    kUsage);
       return 2;
     }
-    paths.push_back(a);
+    files.push_back(os::AbsolutePath(a));
   }
 
   const os::Places places = os::places();
@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
                    [&settings](bool on) { settings.setValue("ai", on); });
   window.show();
   window.Start();
-  for (const std::string& path : paths) window.Open(os::AbsolutePath(path));
+  window.Take(files);
   if (example) window.action(gps::commands::Command::kExample)->trigger();
   return QApplication::exec();
 }

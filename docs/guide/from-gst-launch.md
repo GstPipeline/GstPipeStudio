@@ -20,8 +20,9 @@ your browser. What you type stays there.
 
 ## Your Python or C++ code
 
-A program that hands its pipeline to `parse_launch` holds it as a string. Copy those lines, or the whole file, and press **Ctrl+V**; or drop
-the file on the window. The string is put together as your program does it, over several lines and with the comments left out.
+A program that hands its pipeline to `parse_launch` holds it as a string. Copy those lines, or the whole file, and press **Ctrl+V**; drop
+the file on the window; or start with it: `gstpipestudio road.py`. The string is put together as your program does it, over several lines and
+with the comments left out.
 
 ```python
 PIPELINE = """

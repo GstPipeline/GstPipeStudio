@@ -91,6 +91,9 @@ class Window : public QMainWindow {
   // In its tab if it is open; else in the current tab when that is untouched,
   // or in a new one.
   void Open(const std::string& path);
+  // What the program was started with, each in a tab. A pipeline opens at once;
+  // the rest waits for GStreamer, and is then taken as if dropped on its tab.
+  void Take(const std::vector<std::string>& files);
   // The scheme View > Theme shows as chosen; it puts nothing on (the program
   // applied it).
   void ShowScheme(qtui::Scheme scheme) { menus_->ShowScheme(scheme); }
@@ -166,6 +169,7 @@ class Window : public QMainWindow {
   void OpenSettings();
   void Describe(doc::SupportInfo& info) const;  // for a report
   void Busy(int change);
+  void TakeGiven();
   void ShowAi(const std::string& who, const std::string& what);
   void Say(const std::string& text);  // in the strip, for a while
   // A part that is off for a moment has the keyboard again after it.
@@ -183,7 +187,8 @@ class Window : public QMainWindow {
   qtui::Prompt* prompt_;
   doc::Readiness ready_;
   bool asking_ready_ = false;
-  int turned_ = 0;  // of the wheel with Ctrl, not yet a notch
+  std::vector<std::string> given_;  // Take's, while GStreamer is not ready
+  int turned_ = 0;                  // of the wheel with Ctrl, not yet a notch
   int busy_ = 0;
   std::vector<std::string> recent_;  // the last one first
   QPointer<QWidget> had_keyboard_;   // in a part that is off now
