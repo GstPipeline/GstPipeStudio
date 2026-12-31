@@ -88,6 +88,10 @@ def main():
         for args in (["--output", "a.conf", "videotestsrc", "!", "fakesink"], ["videotestsrc", "!", "--output", "a.conf", "fakesink"]):
             code, d = tool("gps-import", *args)
             check(code == 2 and d["error"].endswith(": gps-import --output a.conf 'videotestsrc ! fakesink'"), f"{args}: {code} {d}")
+        for args in (["videotestsrc ! fakesink", "a b.conf"], ["a b.conf", "videotestsrc ! fakesink"]):  # as with cp
+            code, d = tool("gps-import", *args)
+            check(code == 2 and d["error"] == "Say the file to write behind --output: gps-import --output 'a b.conf' "
+                  "'videotestsrc ! fakesink'", f"{args}: {code} {d}")
         # The command it offers is typed into the same shell, and gives what was meant.
         def typed(command):
             p = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60, cwd=tmp,

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -66,17 +67,27 @@ const char* const kUsage =
     "gps-import --output <pipeline.conf> [--probe-ms N] "
     "\"<pipeline description>\"";
 
-// A shell hands on "a ! b" without its quotes as three words. The command that
-// means what they would to gst-launch-1.0.
-std::string Unquoted(const std::string& path, std::int64_t probe_ms,
-                     const std::vector<std::string>& words) {
+// The command that does what was meant with more than the pipeline's one word.
+std::string Meant(std::string path, std::int64_t probe_ms,
+                  std::vector<std::string> words) {
+  std::string why = "Put the pipeline in quotes, so that all of it arrives";
+  if (words.size() == 2 && path.empty()) {
+    if (words[0].ends_with(".conf")) std::swap(words[0], words[1]);
+    if (words[1].ends_with(".conf")) {
+      why = "Say the file to write behind --output";
+      path = words[1];
+      words.pop_back();
+    }
+  }
+  // A shell hands on "a ! b" without its quotes as three words: what they
+  // would mean to gst-launch-1.0.
   std::string typed;
   for (const std::string& word : words) typed += os::InShell(word) + " ";
-  return "Put the pipeline in quotes, so that all of it arrives: gps-import "
-         "--output " +
+  return why + ": gps-import --output " +
          os::InShell(path.empty() ? "pipeline.conf" : path) +
          (probe_ms > 0 ? " --probe-ms " + std::to_string(probe_ms) : "") + " " +
-         os::InShell(doc::NormalizeLaunch(typed));
+         os::InShell(words.size() == 1 ? words[0]
+                                       : doc::NormalizeLaunch(typed));
 }
 
 // To a person in words alone: in JSON a command cannot be copied.
@@ -116,7 +127,7 @@ int main(int argc, char** argv) {
       return Usage(out, kUsage);
     }
   }
-  if (words.size() > 1) return Usage(out, Unquoted(path, probe_ms, words));
+  if (words.size() > 1) return Usage(out, Meant(path, probe_ms, words));
   if (path.empty() || words.empty()) return Usage(out, kUsage);
   const std::string& description = words.front();
 
