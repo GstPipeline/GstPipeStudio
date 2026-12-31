@@ -42,12 +42,58 @@ int main() {
   GPS_CHECK(!gps::os::WriteFileAtomic(cfg,
                                       "[property]\n"
                                       "onnx-file=model.onnx\n"
-                                      "model-engine-file=model_b1.engine\n"
+                                      "network-mode=1\n"
+                                      "model-engine-file="
+                                      "model.onnx_b1_gpu0_int8.engine\n"
                                       "labelfile-path=labels.txt\n"));
   found = CheckDeepStream(p);
   GPS_CHECK_EQ(found.size(), 1U);
-  GPS_CHECK(!found[0].is_error && Contains(found[0].message, "takes minutes") &&
-            Contains(found[0].message, "model_b1.engine"));
+  GPS_CHECK(!found[0].is_error && Contains(found[0].message, "first start") &&
+            Contains(found[0].message, "model.onnx_b1_gpu0_int8.engine") &&
+            found[0].settings.empty());
+
+  std::puts("-- the model itself, where its settings belong");
+  p.elements[0].props["config-file-path"] = onnx;
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && found[0].is_error &&
+            Contains(found[0].message, "gps-model " + onnx));
+  p.elements[0].props["config-file-path"] = cfg;
+
+  std::puts("-- an engine under a name DeepStream never writes, or none named");
+  p.elements[0].props["batch-size"] = "4";  // over the file's
+  found = CheckDeepStream(p);
+  GPS_CHECK_EQ(found.size(), 1U);
+  GPS_CHECK(!found[0].is_error && Contains(found[0].message, "Every start"));
+  const std::vector<gps::engine::Setting> cure{
+      {"model-engine-file", onnx + "_b4_gpu0_int8.engine"}};
+  GPS_CHECK(found[0].settings == cure);
+  p.elements[0].props["model-engine-file"] = cure[0].value;
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "first start"));
+  p.elements[0].props.erase("model-engine-file");
+  GPS_CHECK(
+      !gps::os::WriteFileAtomic(cfg, "[property]\nonnx-file=model.onnx\n"));
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "is not set") &&
+            found[0].settings[0].value == onnx + "_b4_gpu0_fp32.engine");
+
+  std::puts("-- the engine of a model that has changed since");
+  const std::string engine = onnx + "_b4_gpu0_fp32.engine";
+  p.elements[0].props["model-engine-file"] = engine;
+  GPS_CHECK(!gps::os::WriteFileAtomic(engine, "ready"));
+  GPS_CHECK(CheckDeepStream(p).empty());
+  gps::os::SetWrittenAt(engine, gps::os::WrittenAt(onnx) - 60);
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            Contains(found[0].message, "model.onnx is newer than"));
+  p.elements[0].props.erase("model-engine-file");
+  p.elements[0].props.erase("batch-size");
+  // A model in a folder that is not one's own, as DeepStream's samples are.
+  GPS_CHECK(
+      !gps::os::WriteFileAtomic(cfg, "[property]\nonnx-file=/etc/hostname\n"));
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            Contains(found[0].message, "to a folder of yours"));
 
   std::puts("-- missing both engine and source model is an error");
   GPS_CHECK(!gps::os::WriteFileAtomic(cfg,

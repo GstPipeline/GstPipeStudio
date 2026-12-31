@@ -30,6 +30,7 @@ enum class Command {
   kNewElement,    // a custom element (forge.workshop), opened in its studio
   kOpenElement,   // one of them, in its studio
   kBuildElement,  // one of them, built and installed
+  kOwnModel,      // a detector of one's own (detector.fitting) for nvinfer
   kQuit,
   kUndo,
   kRedo,

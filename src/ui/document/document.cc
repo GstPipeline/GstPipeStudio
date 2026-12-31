@@ -19,6 +19,8 @@
 #include <QWidget>
 
 #include "commands/commands.h"
+#include "detector/fitting/fitting.h"
+#include "detector/nvinfer/nvinfer.h"
 #include "doc/arrangement/arrangement.h"
 #include "doc/backups/backups.h"
 #include "doc/diagram/diagram.h"
@@ -33,6 +35,7 @@
 #include "forge/trial/trial.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "qtui/dragged/dragged.h"
@@ -46,6 +49,7 @@
 #include "ui/fileflow/fileflow.h"
 #include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
+#include "ui/modelflow/modelflow.h"
 #include "ui/panes/codepane.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
@@ -108,22 +112,25 @@ Document::Document(Shared shared)
                  disk_->Look();
                  emit Said("Not saved: another program changed the file.");
                }}),
-      edits_(session_, library_, prompt_, background_, *canvas_,
-             {.busy = [this](int change) { Busy(change); },
-              .say = [this](const std::string& text) { emit Said(text); },
-              .changed = [this] { Changed(); },
-              .selected =
-                  [this] {
-                    ShowSelection();
-                    emit StateChanged();
-                  },
-              .running = [this] { return runs_.running(); },
-              .pasted =
-                  [this](const std::string& text) {
-                    const bool takes = FileFlow::Takes(text);
-                    if (takes) emit Pasted(text);
-                    return takes;
-                  }}),
+      edits_(
+          session_, library_, prompt_, background_, *canvas_,
+          {.busy = [this](int change) { Busy(change); },
+           .say = [this](const std::string& text) { emit Said(text); },
+           .changed = [this] { Changed(); },
+           .selected =
+               [this] {
+                 ShowSelection();
+                 emit StateChanged();
+               },
+           .running = [this] { return runs_.running(); },
+           .pasted =
+               [this](const std::string& text) {
+                 const bool takes = FileFlow::Takes(text);
+                 if (takes) emit Pasted(text);
+                 return takes;
+               },
+           .model = [this](const std::string& onnx,
+                           const std::string& box) { BringModel(onnx, box); }}),
       runs_(session_, library_, background_,
             {*problems_, *log_, *live_, *canvas_},
             std::move(shared.engine_ready), [this] { return busy_ > 0; }),
@@ -131,6 +138,13 @@ Document::Document(Shared shared)
                shared.packaging,
                {.busy = [this](int change) { Busy(change); },
                 .say = [this](const std::string& text) { emit Said(text); }}),
+      models_(
+          [this](const detector::Request& request, const auto& say,
+                 const auto& stop) {
+            return detector::Fit(library_, request, say, stop);
+          },
+          prompt_, background_, this,
+          [this](const ModelFlow::Use& use) { Take(use); }),
       codes_(session_, library_, background_, *code_,
              std::move(shared.packaging.plugins)),
       shares_(session_, prompt_, std::move(shared.home),
@@ -247,6 +261,8 @@ void Document::Connect() {
   });
   connect(&stage_->begin(), &BeginPage::ExampleWanted, this,
           [this] { emit ExampleWanted(); });
+  connect(&stage_->begin(), &BeginPage::ModelWanted, this,
+          [this] { Do(Command::kOwnModel); });
   connect(&stage_->begin(), &BeginPage::OwnWanted, this,
           [this] { emit OwnWanted(); });
   connect(&stage_->begin(), &BeginPage::OpenWanted, this,
@@ -333,6 +349,30 @@ void Document::OpenTemplate(const std::string& box) {
   }
 }
 
+void Document::BringModel(const std::string& onnx, std::string box) {
+  if (const auto why = detector::WhyNotHere()) {
+    prompt_.ShowError(*why);
+    return;
+  }
+  std::string video;
+  const auto plan = session_.Plan();
+  if (const auto* p = std::get_if<model::Plan>(&plan)) {
+    video = detector::VideoOf(*p);
+    if (box.empty()) box = detector::WithoutModel(*p);
+  }
+  models_.Begin(onnx, box, video);
+}
+
+void Document::Take(const ModelFlow::Use& use) {
+  if (use.box.empty() || session_.graph().Find(use.box) == nullptr) {
+    emit Pasted(detector::PipelineOf(use.settings, use.video));
+    return;
+  }
+  edits_.Mend(
+      doc::SetTo{use.box, {{detector::kSettingsProperty, use.settings}}},
+      [] {});
+}
+
 void Document::Do(Command command) {
   switch (command) {
     case Command::kSave:
@@ -346,6 +386,9 @@ void Document::Do(Command command) {
       break;
     case Command::kExport:
       exports_.Export();
+      break;
+    case Command::kOwnModel:
+      BringModel("", "");
       break;
     case Command::kFind:
       stage_->find().Open();
@@ -516,6 +559,7 @@ std::optional<std::string> Document::OfferOf(const std::string& box,
 
 void Document::End() {
   exports_.Cancel();
+  models_.Cancel();
   files_.Cancel();
   runs_.EndNow();
 }

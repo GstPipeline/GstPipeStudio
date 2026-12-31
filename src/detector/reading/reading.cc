@@ -1,0 +1,280 @@
+// reading.cc – see reading.h.
+// SPDX-License-Identifier: MIT
+#include "detector/reading/reading.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace gps::detector {
+namespace {
+
+constexpr double kNearlyAll = 0.99, kMost = 0.9;
+constexpr double kParts = 2;       // a part of the picture is hardly more
+constexpr int kOnePerSpot = 1000;  // a model that looks at every spot of the
+                                   // picture gives more things than this
+constexpr double kSame = 0.45;     // how much two boxes of one thing share
+
+// A tensor as things with some numbers each.
+struct Table {
+  Place place;
+  int things = 0, numbers = 0;
+};
+
+const Tensor* Find(const Answer& answer, const std::string& name) {
+  const auto it = std::ranges::find(answer, name, &Tensor::name);
+  return it == answer.end() ? nullptr : &*it;
+}
+
+float At(const Tensor& tensor, const Place& place, int thing, int number) {
+  return tensor.values[static_cast<std::size_t>(
+      place.first + thing * place.thing + number * place.number)];
+}
+
+// Both ways round: things after things, or the first numbers of all, then the
+// second ones.
+std::vector<Table> TablesOf(const Tensor& tensor) {
+  std::vector<int> dims = tensor.dims;
+  std::erase(dims, 1);
+  const auto size = static_cast<int>(tensor.values.size());
+  if (dims.size() == 1) {
+    return {{{tensor.name, 0, 1, 1}, size, 1},
+            {{tensor.name, 0, size, 1}, 1, size}};
+  }
+  if (dims.size() != 2) return {};
+  return {{{tensor.name, 0, dims[1], 1}, dims[0], dims[1]},
+          {{tensor.name, 0, 1, dims[1]}, dims[1], dims[0]}};
+}
+
+Place From(Place place, int number) {
+  place.first += number * place.number;
+  return place;
+}
+
+// Every way to read the shapes, the one that says most first.
+std::vector<Reading> ByShape(const Answer& answer, int classes) {
+  std::vector<Table> tables;
+  for (const Tensor& t : answer) {
+    for (Table& table : TablesOf(t)) tables.push_back(std::move(table));
+  }
+  std::vector<Reading> all;
+  const auto add = [&](int things, const Place& box, const Place& scores,
+                       std::optional<Place> any, std::optional<Place> which) {
+    Reading r;
+    r.things = things;
+    r.classes = classes;
+    r.box = box;
+    r.scores = scores;
+    r.any = std::move(any);
+    r.which = std::move(which);
+    all.push_back(r);
+  };
+  for (const Table& t : tables) {  // all in one
+    if (t.numbers == 6) {
+      add(t.things, t.place, From(t.place, 4), {}, From(t.place, 5));
+    }
+  }
+  for (const Table& box : tables) {  // each for itself
+    if (box.numbers != 4) continue;
+    for (const Table& scores : tables) {
+      if (scores.things != box.things ||
+          scores.place.tensor == box.place.tensor) {
+        continue;
+      }
+      for (const Table& which : tables) {
+        if (scores.numbers == 1 && which.numbers == 1 &&
+            which.things == box.things &&
+            which.place.tensor != scores.place.tensor) {
+          add(box.things, box.place, scores.place, {}, which.place);
+        }
+      }
+      if (scores.numbers == classes) {
+        add(box.things, box.place, scores.place, {}, {});
+      }
+    }
+  }
+  for (const Table& t : tables) {
+    if (t.numbers == 4 + classes) {
+      add(t.things, t.place, From(t.place, 4), {}, {});
+    } else if (t.numbers == 5 + classes) {
+      add(t.things, t.place, From(t.place, 5), From(t.place, 4), {});
+    }
+  }
+  return all;
+}
+
+// For how many of its numbers something holds, 0 to 1; a row of zeros stands
+// for nothing and is passed over.
+template <class Holds>
+double Share(const std::vector<Answer>& answers, const Reading& r,
+             const Holds& holds) {
+  double all = 0, good = 0;
+  for (const Answer& answer : answers) {
+    const Tensor* boxes = Find(answer, r.box.tensor);
+    if (boxes == nullptr) return 0;
+    for (int t = 0; t < r.things; ++t) {
+      const float b[] = {At(*boxes, r.box, t, 0), At(*boxes, r.box, t, 1),
+                         At(*boxes, r.box, t, 2), At(*boxes, r.box, t, 3)};
+      if (b[0] == 0 && b[1] == 0 && b[2] == 0 && b[3] == 0) continue;
+      ++all;
+      if (holds(answer, t, b)) ++good;
+    }
+  }
+  return all > 0 ? good / all : 0;
+}
+
+double Sigmoid(double x) { return 1 / (1 + std::exp(-x)); }
+
+// Four numbers as a box in pixels.
+Thing BoxOf(const float* b, const Reading& r, Size picture) {
+  Thing t;
+  t.left = r.corners ? b[0] : b[0] - b[2] / 2;
+  t.top = r.corners ? b[1] : b[1] - b[3] / 2;
+  t.width = r.corners ? b[2] - b[0] : b[2];
+  t.height = r.corners ? b[3] - b[1] : b[3];
+  if (r.relative) {
+    t.left *= picture.width;
+    t.width *= picture.width;
+    t.top *= picture.height;
+    t.height *= picture.height;
+  }
+  return t;
+}
+
+// Whether the numbers are what the shapes promised; what they mean is then
+// known too.
+bool Settled(const std::vector<Answer>& answers, Size picture, Reading& r) {
+  if (r.which) {
+    const double whole = Share(
+        answers, r, [&r](const Answer& answer, int t, const float* /*box*/) {
+          const Tensor* which = Find(answer, r.which->tensor);
+          const float c = which ? At(*which, *r.which, t, 0) : -1;
+          return c >= 0 && c < static_cast<float>(r.classes) &&
+                 c == std::floor(c);
+        });
+    if (whole < kNearlyAll) return false;
+  }
+  r.corners = Share(answers, r, [](const Answer&, int, const float* b) {
+                return b[2] >= b[0] && b[3] >= b[1];
+              }) >= kNearlyAll;
+  r.relative = Share(answers, r, [](const Answer&, int, const float* b) {
+                 return std::all_of(
+                     b, b + 4, [](float n) { return std::abs(n) <= kParts; });
+               }) >= kNearlyAll;
+  const auto in_picture = [&](const Answer&, int, const float* b) {
+    const Thing box = BoxOf(b, r, picture);
+    const double x = box.left + box.width / 2, y = box.top + box.height / 2;
+    return box.width > 0 && box.height > 0 && x >= -picture.width * 0.1 &&
+           x <= picture.width * 1.1 && y >= -picture.height * 0.1 &&
+           y <= picture.height * 1.1;
+  };
+  if (Share(answers, r, in_picture) < kMost) return false;
+  r.raw = Share(answers, r, [&r](const Answer& answer, int t, const float*) {
+            const Tensor* scores = Find(answer, r.scores.tensor);
+            const int each = r.which ? 1 : r.classes;
+            for (int c = 0; scores != nullptr && c < each; ++c) {
+              const float s = At(*scores, r.scores, t, c);
+              if (s < 0 || s > 1) return false;
+            }
+            return true;
+          }) < 1;
+  r.repeated = r.things > kOnePerSpot;
+  return true;
+}
+
+double Shared(const Thing& a, const Thing& b) {
+  const double w =
+      std::min(a.left + a.width, b.left + b.width) - std::max(a.left, b.left);
+  const double h =
+      std::min(a.top + a.height, b.top + b.height) - std::max(a.top, b.top);
+  if (w <= 0 || h <= 0) return 0;
+  return w * h / (a.width * a.height + b.width * b.height - w * h);
+}
+
+std::string ShapeOf(const Tensor& tensor) {
+  std::string dims;
+  for (const int d : tensor.dims) {
+    dims += (dims.empty() ? "" : " × ") + std::to_string(d);
+  }
+  return tensor.name + " (" + dims + ")";
+}
+
+}  // namespace
+
+std::variant<Reading, std::string> ReadingOf(const std::vector<Answer>& answers,
+                                             int classes, Size picture) {
+  if (answers.empty()) return "The model gave nothing";
+  for (Reading& r : ByShape(answers.front(), classes)) {
+    if (Settled(answers, picture, r)) return r;
+  }
+  std::string gives;
+  for (const Tensor& t : answers.front()) {
+    gives += (gives.empty() ? "" : ", ") + ShapeOf(t);
+  }
+  return "No boxes with " + std::to_string(classes) +
+         " classes can be read in what it gives: " + gives;
+}
+
+std::vector<Thing> ThingsIn(const Answer& answer, const Reading& r,
+                            Size picture, double least_score) {
+  const Tensor* boxes = Find(answer, r.box.tensor);
+  const Tensor* scores = Find(answer, r.scores.tensor);
+  const Tensor* any = r.any ? Find(answer, r.any->tensor) : nullptr;
+  const Tensor* which = r.which ? Find(answer, r.which->tensor) : nullptr;
+  std::vector<Thing> things;
+  if (boxes == nullptr || scores == nullptr) return things;
+  const auto part = [&r](double score) {
+    return r.raw ? Sigmoid(score) : score;
+  };
+  for (int t = 0; t < r.things; ++t) {
+    int best = 0;
+    for (int c = 1; !r.which && c < r.classes; ++c) {
+      if (At(*scores, r.scores, t, c) > At(*scores, r.scores, t, best)) {
+        best = c;
+      }
+    }
+    const double score = part(At(*scores, r.scores, t, best)) *
+                         (any != nullptr ? part(At(*any, *r.any, t, 0)) : 1);
+    if (score < least_score) continue;
+    const float b[] = {At(*boxes, r.box, t, 0), At(*boxes, r.box, t, 1),
+                       At(*boxes, r.box, t, 2), At(*boxes, r.box, t, 3)};
+    Thing thing = BoxOf(b, r, picture);
+    thing.score = score;
+    thing.of_class =
+        which != nullptr ? static_cast<int>(At(*which, *r.which, t, 0)) : best;
+    things.push_back(thing);
+  }
+  std::ranges::stable_sort(things, std::ranges::greater{}, &Thing::score);
+  if (!r.repeated) return things;
+  std::vector<Thing> once;
+  for (const Thing& t : things) {
+    if (std::ranges::none_of(once, [&t](const Thing& kept) {
+          return kept.of_class == t.of_class && Shared(kept, t) > kSame;
+        })) {
+      once.push_back(t);
+    }
+  }
+  return once;
+}
+
+std::string InWords(const Reading& r) {
+  std::string words = std::to_string(r.things) + " boxes in " + r.box.tensor;
+  words += r.which ? ", each with a score and the number of its class"
+                   : ", each with " + std::to_string(r.classes) +
+                         (r.classes == 1 ? " score" : " scores");
+  if (r.scores.tensor != r.box.tensor) words += " in " + r.scores.tensor;
+  if (r.any) words += " and how sure it is of any thing";
+  words += r.corners ? ". A box is its left, top, right and bottom, in "
+                     : ". A box is its centre and its size, in ";
+  words += r.relative ? "parts of the picture" : "pixels";
+  if (r.raw) words += "; a score still goes through the sigmoid";
+  return words;
+}
+
+}  // namespace gps::detector

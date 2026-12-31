@@ -38,6 +38,7 @@
 #include "ui/editflow/editflow.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/modelflow/modelflow.h"
 #include "ui/runflow/runflow.h"
 #include "ui/shareflow/shareflow.h"
 
@@ -111,7 +112,7 @@ class Document : public QWidget {
   void Restore(const doc::Backup& backup);
   bool KeepBackup();  // false: it could not be written
   void DropBackup();
-  void End();     // its export stopped, its run ended: before it goes
+  void End();     // its work stopped, its run ended: before it goes
   void Cancel();  // the strip's Cancel: a check, an export, an import
   // A template was saved: what refers to one is shown and checked again (not
   // while it runs).
@@ -172,6 +173,10 @@ class Document : public QWidget {
   void Choose(const std::function<void(doc::PaneChoice&)>& what);
   void GoTo(const std::string& element);  // of the plan: a box, or in one
   void OpenTemplate(const std::string& box);
+  // Tries a model. onnx: ""; it is asked for. box: the nvinfer it is for; "":
+  // one that has none yet, or a pipeline of its own.
+  void BringModel(const std::string& onnx, std::string box);
+  void Take(const ModelFlow::Use& use);
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
   bool WriteBackup();  // false: it could not be
@@ -204,6 +209,7 @@ class Document : public QWidget {
   EditFlow edits_;
   RunFlow runs_;
   ExportFlow exports_;
+  ModelFlow models_;
   CodeFlow codes_;
   ShareFlow shares_;
   qtui::Background background_;  // last: gone first, its work waited for

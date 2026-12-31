@@ -41,6 +41,8 @@ class EditFlow {
     std::function<bool()> running;   // then nothing is changed
     // Pasted text that is no copied elements; false: nor anything else.
     std::function<bool(const std::string&)> pasted;
+    // A model was chosen where this box takes the file with its settings.
+    std::function<void(const std::string& onnx, const std::string& box)> model;
   };
   // canvas: what is selected in it is what an edit is about. background: the
   // document's, which outlives this.

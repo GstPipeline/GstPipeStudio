@@ -3,7 +3,7 @@
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 FAILED=0
-PROGRAMS="gps-check gps-doctor gps-edit gps-element gps-import gps-inspect gps-mcp gps-monitor gps-project gps-run gps-ship gstpipestudio"
+PROGRAMS="gps-check gps-doctor gps-edit gps-element gps-import gps-inspect gps-mcp gps-model gps-monitor gps-project gps-run gps-ship gstpipestudio"
 
 step() { echo "-- $*"; }
 bad() { echo "FAIL $*"; FAILED=1; }

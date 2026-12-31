@@ -50,6 +50,9 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   auto* open = button("Second", "Open a pipeline…", "A .conf or .gpsproj file");
   auto* example = button("LinkButton", "Look at an example…",
                          "Pipelines that work, each with a few words on it");
+  auto* model = button("LinkButton", "Try your own model…",
+                       "An .onnx that finds things in pictures, on a video of "
+                       "yours, with NVIDIA DeepStream");
   auto* own = button("LinkButton", "Make an element of your own…",
                      "Your code in the pipeline: a small script, or C++");
   connect(picture, &QToolButton::clicked, this,
@@ -57,6 +60,7 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   connect(open, &QToolButton::clicked, this, [this] { emit OpenWanted(); });
   connect(example, &QToolButton::clicked, this,
           [this] { emit ExampleWanted(); });
+  connect(model, &QToolButton::clicked, this, [this] { emit ModelWanted(); });
   connect(own, &QToolButton::clicked, this, [this] { emit OwnWanted(); });
 
   auto* ways = new QHBoxLayout;
@@ -69,6 +73,7 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   more->setSpacing(16);
   more->addStretch(1);
   more->addWidget(example);
+  more->addWidget(model);
   more->addWidget(own);
   more->addStretch(1);
   auto* layout = new QVBoxLayout(this);

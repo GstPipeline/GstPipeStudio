@@ -100,6 +100,31 @@ struct ImportReply {
 // and "notInstalled","install" when something is not.
 std::string ToJson(const ImportReply& reply);
 
+// ---- gps-model
+struct ModelReply {
+  std::string status, message;  // "ok" and "", or "error" and why
+  std::string settings;         // the file nvinfer reads: its config-file-path
+  std::string reads;            // what the model gives, in words
+  int pictures_seen = 0;        // it was tried on
+  struct Way {                  // of preparing a picture for it
+    int number = 0;             // for --prepare
+    std::string words;
+    struct Found {
+      std::string name;
+      int times = 0;
+    };
+    std::vector<Found> found;           // in all those pictures, the most first
+    std::vector<std::string> pictures;  // files: what it found, drawn
+  };
+  std::vector<Way> ways;  // that were tried
+  int prepare = 0;        // the one that was taken
+  bool sure = false;      // that it is the right one; else look at the pictures
+};
+// {"status","message","settings","reads","picturesSeen",
+// "ways":[{"number","words","found":[{"name","times"}],"pictures":[…]}],
+// "prepare","sure"}
+std::string ToJson(const ModelReply& reply);
+
 // ---- gps-element, gps-ship
 struct BuildDiagnostic {  // what the compiler said about a place in a file
   std::string file;

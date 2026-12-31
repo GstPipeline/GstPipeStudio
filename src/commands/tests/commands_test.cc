@@ -77,6 +77,7 @@ int main() {
   GPS_CHECK(WhyOff(Command::kRun, s).empty());  // a document is not held
   s.engine_ready = false;
   GPS_CHECK(Off(Command::kNewElement, s, "GStreamer is not ready"));
+  GPS_CHECK(Off(Command::kOwnModel, s, "GStreamer is not ready"));
 
   std::puts("-- an element's tab: what is done to a pipeline is off");
   s = Ready();

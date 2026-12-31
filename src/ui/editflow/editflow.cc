@@ -17,6 +17,7 @@
 #include <QString>
 
 #include "commands/commands.h"
+#include "detector/nvinfer/nvinfer.h"
 #include "doc/arrangement/arrangement.h"
 #include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
@@ -277,7 +278,11 @@ void EditFlow::ChooseFile(const std::string& property) {
   const std::string now = set == box->values.end() ? "" : set->second;
   const std::string folder = session_.folder();
   const std::string at = doc::LookFrom(use, now, folder);
-  const std::string title = property + " of " + *id;
+  const bool settings = box->info.entry.factory == "nvinfer" &&
+                        property == detector::kSettingsProperty;
+  const std::string title =
+      property + " of " + *id +
+      (settings ? ", or a model of yours: its .onnx file" : "");
   std::vector<std::string> chosen;
   if (use == model::FileUse::kFolder) {
     if (auto path = prompt_.AskFolder(title)) chosen = {std::move(*path)};
@@ -286,9 +291,12 @@ void EditFlow::ChooseFile(const std::string& property) {
   } else {
     chosen = prompt_.AskFiles(title, at, use == model::FileUse::kAddresses);
   }
-  if (!chosen.empty()) {
-    SetProperty(property, doc::NameFiles(use, chosen, now, folder));
+  if (chosen.empty()) return;
+  if (settings && detector::IsModel(chosen.front())) {
+    hooks_.model(chosen.front(), *id);
+    return;
   }
+  SetProperty(property, doc::NameFiles(use, chosen, now, folder));
 }
 
 void EditFlow::AddParameter(const std::string& property) {

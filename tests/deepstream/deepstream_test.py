@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -437,6 +438,81 @@ def model():
               for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
     on_the_card(video, sound)
     in_a_window(config)
+    of_ones_own()
+
+
+def onnx(path, names):
+    """A model of 64 x 64 pictures that sees the same two things in each: written byte by byte, for nothing here makes one."""
+    def number(n):
+        out = b""
+        while n > 0x7F:
+            out, n = out + bytes([n & 0x7F | 0x80]), n >> 7
+        return out + bytes([n])
+
+    def field(at, value):
+        if isinstance(value, int):
+            return number(at << 3) + number(value)
+        value = value.encode() if isinstance(value, str) else value
+        return number(at << 3 | 2) + number(len(value)) + value
+
+    def slot(name, *dims):
+        shape = b"".join(field(1, field(1, d)) for d in dims)
+        return field(1, name) + field(2, field(1, field(1, 1) + field(2, shape)))
+
+    def table(name, kind, letter, values, *dims):
+        return b"".join(field(1, d) for d in dims) + field(2, kind) + field(8, name) + field(9, struct.pack(f"<{len(values)}{letter}", *values))
+
+    def node(kind, inputs, output, *more):
+        return b"".join(field(1, i) for i in inputs) + field(2, output) + field(4, kind) + b"".join(field(5, m) for m in more)
+
+    cells = 84
+    things = {(0, 10): 16, (1, 10): 30, (2, 10): 16, (3, 10): 20, (4, 10): 0.9,  # middle, width and height, then a number a class
+              (0, 40): 48, (1, 40): 44, (2, 40): 12, (3, 40): 8, (5, 40): 0.8}
+    numbers = [things.get((row, cell), 0.0) for row in range(6) for cell in range(cells)]
+    graph = (field(1, node("ReduceMean", ["images"], "mean",
+                           field(1, "axes") + field(8, 1) + field(8, 2) + field(8, 3) + field(20, 7)))
+             + field(1, node("Mul", ["mean", "none"], "zero")) + field(1, node("Reshape", ["zero", "shape"], "flat"))
+             + field(1, node("Add", ["flat", "numbers"], "out")) + field(2, "two_things")
+             + field(5, table("none", 1, "f", [0.0], 1)) + field(5, table("shape", 7, "q", [1, 1, 1], 3))
+             + field(5, table("numbers", 1, "f", numbers, 1, 6, cells))
+             + field(11, slot("images", 1, 3, 64, 64)) + field(12, slot("out", 1, 6, cells)))
+    with open(path, "wb") as f:
+        f.write(field(1, 7) + field(8, field(1, "") + field(2, 11)) + field(7, graph)
+                + field(14, field(1, "names") + field(2, str(dict(enumerate(names))))))
+
+
+def of_ones_own():
+    """From an .onnx to its boxes: gps-model reads its numbers, writes and builds what nvinfer needs, and it works in a pipeline."""
+    print("-- a model of one's own")
+    model = os.path.join(TMP, "site", "helmet v2.onnx")
+    os.makedirs(os.path.dirname(model))
+    onnx(model, ["helmet", "vest"])
+    code, answer, said = tool("gps-model", model, timeout=600)
+    check(code == 0 and answer["prepare"] == 1 and not answer["sure"] and len(answer["ways"]) == 3, f"gps-model: {answer or said[-900:]}")
+    print("   it reads", answer["reads"])
+    seen = answer["picturesSeen"]
+    check(seen > 10, f"{seen} pictures seen")
+    for way in answer["ways"]:
+        check_eq([(f["name"], f["times"]) for f in way["found"]], [("helmet", seen), ("vest", seen)], way["words"])
+        check(way["pictures"] and all(open(p, "rb").read(4) == b"\x89PNG" for p in way["pictures"]), f"its pictures: {way}")
+
+    engine = model + "_b1_gpu0_fp16.engine"
+    made = os.path.getmtime(engine)
+    street = f"nvurisrcbin uri=file://{SAMPLES}/streams/sample_720p.mp4 ! m.sink_0 nvstreammux name=m batch-size=1 width=1280 height=720"
+    path = imported("own", f'{street} ! nvinfer config-file-path="{answer["settings"]}" ! fakesink sync=false', timeout_s=300)
+
+    def noted():
+        code, reply, said = tool("gps-check", path)
+        check(code == 0 and reply["status"] == "ok", f"its pipeline: {reply or said[-500:]}")
+        return [d["message"] for d in reply["diagnostics"] if d["element"].startswith("nvinfer")]
+
+    check_eq(noted(), [], "nothing to say of what gps-model wrote")
+    check_eq({(label, count) for _, _, label, count in monitored(path)}, {("helmet", 1), ("vest", 1)}, "in each picture")
+    check_eq(os.path.getmtime(engine), made, "the prepared model is used, not made again")
+    os.utime(model, (made + 60, made + 60))  # trained again
+    check(any("is newer than" in m for m in noted()), f"a model that changed: {noted()}")
+    code, answer, said = tool("gps-model", model, "--prepare", "1", timeout=600)
+    check(code == 0 and answer["sure"] and os.path.getmtime(engine) > made, f"made again: {answer or said[-900:]}")
 
 
 def in_a_window(config):

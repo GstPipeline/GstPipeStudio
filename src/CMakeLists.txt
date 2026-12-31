@@ -24,9 +24,10 @@ foreach(module
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/preflight ship/module ship/package ship/native
         forge/workshop forge/draft forge/trial
+        detector/onnx detector/reading detector/nvinfer detector/fitting
         ai/tools
         programs/refusal programs/start programs/target programs/gps-run programs/gps-check programs/gps-inspect programs/gps-monitor programs/gps-import
-        programs/gps-element programs/gps-ship programs/gps-mcp programs/gps-edit programs/gps-doctor programs/gps-project
+        programs/gps-element programs/gps-ship programs/gps-mcp programs/gps-edit programs/gps-doctor programs/gps-project programs/gps-model
         programs/gps-engine-worker programs/gstgpsconf)
     add_subdirectory(${module})
 endforeach()
@@ -36,7 +37,7 @@ if(Qt6_FOUND)
             qtui/portal qtui/theme qtui/scale qtui/frame qtui/background qtui/filewatch qtui/prompt qtui/dragged qtui/rows qtui/searchfield qtui/splitter qtui/words
             ui/look ui/dock
             ui/codeview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/peek ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
-            ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/codeflow ui/shareflow
+            ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/modelview ui/modelflow ui/codeflow ui/shareflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window
             programs/gstpipestudio)
         add_subdirectory(${module})

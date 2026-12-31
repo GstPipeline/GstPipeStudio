@@ -2,8 +2,8 @@
 # part of Qt the window uses. Component "studio" only: the SDKs' own install rules stay out of it.
 set(private lib/gstpipestudio)
 set(shared share/gstpipestudio)
-set(programs gstpipestudio gps-check gps-doctor gps-edit gps-element gps-import gps-inspect gps-mcp gps-monitor gps-project
-             gps-run gps-ship)  # on PATH; make_deb.sh builds the target gps_studio
+set(programs gstpipestudio gps-check gps-doctor gps-edit gps-element gps-import gps-inspect gps-mcp gps-model gps-monitor
+             gps-project gps-run gps-ship)  # on PATH; make_deb.sh builds the target gps_studio
 add_custom_target(gps_studio DEPENDS ${programs} gps-engine-worker gstgpsconf gps_runtime_sdk)
 install(TARGETS ${programs} gps-engine-worker RUNTIME DESTINATION ${private}/bin COMPONENT studio)
 # Where GStreamer looks by itself: gst-launch-1.0 knows the .conf files of GPS_PIPELINE_PATH.

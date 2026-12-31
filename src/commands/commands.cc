@@ -28,7 +28,7 @@ constexpr std::array kAll = {
     Command::kExample,     Command::kShortcuts,    Command::kMissing,
     Command::kReport,      Command::kLicenses,     Command::kAbout,
     Command::kActivity,    Command::kSavePicture,  Command::kCopyLaunch,
-    Command::kCopyLink,
+    Command::kCopyLink,    Command::kOwnModel,
 };
 
 // The first reason that is not "".
@@ -137,6 +137,10 @@ CommandText TextOf(Command command) {
       return {"&Edit Custom Element…", ""};
     case Command::kBuildElement:
       return {"&Build Custom Element…", "Ctrl+B"};
+    case Command::kOwnModel:
+      return {"Use Your Own &Model…", "",
+              "An .onnx that finds things in pictures: tried on a video, and "
+              "made ready for nvinfer"};
     case Command::kQuit:
       return {"&Quit", "Ctrl+Q"};
     case Command::kUndo:
@@ -253,6 +257,8 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kBuildElement:
       return FirstOf(
           {Engine(s), If(s.building, "A custom element is being built")});
+    case Command::kOwnModel:  // where the person says so: here, or in a tab
+      return FirstOf({Studio(s), Engine(s)});
     case Command::kCloseTab:
       if (s.in_studio) return "";
       return FirstOf(

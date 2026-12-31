@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "detector/nvinfer/nvinfer.h"
 #include "engine/api/api.h"
 #include "engine/metadata/metadata.h"
 #include "model/padkey/padkey.h"
@@ -195,6 +196,16 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
         {e.name, "", "config-file-path \"" + cfg + "\" was not found.", true});
     return;
   }
+  if (detector::IsModel(cfg)) {
+    out.push_back({e.name, "",
+                   os::NameOf(cfg) +
+                       " is a model, and nvinfer takes a file with its "
+                       "settings. Elements > Use Your Own Model makes both "
+                       "ready, or in a terminal: gps-model " +
+                       cfg,
+                   true});
+    return;
+  }
   const auto text = os::ReadFile(cfg);
   if (!text) return;
   const std::string base = os::FolderOf(os::AbsolutePath(cfg));
@@ -213,43 +224,77 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
                      true});
     }
   }
-  const std::string engine_prop = Prop(e, "model-engine-file");
-  const std::string engine_raw =
-      !engine_prop.empty() ? engine_prop : get("model-engine-file");
-  const std::string engine_path =
-      !engine_prop.empty() ? engine_prop : ResolveRelative(base, engine_raw);
-  const bool engine_exists = !engine_path.empty() && os::Exists(engine_path) &&
-                             !os::IsFolder(engine_path);
-
   std::string source;  // what is said of the last that is not there
-  bool source_exists = false;
+  std::string model;   // one that is
   for (const char* key :
        {"onnx-file", "model-file", "uff-file", "tlt-encoded-model"}) {
     const std::string raw = get(key);
     if (raw.empty()) continue;
     source = std::string(key) + " \"" + raw + "\" was not found.";
     const std::string resolved = ResolveRelative(base, raw);
-    source_exists =
-        source_exists || (os::Exists(resolved) && !os::IsFolder(resolved));
+    if (os::Exists(resolved) && !os::IsFolder(resolved)) model = resolved;
   }
-  if (engine_exists) return;
-  if (!source.empty()) {
-    if (source_exists) {
-      if (!engine_raw.empty()) {
-        out.push_back({e.name, "",
-                       "The first start prepares the model for this graphics "
-                       "card, which takes minutes, and keeps it as \"" +
-                           engine_raw + "\". After that it starts fast.",
-                       false});
-      }
-    } else {
-      out.push_back({e.name, "", source, true});
+  const std::string own = Prop(e, "model-engine-file");
+  const std::string named = own.empty() ? get("model-engine-file") : own;
+  const std::string engine =
+      own.empty() && !named.empty() ? ResolveRelative(base, named) : named;
+  if (!engine.empty() && os::Exists(engine) && !os::IsFolder(engine)) {
+    if (!model.empty() && os::WrittenAt(model) > os::WrittenAt(engine)) {
+      out.push_back({e.name, "",
+                     os::NameOf(model) + " is newer than " +
+                         os::NameOf(engine) +
+                         ", and DeepStream goes on with the old one. When the "
+                         "model has changed, remove " +
+                         engine + ": the next start makes it again.",
+                     false});
     }
-  } else if (!engine_raw.empty()) {
-    out.push_back({e.name, "",
-                   "model-engine-file \"" + engine_raw + "\" was not found.",
-                   true});
+    return;
   }
+  if (model.empty()) {
+    if (!source.empty()) {
+      out.push_back({e.name, "", source, true});
+    } else if (!named.empty()) {
+      out.push_back({e.name, "",
+                     "model-engine-file \"" + named + "\" was not found.",
+                     true});
+    }
+    return;
+  }
+  const auto number = [&e, &get](const char* key, int otherwise) {
+    const std::string own_one = Prop(e, key);
+    return Whole(own_one.empty() ? get(key) : own_one).value_or(otherwise);
+  };
+  const std::string kept =
+      detector::EngineOf(model, number("batch-size", 1), number("gpu-id", 0),
+                         number("network-mode", 0));
+  if (const auto why = os::WhyNotWritable(kept)) {
+    out.push_back({e.name, "",
+                   "Every start prepares the model again, which takes minutes: "
+                   "DeepStream keeps it beside " +
+                       os::NameOf(model) + ", but " + *why +
+                       ". Copy the model and " + os::NameOf(cfg) +
+                       " to a folder of yours.",
+                   false});
+    return;
+  }
+  if (engine == kept) {
+    out.push_back({e.name, "",
+                   "The first start prepares the model for this graphics card, "
+                   "which takes minutes, and keeps it as \"" +
+                       named + "\". After that it starts fast.",
+                   false});
+    return;
+  }
+  Diagnostic every{
+      e.name, "",
+      "Every start prepares the model again, which takes minutes: "
+      "DeepStream keeps it as " +
+          os::NameOf(kept) + ", and " +
+          (named.empty() ? "model-engine-file is not set."
+                         : "model-engine-file names \"" + named + "\"."),
+      false};
+  every.settings = {{"model-engine-file", kept}};
+  out.push_back(std::move(every));
 }
 
 // What a model says of itself: the element's property, else its file.

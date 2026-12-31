@@ -423,6 +423,29 @@ void Fields(V& v, ImportReply& r) {
   Absent(v, r.absent);
 }
 template <class V>
+void Fields(V& v, ModelReply::Way::Found& f) {
+  v("name", f.name);
+  v("times", f.times);
+}
+template <class V>
+void Fields(V& v, ModelReply::Way& w) {
+  v("number", w.number);
+  v("words", w.words);
+  v("found", w.found);
+  v("pictures", w.pictures);
+}
+template <class V>
+void Fields(V& v, ModelReply& r) {
+  v("status", r.status);
+  v("message", r.message);
+  v("settings", r.settings);
+  v("reads", r.reads);
+  v("picturesSeen", r.pictures_seen);
+  v("ways", r.ways);
+  v("prepare", r.prepare);
+  v("sure", r.sure);
+}
+template <class V>
 void Fields(V& v, BuildDiagnostic& d) {
   v("file", d.file);
   v("line", d.line);
@@ -998,6 +1021,7 @@ std::string ToJson(const model::PropertyInfo& property) {
   return Written(property);
 }
 std::string ToJson(const ImportReply& reply) { return Written(reply); }
+std::string ToJson(const ModelReply& reply) { return Written(reply); }
 std::string ToJson(const ElementReply& reply) { return Written(reply); }
 std::string ToJson(const ElementList& list) { return Written(list); }
 std::string ToJson(const ElementParts& parts) { return Written(parts); }

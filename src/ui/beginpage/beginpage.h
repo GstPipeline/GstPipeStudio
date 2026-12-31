@@ -19,6 +19,7 @@ class BeginPage : public QWidget {
   void TestPictureWanted();  // a pipeline that shows one, to go on from
   void OpenWanted();         // a pipeline there is
   void ExampleWanted();      // one of those that come with the studio
+  void ModelWanted();        // a detector of one's own, tried
   void OwnWanted();          // an element of one's own
 };
 

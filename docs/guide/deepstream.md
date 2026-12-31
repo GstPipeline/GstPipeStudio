@@ -36,6 +36,21 @@ camera → decoder → nvstreammux → nvinfer → nvtracker → nvdsosd → win
 | `nvmultistreamtiler` | puts all cameras into one picture |
 | `nvvideoconvert` | another format or size, and the way between the card's memory and the computer's |
 
+## A model of yours
+
+You have trained a detector and have its `.onnx`. `nvinfer` wants three things more: a file with settings, the labels, and a C++ function that
+finds the boxes among the model's numbers. **Elements > Use Your Own Model** makes them, and so does a terminal:
+
+```sh
+gps-model helmet.onnx --video file:///home/me/site.mp4
+```
+
+It lets the model look at a video, finds out where the boxes are in what it gives and how it wants its pictures, writes and builds the
+rest into `helmet-deepstream/` beside the model, and shows pictures with the boxes drawn. When the file does not say how the pictures were
+prepared, several ways are tried, and you choose the row that is right. All of it is yours: readable C++ and a text file to change.
+
+The first time takes minutes. When you train the model again, run it again: DeepStream goes on with the old one otherwise, and says nothing.
+
 ## Five things to know
 
 **The first check takes long.** `nvinfer` turns the model into one for your card (TensorRT) the first time: minutes, not seconds. A check

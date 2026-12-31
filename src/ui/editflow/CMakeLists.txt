@@ -1,3 +1,3 @@
 gps_module(ui.editflow SOURCES editflow.cc
-           DEPS ui.canvas ui.drawing qtui.background qtui.dragged qtui.prompt commands doc.arrangement doc.conffile doc.editrules doc.filenaming doc.library doc.remedy doc.session doc.view layoutengine model.catalog model.filesetting model.graph model.padkey
+           DEPS ui.canvas ui.drawing qtui.background qtui.dragged qtui.prompt commands detector.nvinfer doc.arrangement doc.conffile doc.editrules doc.filenaming doc.library doc.remedy doc.session doc.view layoutengine model.catalog model.filesetting model.graph model.padkey
            LIBS Qt6::Widgets)
