@@ -70,12 +70,22 @@ const char* const kPythonOnCamera = R"py(
             "network-camera", lambda said: call(said["number"], said["plays"])
         )
 
-    def _miss(self, camera):
-        # It is the warning of a camera's own nvurisrcbin: nothing came for so long.
-        made_by = camera.get_factory() if isinstance(camera, Gst.Element) else None
-        if not made_by or made_by.get_name() != "nvurisrcbin":
+    def _miss(self, message):
+        # A camera's nvurisrcbin says that nothing came for some seconds. The rtspsrc in
+        # it says at once that the camera cannot be reached.
+        def is_camera(it):
+            made_by = it.get_factory() if isinstance(it, Gst.Element) else None
+            return bool(made_by) and made_by.get_name() == "nvurisrcbin"
+
+        camera, unreached = message.src, message.parse_warning()[0].matches(
+            Gst.ResourceError.quark(), Gst.ResourceError.OPEN_READ_WRITE
+        )
+        while unreached and camera and not is_camera(camera):
+            camera = camera.get_parent()
+        if not is_camera(camera):
             return
-        if not self._from or time.monotonic() < self._from:
+        now = time.monotonic()
+        if not unreached and (not self._from or now < self._from):
             return  # see _turn(): it says so again
         number = camera.get_property("source-id")
         if number in self._gone:
@@ -89,6 +99,8 @@ const char* const kPythonOnCamera = R"py(
             camera.post_message(Gst.Message.new_element(camera, said))
 
         def back(*_):
+            if time.monotonic() < now + 1:
+                return Gst.PadProbeReturn.OK  # it was on its way
             say(True)
             return Gst.PadProbeReturn.REMOVE
 
@@ -258,12 +270,19 @@ const char* const kCppOnCamera =
 )cpp";
 
 const char* const kCppMiss = R"cpp(
-  // It is the warning of a camera's own nvurisrcbin: nothing came for so long.
-  void miss(GstObject* of) {
-    GstElement* camera = GST_IS_ELEMENT(of) ? GST_ELEMENT(of) : nullptr;
-    GstElementFactory* made_by = camera ? gst_element_get_factory(camera) : nullptr;
-    if (!made_by || std::string("nvurisrcbin") != GST_OBJECT_NAME(made_by)) return;
-    if (starts() || !gone_.insert(number_of(camera)).second) return;
+  // A camera's nvurisrcbin says that nothing came for some seconds. The rtspsrc in it
+  // says at once that the camera cannot be reached.
+  void miss(GstMessage* message) {
+    GError* why = nullptr;
+    gst_message_parse_warning(message, &why, nullptr);
+    const bool unreached = g_error_matches(why, GST_RESOURCE_ERROR,
+                                           GST_RESOURCE_ERROR_OPEN_READ_WRITE);
+    g_error_free(why);
+    GstObject* of = GST_MESSAGE_SRC(message);
+    while (unreached && of && !is_camera(of)) of = GST_OBJECT_PARENT(of);
+    if (!is_camera(of) || (!unreached && starts())) return;
+    GstElement* camera = GST_ELEMENT(of);
+    if (!gone_.insert(number_of(camera)).second) return;
     say(camera, false);
     if (camera->srcpads) {
       wait_for_it(camera, GST_PAD(camera->srcpads->data), nullptr);
@@ -271,18 +290,28 @@ const char* const kCppMiss = R"cpp(
       g_signal_connect(camera, "pad-added", G_CALLBACK(wait_for_it), nullptr);
     }
   }
+  static bool is_camera(GstObject* it) {
+    GstElementFactory* made_by =
+        GST_IS_ELEMENT(it) ? gst_element_get_factory(GST_ELEMENT(it)) : nullptr;
+    return made_by && std::string("nvurisrcbin") == GST_OBJECT_NAME(made_by);
+  }
   static void wait_for_it(GstElement* camera, GstPad* pad, gpointer) {
     g_signal_handlers_disconnect_by_func(
         camera, reinterpret_cast<gpointer>(wait_for_it), nullptr);
+    const Clock::time_point now = Clock::now();
     gst_pad_add_probe(
         pad, GST_PAD_PROBE_TYPE_BUFFER,
-        [](GstPad* its, GstPadProbeInfo*, gpointer) {
+        [](GstPad* its, GstPadProbeInfo*, gpointer since) {
+          if (Clock::now() < *static_cast<Clock::time_point*>(since)) {
+            return GST_PAD_PROBE_OK;  // it was on its way
+          }
           GstElement* back = gst_pad_get_parent_element(its);
           say(back, true);
           gst_object_unref(back);
           return GST_PAD_PROBE_REMOVE;
         },
-        nullptr, nullptr);
+        new Clock::time_point(now + std::chrono::seconds(1)),
+        [](gpointer since) { delete static_cast<Clock::time_point*>(since); });
   }
   static void say(GstElement* camera, bool plays) {
     gst_element_post_message(
@@ -394,7 +423,7 @@ CameraText CamerasInPython(const Outline& outline) {
       text.at_start += "        self._gone.clear()\n";
       text.on_warning =
           "        elif message.type == Gst.MessageType.WARNING:\n"
-          "            self._miss(message.src)\n";
+          "            self._miss(message)\n";
     }
     text.members =
         Filled(Filled(Filled(text.members, "@ROOM@", RoomText(*desk)),
@@ -442,7 +471,7 @@ CameraText CamerasInCpp(const Outline& outline) {
       text.machinery += kCppMiss;
       text.on_warning =
           "    } else if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_WARNING) {\n"
-          "      miss(GST_MESSAGE_SRC(message));\n";
+          "      miss(message);\n";
       text.fields +=
           "  std::set<int> gone_;  // the network cameras that give nothing\n";
     }

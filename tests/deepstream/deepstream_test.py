@@ -546,6 +546,11 @@ def comes_back():
             program.next("started")
         time.sleep(7)  # a start is given 5 s
         cameras[1].kill()
+        killed = time.monotonic()
+        for name, program in programs.items():
+            check_eq(program.next("camera"), ["1", "gone"], f"{name}: told of the camera")
+        took = time.monotonic() - killed
+        check(took < 2, f"it was told {took:.1f} s after the camera went")
         time.sleep(1)
         before = {name: program.shown() for name, program in programs.items()}
         time.sleep(2)
@@ -554,7 +559,7 @@ def comes_back():
             check(other > 30 and lost < 5, f"{name}: while one is gone {other} pictures of the other, {lost} of its own")
         cameras[1] = camera(1)
         for name, program in programs.items():
-            check_eq((program.next("camera"), program.next("camera")), (["1", "gone"], ["1", "plays"]), f"{name}: told of the camera")
+            check_eq(program.next("camera"), ["1", "plays"], f"{name}: told that it is back")
         before = {name: program.shown() for name, program in programs.items()}
         time.sleep(1)
         for name, program in programs.items():
