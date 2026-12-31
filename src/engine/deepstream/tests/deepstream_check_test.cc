@@ -294,6 +294,38 @@ int main() {
   each.elements[3].props.erase("async");  // all in one picture: it plays
   each.elements[1].factory = "nvmultistreamtiler";
   GPS_CHECK(CheckDeepStream(each).empty());
+  std::puts("-- so it is with a box for each camera, joined or not");
+  Plan two;
+  two.elements = {
+      {"left",
+       "nvurisrcbin",
+       {{"uri", "rtsp://a/1"}, {"rtsp-reconnect-interval", "5"}},
+       {}},
+      {"right",
+       "nvurisrcbin",
+       {{"uri", "rtsp://b/1"}, {"rtsp-reconnect-interval", "5"}},
+       {}},
+      {"one", "nv3dsink", {}, {}},
+      {"two", "nv3dsink", {{"async", "false"}}, {}},
+  };
+  two.links = {{{"left", "vsrc_%u", 0}, {"one", "sink"}, "", {}},
+               {{"right", "vsrc_%u", 0}, {"two", "sink"}, "", {}}};
+  found = CheckDeepStream(two);
+  GPS_CHECK(found.size() == 1 && found[0].element == "one" &&
+            Contains(found[0].message, "keeps all"));
+  two.elements.push_back(
+      {"mux", "nvstreammux", {{"batch-size", "2"}, {"live-source", "1"}}, {}});
+  two.elements.push_back({"apart", "nvstreamdemux", {}, {}});
+  two.links = {{{"left", "vsrc_%u", 0}, {"mux", "sink_%u"}, "", {}},
+               {{"right", "vsrc_%u", 0}, {"mux", "sink_%u"}, "", {}},
+               {{"mux", "src", -1}, {"apart", "sink"}, "", {}},
+               {{"apart", "src_%u", 0}, {"one", "sink"}, "", {}},
+               {{"apart", "src_%u", 1}, {"two", "sink"}, "", {}}};
+  found = CheckDeepStream(two);
+  GPS_CHECK(found.size() == 1 && found[0].element == "one" &&
+            Contains(found[0].message, "keeps all"));
+  two.elements[1].props["uri"] = "file:///b.mp4";  // one camera and a file
+  GPS_CHECK(CheckDeepStream(two).empty());
   std::puts("-- the camera that ended it is named");
   auto gone =
       gps::engine::WhyItFailed(shop, shop.elements[0].name, {}, "rtsp://a/1");

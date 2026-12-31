@@ -193,6 +193,12 @@ int NetworkCamerasOf(const model::Plan::Element& e) {
   return cameras;
 }
 
+int NetworkCamerasIn(const model::Plan& plan) {
+  int cameras = 0;
+  for (const auto& e : plan.elements) cameras += NetworkCamerasOf(e);
+  return cameras;
+}
+
 int GridOf(const model::Plan::Element& tiler) {
   return PositiveInt(Prop(tiler, "rows")) * PositiveInt(Prop(tiler, "columns"));
 }
@@ -490,10 +496,9 @@ void CheckDoor(const model::Plan& plan, const model::Plan::Element& e,
 
 void CheckGoing(const model::Plan& plan, const model::Plan::Element& e,
                 std::vector<Diagnostic>& out) {
-  if (NetworkCamerasOf(e) == 0 || AsksAgain(e)) return;
-  int cameras = 0;
-  for (const auto& other : plan.elements) cameras += NetworkCamerasOf(other);
-  if (cameras < 2) return;
+  if (NetworkCamerasOf(e) == 0 || AsksAgain(e) || NetworkCamerasIn(plan) < 2) {
+    return;
+  }
   Diagnostic d;
   d.element = e.name;
   d.message = std::string("When one camera goes, all of them stop: ") +
@@ -504,9 +509,10 @@ void CheckGoing(const model::Plan& plan, const model::Plan::Element& e,
   out.push_back(d);
 }
 
-// Nothing plays until every end has its first picture, and behind nvstreamdemux
-// each waits for one camera: with one of them off the others stay dark. (Not so
-// behind nvstreammux, where they are live from the start. Measured with 6.4.)
+// Nothing plays until every end has its first picture, so an end that shows
+// only some of the cameras keeps the others dark while its own is off.
+// (Measured with 6.4: behind nvstreamdemux, whatever feeds it, and with a
+// branch for each.)
 bool WaitsForItsFirst(const model::Plan::Element& e) {
   constexpr std::string_view kEnds[] = {
       "appsink",       "fakesink",  "filesink",   "nv3dsink",   "nveglglessink",
@@ -519,13 +525,15 @@ bool WaitsForItsFirst(const model::Plan::Element& e) {
 void CheckFirstPicture(const model::Plan& plan, const model::Plan::Element& e,
                        std::vector<Diagnostic>& out) {
   const auto way = Before(plan, e.name);
-  const auto desk = std::ranges::find(way, std::string_view(kDesk),
-                                      &model::Plan::Element::factory);
-  if (desk == way.end() || NetworkCamerasOf(**desk) < 2 ||
-      std::ranges::find(way, std::string_view("nvstreamdemux"),
-                        &model::Plan::Element::factory) == way.end()) {
-    return;
+  int shown = 0;
+  for (const model::Plan::Element* before : way) {
+    shown += NetworkCamerasOf(*before);
   }
+  const int cameras = NetworkCamerasIn(plan);
+  const bool apart =
+      std::ranges::find(way, std::string_view("nvstreamdemux"),
+                        &model::Plan::Element::factory) != way.end();
+  if (cameras < 2 || shown == 0 || (shown == cameras && !apart)) return;
   Diagnostic d;
   d.element = e.name;
   d.message =
