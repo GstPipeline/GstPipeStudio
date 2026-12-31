@@ -8,8 +8,9 @@
 #        scripts/make_film.sh cut <folder>            out of it, into docs/media
 #
 # The recording is one that may be published, 4:3, with something that moves.
-# people.mp4 and limits.mp4 are not made here: they show
-# examples/people-counter, which needs DeepStream and a graphics card.
+# people.mp4 and limits.mp4 are not made here. The first shows
+# examples/people-counter; the second is a check of DeepStream's own detector
+# (gps-model --sample) with nvdsanalytics behind it and no nvtracker between.
 #
 # Where it clicks is counted in pixels of a 1280x800 window. When the window
 # has changed, look at the film before you commit it.
