@@ -52,6 +52,8 @@ class C_0015569221689972024407 {
 #closeEvent(QCloseEvent * event) : void
 +dock() const : ui::Dock &
 +document() const : ui::Document &
+#dragEnterEvent(QDragEnterEvent * event) : void
+#dropEvent(QDropEvent * event) : void
 #eventFilter(QObject * watched, QEvent * event) : bool
 +explorer() const : ui::Explorer &
 +finder() const : ui::Finder &
@@ -114,6 +116,7 @@ __
 +packaging : ExportFlow::Folders
 +project_location : std::string
 +projects : std::string
++samples : std::string
 +template_libraries : std::vector<std::string>
 +trash : std::string
 }

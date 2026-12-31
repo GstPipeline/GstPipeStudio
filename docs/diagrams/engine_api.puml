@@ -22,6 +22,13 @@ __
 +temporary_end : bool
 +unknown_data : bool
 }
+class "engine::Setting" as C_0011960606026759529106
+class C_0011960606026759529106 {
++operator==(const engine::Setting &) const = default : bool
+__
++property : std::string
++value : std::string
+}
 class "engine::RunResult" as C_0006030612541680684986
 class C_0006030612541680684986 {
 __
@@ -31,6 +38,7 @@ __
 +message : std::string
 +ms : double
 +pads : std::vector<PadReport>
++settings : std::vector<Setting>
 }
 enum "engine::RunResult::End" as C_0012660720434696273932
 enum C_0012660720434696273932 {
@@ -67,13 +75,14 @@ class C_0004196573140795463361 {
 +operator==(const engine::Diagnostic &) const = default : bool
 __
 +before_caps : bool
++behind : std::optional<model::SrcPadKey>
 +between : std::vector<std::string>
++caps : std::string
 +element : std::string
 +is_error : bool
 +message : std::string
 +pad : std::string
-+property : std::string
-+value : std::string
++settings : std::vector<Setting>
 }
 class "engine::Silence" as C_0004488942847120769022
 class C_0004488942847120769022 {
@@ -215,7 +224,9 @@ __
 }
 C_0006030612541680684986 o-- C_0012660720434696273932 : +end
 C_0006030612541680684986 o-- C_0014120836780385304711 : +pads
+C_0006030612541680684986 o-- C_0011960606026759529106 : +settings
 C_0012660720434696273932 --+ C_0006030612541680684986
+C_0004196573140795463361 o-- C_0011960606026759529106 : +settings
 C_0004488942847120769022 o-- C_0004196573140795463361 : +places
 C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
 C_0003472098405653911115 o-- C_0004488942847120769022 : +silence
