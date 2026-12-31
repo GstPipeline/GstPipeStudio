@@ -74,8 +74,8 @@ void NothingFound() {
   GPS_CHECK_EQ(found.size(), std::size_t{1});
   GPS_CHECK(!found[0].is_error && PutsIn(found[0], "nvstreammux", "nvinfer") &&
             Contains(found[0].message,
-                     "nvtracker follows what a model finds, and there is no "
-                     "model before it: it plays, and follows nothing."));
+                     "nvtracker follows what a model finds, but there is no "
+                     "model before it. It plays, and follows nothing."));
   // The model goes where each camera's picture is still whole.
   found = Unwritten(Chain({"nvurisrcbin", "nvstreammux", "nvmultistreamtiler",
                            "nvvideoconvert", "nvdsosd"}));
@@ -104,8 +104,8 @@ void AsSet() {
                                         "counts", "who crosses a line"}});
   GPS_CHECK(found.size() == 1 && PutsIn(found[0], "nvinfer", "nvtracker") &&
             Contains(found[0].message,
-                     "counts who crosses a line, and nothing before it follows "
-                     "them from picture to picture"));
+                     "counts who crosses a line, but nothing before it follows "
+                     "each of them from picture to picture"));
 }
 
 void Strangers() {

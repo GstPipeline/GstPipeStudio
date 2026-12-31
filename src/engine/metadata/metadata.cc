@@ -92,9 +92,9 @@ std::string Words(const Reading& r, const std::string& later) {
       !later.empty() ? later + " comes only after it"
       : r.mark == Mark::kFound
           ? "there is no model before it"
-          : "nothing before it follows them from picture to picture";
-  return r.element + " " + r.verb + " " + r.what + ", and " + missing +
-         ": it plays, and " + r.verb + " nothing.";
+          : "nothing before it follows each of them from picture to picture";
+  return r.element + " " + r.verb + " " + r.what + ", but " + missing +
+         ". It plays, and " + r.verb + " nothing.";
 }
 
 const char* WriterOf(Mark mark) {
