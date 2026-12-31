@@ -78,10 +78,12 @@ Standing StandingOf(const Facts& facts) {
     return {Tone::kQuiet, facts.work + "…", facts.work + "…", true};
   }
   if (s.validating) {
-    return {Tone::kQuiet, "Checking…",
-            facts.slow_start ? std::string("Still checking: ") + kSlowStart
-                             : "Checking…",
-            true};
+    const std::string how = facts.slow_start
+                                ? std::string("Still checking: ") + kSlowStart
+                                : "Checking…";
+    if (!s.run_wanted) return {Tone::kQuiet, "Checking…", how, true};
+    return {Tone::kQuiet, "Checking, then running…",
+            how + " It runs as soon as that is done.", true};
   }
   if (s.empty) {
     return {Tone::kQuiet, "", "Nothing here yet: add an element to begin."};

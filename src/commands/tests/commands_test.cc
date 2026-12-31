@@ -111,8 +111,12 @@ int main() {
   GPS_CHECK(WhyOff(Command::kOpen, s).empty());  // a file needs no engine
   s = Ready();
   s.validating = true;
-  GPS_CHECK(Off(Command::kRun, s, "being checked") &&
-            Off(Command::kValidate, s, "being checked"));
+  s.verdict = Verdict::kNone;
+  GPS_CHECK(Off(Command::kValidate, s, "being checked") &&
+            Off(Command::kExport, s, "being checked"));
+  GPS_CHECK(WhyOff(Command::kRun, s).empty());  // it waits for the answer
+  s.run_wanted = true;
+  GPS_CHECK(Off(Command::kRun, s, "as soon as the check is done"));
   s = Ready();
   s.empty = true;
   GPS_CHECK(Off(Command::kRun, s, "add an element first") &&

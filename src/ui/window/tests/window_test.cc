@@ -1257,6 +1257,110 @@ void LongValidation(Window& w, gps::testing::FakeEngine& engine) {
   GPS_CHECK(QTest::qWaitFor([&] { return !says("hecking"); }));
 }
 
+// Run pressed while the last change is still being checked, which takes as long
+// as a model takes to load: it plays by itself when the check says it can.
+void RunMeanwhile(gps::testing::FakeEngine& engine,
+                  const Window::Folders& folders,
+                  const std::function<gps::doc::Readiness()>& check,
+                  Written& prompt) {
+  std::puts("-- Run while it is being checked waits for the answer");
+  const auto validate = engine.on_validate;
+  const auto run = engine.on_run;
+  std::atomic<bool> loads{false};  // the check does not answer yet
+  std::atomic<bool> fits{true};
+  engine.on_validate = [&](const model::Plan& plan,
+                           const engine::CancelToken& stop) {
+    while (loads && !stop.cancelled()) QThread::msleep(2);
+    engine::Report r;
+    r.complete = !plan.links.empty();
+    if (fits) return r;
+    r.status = engine::Report::Status::kError;
+    r.message = "It does not fit.";
+    r.diagnostics = {
+        {plan.elements[0].name, "src", r.message, true, {"queue"}}};
+    return r;
+  };
+  int runs = 0;
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    ++runs;
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    return engine::RunHandle(std::move(control));
+  };
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  Edits(w).AddFactory("videotestsrc");
+  Edits(w).AddAfter("fakesink", "videotestsrc_0", "src", false);
+  GPS_CHECK(Settled(w));
+  Canvas(w).Select(Selection("videotestsrc_0"));
+  QAction* play = w.action(Command::kRun);
+  const auto change = [&](const char* pattern, bool fit) {
+    fits = fit;
+    loads = true;
+    Edits(w).SetProperty("pattern", pattern);
+    QApplication::processEvents();
+  };
+  const auto word = [&w] {
+    return w.findChild<gps::ui::TopBar*>()->Word().toStdString();
+  };
+
+  change("ball", true);
+  GPS_CHECK_EQ(word(), "Checking…");  // from the first moment on
+  GPS_CHECK(play->isEnabled());
+  play->trigger();
+  QTest::qWait(100);
+  GPS_CHECK_EQ(runs, 0);
+  GPS_CHECK_EQ(word(), "Checking, then running…");
+  GPS_CHECK(!play->isEnabled());
+  Shoot(w, "window-run-meanwhile");
+  loads = false;
+  QAction* stop = w.action(Command::kStop);
+  GPS_CHECK(QTest::qWaitFor([&] { return stop->isEnabled(); }));
+  GPS_CHECK_EQ(runs, 1);
+  stop->trigger();
+  GPS_CHECK(Settled(w));
+
+  std::puts("-- not when the check finds a problem: that is shown");
+  change("snow", false);
+  play->trigger();
+  loads = false;
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(runs, 1);
+  GPS_CHECK_EQ(w.document().problems().shown().size(), 1U);
+  GPS_CHECK(w.document().problems().isVisible());
+
+  std::puts("-- what a button mended is no longer told, before the check ends");
+  loads = fits = true;
+  GPS_CHECK(Press(w, "Put queue there"));
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 2; }));
+  GPS_CHECK(w.document().problems().shown().empty());
+  GPS_CHECK(!Press(w, "Put queue there"));  // not a second one
+  loads = false;
+  GPS_CHECK(Settled(w));
+  Canvas(w).Select(Selection("videotestsrc_0"));
+
+  std::puts("-- nor does it run when the check is given up, or it changes");
+  change("smpte", true);
+  play->trigger();
+  for (auto* b : w.dock().findChildren<QAbstractButton*>()) {
+    if (b->text() == "Cancel") b->click();
+  }
+  loads = false;
+  GPS_CHECK(Settled(w));
+  change("black", true);
+  play->trigger();
+  Edits(w).SetProperty("pattern", "white");
+  loads = false;
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(runs, 1);
+  GPS_CHECK(play->isEnabled());
+  engine.on_validate = validate;
+  engine.on_run = run;
+}
+
 // What is wrong can be mended where it is said: at the problem, and above the
 // numbers of a run, which then begins again.
 void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
@@ -1838,6 +1942,7 @@ int main(int argc, char** argv) {
   GoesOn(w, prompt);
   ByHand(w, prompt);
 
+  RunMeanwhile(engine, {{library}, {}, elements, ""}, check, prompt);
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
   OutputsThatCome(engine, {{library}, {}, elements, ""}, check, prompt);
 

@@ -217,7 +217,10 @@ void Document::Connect() {
   });
   connect(dock_, &Dock::Toggled, this, [this] { Do(Command::kTogglePane); });
   connect(dock_, &Dock::CancelWanted, this, [this] { emit CancelWanted(); });
-  connect(&runs_, &RunFlow::Changed, this, [this] { emit StateChanged(); });
+  connect(&runs_, &RunFlow::Changed, this, [this] {
+    if (!runs_.validating()) run_wanted_ = false;  // the check was given up
+    emit StateChanged();
+  });
   connect(&runs_, &RunFlow::Ticked, this, [this] { emit Ticked(); });
   connect(&runs_, &RunFlow::Measured, peek_, [this] { peek_->Refresh(); });
   connect(&runs_, &RunFlow::Checked, this, [this](bool asked, bool problems) {
@@ -227,6 +230,12 @@ void Document::Connect() {
     if (std::holds_alternative<model::SrcPadKey>(canvas_->selection()) &&
         !inspector().isAncestorOf(QApplication::focusWidget())) {
       ShowSelection();
+    }
+    commands::State now;
+    Fill(now);
+    if (std::exchange(run_wanted_, false) &&
+        now.verdict == commands::Verdict::kReady) {
+      Run();
     }
   });
   connect(&runs_, &RunFlow::RunBegan, this,
@@ -287,7 +296,9 @@ void Document::Connect() {
   connect(problems_, &ProblemsPane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
   connect(problems_, &ProblemsPane::RemedyWanted, this,
-          [this](const doc::Remedy& remedy) { edits_.Mend(remedy, [] {}); });
+          [this](const doc::Remedy& remedy) {
+            edits_.Mend(remedy, [this, remedy] { runs_.Mended(remedy); });
+          });
   connect(problems_, &ProblemsPane::SettingWanted, this,
           [this](const std::string& element, const std::string& property) {
             GoTo(element);
@@ -305,7 +316,7 @@ void Document::Connect() {
   connect(&runs_, &RunFlow::RunEnded, this, &Document::RunEnded);
   connect(&runs_, &RunFlow::RunEnded, this, [this] {
     if (const auto remedy = std::exchange(mending_, std::nullopt)) {
-      edits_.Mend(*remedy, [this] { Do(Command::kRun); });
+      edits_.Mend(*remedy, [this] { Run(); });
     }
   });
 }
@@ -452,7 +463,12 @@ void Document::Do(Command command) {
       Know();
       break;
     case Command::kRun:
-      if (const auto why = runs_.Run()) emit Said(*why);
+      if (runs_.validating()) {
+        run_wanted_ = true;
+        runs_.Hurry();
+      } else {
+        Run();
+      }
       break;
     case Command::kStop:
       runs_.Stop();
@@ -488,6 +504,7 @@ void Document::Fill(commands::State& s) const {
   s.has_box = !BoxesIn(canvas_->selection()).empty();
   s.by_hand = edits_.arrangement().ByHand();
   s.validating = runs_.validating();
+  s.run_wanted = run_wanted_;
   s.running = runs_.running();
   s.busy = busy_ > 0;
   s.reading = files_.Reading();
@@ -618,6 +635,10 @@ void Document::ReadCatalog() {
   if (!runs_.running()) Opened();
 }
 
+void Document::Run() {
+  if (const auto why = runs_.Run()) emit Said(*why);
+}
+
 void Document::Cancel() {
   runs_.Cancel();
   exports_.Cancel();
@@ -647,11 +668,12 @@ void Document::MendAndRun() {
     mending_ = remedy;
     runs_.Stop();
   } else {
-    edits_.Mend(*remedy, [this] { Do(Command::kRun); });
+    edits_.Mend(*remedy, [this] { Run(); });
   }
 }
 
 void Document::Changed() {
+  run_wanted_ = false;  // of what it was before
   ShowDocument();
   Choose([](doc::PaneChoice& p) { p.Edited(); });
   runs_.Edited();

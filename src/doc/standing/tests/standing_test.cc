@@ -34,7 +34,12 @@ int main() {
   GPS_CHECK(StandingOf(f).word == "Checking…" && StandingOf(f).can_cancel);
   f.slow_start = true;
   GPS_CHECK(Contains(StandingOf(f).sentence, "loads a model"));
-  f.slow_start = f.state.validating = false;
+  f.state.run_wanted = true;  // Run was pressed meanwhile
+  GPS_CHECK_EQ(StandingOf(f).word, "Checking, then running…");
+  GPS_CHECK(Contains(StandingOf(f).sentence, "loads a model") &&
+            Contains(StandingOf(f).sentence, "It runs as soon as") &&
+            StandingOf(f).can_cancel);
+  f.slow_start = f.state.validating = f.state.run_wanted = false;
   f.state.verdict = Verdict::kReady;
   Standing s = StandingOf(f);
   GPS_CHECK(s.tone == Tone::kGood && s.word == "Checked");

@@ -65,7 +65,8 @@ enum class Command {
 };
 std::span<const Command> All();
 
-// What the last check said; Run needs kReady. kPart: nothing in it is a source.
+// What the last check said; Run needs kReady, and while it is being checked it
+// waits for the answer. kPart: nothing in it is a source.
 enum class Verdict { kNone, kProblem, kIncomplete, kPart, kReady };
 
 struct State {
@@ -74,9 +75,10 @@ struct State {
   bool can_undo = false;
   bool can_redo = false;
   bool has_selection = false;
-  bool has_box = false;  // it is elements or templates, not a link
-  bool by_hand = false;  // a box was moved: the layout is not the studio's
-  bool validating = false;
+  bool has_box = false;     // it is elements or templates, not a link
+  bool by_hand = false;     // a box was moved: the layout is not the studio's
+  bool validating = false;  // or it is about to be, after an edit
+  bool run_wanted = false;  // Run was pressed meanwhile
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI
   bool reading = false;   // that is a gst-launch command: it can be given up

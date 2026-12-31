@@ -55,8 +55,11 @@ std::string_view Edit(const State& s) {
 std::string Play(const State& s) {
   return FirstOf({Engine(s), If(s.running, "It is running already"),
                   If(s.busy, "Wait a moment: the studio is at work"),
-                  If(s.validating, "It is being checked"),
                   If(s.empty, "Nothing here yet: add an element first")});
+}
+
+std::string_view Checked(const State& s) {
+  return If(s.validating, "It is being checked");
 }
 
 // What is done to a pipeline needs one in front.
@@ -300,14 +303,16 @@ std::string WhyOff(Command command, const State& s) {
       return FirstOf(
           {Studio(s), Edit(s), If(!s.has_selection, "Nothing is selected")});
     case Command::kValidate:
-      return FirstOf({Studio(s), Play(s)});
+      return FirstOf({Studio(s), Play(s), Checked(s)});
     case Command::kRun:
-      return FirstOf({Studio(s), Play(s), VerdictWhy(s.verdict)});
+      return FirstOf({Studio(s), Play(s),
+                      If(s.run_wanted, "It runs as soon as the check is done"),
+                      s.validating ? "" : VerdictWhy(s.verdict)});
     case Command::kExport:  // The host supplies or receives the missing end.
       if (s.verdict == Verdict::kPart || s.verdict == Verdict::kIncomplete) {
-        return FirstOf({Studio(s), Play(s)});
+        return FirstOf({Studio(s), Play(s), Checked(s)});
       }
-      return FirstOf({Studio(s), Play(s), VerdictWhy(s.verdict)});
+      return FirstOf({Studio(s), Play(s), Checked(s), VerdictWhy(s.verdict)});
     case Command::kStop:
       return std::string(If(!s.running, "The pipeline is not running"));
   }

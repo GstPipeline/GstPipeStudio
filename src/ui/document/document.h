@@ -186,6 +186,7 @@ class Document : public QWidget {
   void BringStreet();  // DeepStream's own detector at work, to go on from
   void TakeCode(const std::string& file);  // the pipeline that it holds
   void Take(const ModelFlow::Use& use);
+  void Run();
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
   bool WriteBackup();  // false: it could not be
@@ -202,6 +203,7 @@ class Document : public QWidget {
   int serial_;
   int busy_ = 0;
   std::optional<doc::Remedy> mending_;    // when the run that is stopped ends
+  bool run_wanted_ = false;               // as soon as the check says it can
   std::optional<doc::HotExit> hot_exit_;  // none: hot exit is off
   QTimer backup_timer_;                   // when its Write is due
   doc::PaneChoice pane_;

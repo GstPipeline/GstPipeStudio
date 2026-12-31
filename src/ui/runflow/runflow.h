@@ -64,7 +64,11 @@ class RunFlow : public QObject {
   // look: the user waits for the answer (an import), and is shown it.
   void CheckNow(bool look);
   void Ask();     // the user's own: also of one that is held
+  void Hurry();   // the user waits for the check that runs or is due
   void Cancel();  // the check that runs
+  // It has just been done: what it was for is no longer told, nor done twice
+  // while the check looks again.
+  void Mended(const doc::Remedy& remedy);
   // The document's numbers go: it is not the one that ran.
   void Forget();
   std::optional<std::string> Run();  // why not
@@ -74,7 +78,7 @@ class RunFlow : public QObject {
   // What would help the run along, of this document's own elements.
   std::optional<doc::Remedy> Help() const;
 
-  bool validating() const { return schedule_.running(); }
+  bool validating() const;  // a check runs, or is due after an edit
   bool running() const { return run_.has_value(); }
   bool idle() const;                   // nothing runs and no check is due
   void Fill(doc::Facts& facts) const;  // all it knows: not the state

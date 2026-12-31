@@ -24,6 +24,8 @@ Settings** has that size too.
 Press **Run** (Ctrl+Enter). A window with the moving picture opens. While it plays, every box says how long it works on a picture and how
 many pass each second. **Stop** ends it.
 
+Every change is checked first. Press Run at once if you like: it plays as soon as the check is done.
+
 ## 3. Put something in between
 
 Take **videobalance** from the list at the left (type `balance` in its search) and drop it on the link behind `videotestsrc`. The link

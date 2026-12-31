@@ -150,6 +150,14 @@ void RunFlow::Ask() {
   Begin(true);
 }
 
+void RunFlow::Hurry() {
+  asked_ = true;
+  // The pause after the last edit is over. One of the pipeline as it is now
+  // goes on.
+  if (!schedule_.running() || schedule_.cancel_wanted()) schedule_.DueNow();
+  Schedule();
+}
+
 void RunFlow::Begin(bool look) {
   asked_ = look;
   fresh_ = true;
@@ -160,6 +168,14 @@ void RunFlow::Begin(bool look) {
 void RunFlow::Cancel() {
   schedule_.Cancel();
   Schedule();
+}
+
+void RunFlow::Mended(const doc::Remedy& remedy) {
+  std::vector<doc::Problem> left = problems_;
+  std::erase_if(left, [&remedy](const doc::Problem& problem) {
+    return problem.remedy == remedy;
+  });
+  ShowProblems(std::move(left), "Checking what that changed…");
 }
 
 void RunFlow::Forget() {
@@ -208,7 +224,7 @@ void RunFlow::Fill(doc::Facts& facts) const {
   facts.problems = problems_;
   facts.held = held();
   facts.slow_start = running() ? trend_.empty() && playing_.elapsed() > kSlowMs
-                               : slow_ && validating();
+                               : slow_ && schedule_.running();
   facts.stopping = stopping_;
   facts.running_ms = running() ? static_cast<double>(playing_.elapsed()) : 0;
   facts.ended = ended_;
@@ -258,10 +274,13 @@ void RunFlow::ShowProblems(std::vector<doc::Problem> problems,
   MarkBoxes();
 }
 
-bool RunFlow::idle() const {
-  return !schedule_.running() && !schedule_.DueIn(os::Now()).has_value() &&
-         !run_;
+bool RunFlow::validating() const {
+  // While a run plays, one that is due waits for its end.
+  return schedule_.running() ||
+         (!run_ && schedule_.DueIn(os::Now()).has_value());
 }
+
+bool RunFlow::idle() const { return !run_ && !validating(); }
 
 void RunFlow::Schedule() {
   if (schedule_.cancel_wanted() && token_) token_->Cancel();
