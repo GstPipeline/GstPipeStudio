@@ -22,6 +22,8 @@ package [commands] as C_0003371263257046219178 {
 package [cppliteral] as C_0012689345093979053685 {
 }
 package [detector] as C_0011020086622913529697 {
+package [coco] as C_0002649541755997309928 {
+}
 package [fitting] as C_0008485995738242120975 {
 }
 package [nvinfer] as C_0002741236992869329729 {
