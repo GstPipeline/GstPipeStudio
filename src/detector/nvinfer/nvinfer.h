@@ -18,6 +18,8 @@ namespace gps::detector {
 
 // Where DeepStream is, whichever version.
 inline constexpr const char* kDeepStream = "/opt/nvidia/deepstream/deepstream";
+// What is said when a file of it is not there.
+std::string WithoutDeepStream(const std::string& file);
 
 // The property of nvinfer that names its settings file.
 inline constexpr const char* kSettingsProperty = "config-file-path";

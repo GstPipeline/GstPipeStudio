@@ -45,7 +45,7 @@ def main():
         if os.path.exists("/opt/nvidia/deepstream/deepstream/samples/configs/deepstream-app/config_infer_primary.txt"):
             check(code == 0 and os.path.exists(answer["settings"]) and answer["settings"] in answer["pipeline"], f"{code} {answer}")
         else:
-            check(code == 1 and "comes with DeepStream is not here" in answer["message"], f"{code} {answer}")
+            check(code == 1 and "needs NVIDIA DeepStream, which is not on this computer" in answer["message"], f"{code} {answer}")
     return finish("cli_model_test")
 
 

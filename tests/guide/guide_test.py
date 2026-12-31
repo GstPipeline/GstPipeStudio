@@ -167,7 +167,8 @@ def wrong(command, code, stopped, out, err):
   except (ValueError, IndexError):  # a drawing, a help
     return '' if code == 0 else f'exit {code}'
   told = said.get('error') or said.get('message') or ''
-  if ' is not installed' in told:  # so it says; DeepStream seldom is
+  # So it says; DeepStream seldom is.
+  if ' is not installed' in told or 'which is not on this computer' in told:
     print(f'not run to its end: "{command}": {told}')
     absent.append(command)
     return ''

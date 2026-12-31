@@ -59,6 +59,11 @@ std::string Line(const char* name, const Place& place, const char* about) {
 
 }  // namespace
 
+std::string WithoutDeepStream(const std::string& file) {
+  return "This needs NVIDIA DeepStream, which is not on this computer: " +
+         file + " is missing";
+}
+
 const std::vector<Preparation>& Preparations() {
   static const std::vector<Preparation> kAll{
       {"0 to 1, red first", 1 / 255.0, {}, false},

@@ -35,10 +35,7 @@ std::variant<Sample, std::string> SampleIn(const std::string& folder,
   const Sample sample{to + "/" + kName, StreetOf(deepstream)};
   if (os::Exists(sample.settings)) return sample;
   const auto text = os::ReadFile(from + "/" + kName);
-  if (!text) {
-    return "The detector that comes with DeepStream is not here: " + from +
-           "/" + kName + " is missing";
-  }
+  if (!text) return WithoutDeepStream(from + "/" + kName);
 
   // What it names is copied beside it. For one video it takes one picture at a
   // time.

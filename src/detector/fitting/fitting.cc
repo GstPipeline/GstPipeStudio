@@ -328,9 +328,8 @@ std::variant<Told, std::string> Ask(const std::string& onnx) {
 
 std::optional<std::string> WhyNotHere() {
   const std::string header = std::string(kDeepStream) + kHeader;
-  if (os::Exists(header)) return std::nullopt;
-  return "This needs NVIDIA DeepStream, which is not on this computer: " +
-         header + " is missing";
+  return os::Exists(header) ? std::nullopt
+                            : std::optional(WithoutDeepStream(header));
 }
 
 std::string InWords(const std::vector<Way::Found>& found) {
