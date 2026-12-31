@@ -43,6 +43,7 @@ class C_0015692005555645138032 {
 +OpenCopy(const std::string & path) : std::optional<std::string>
 +Owners() const : std::map<std::string,std::string>
 +Plan() const : std::variant<model::Plan,std::string>
++PlanOf(const model::Graph & part) const : std::variant<model::Plan,std::string>
 +PlanToPlay() const : std::variant<model::Plan,std::string>
 +PlayedPlan() const : std::variant<model::Plan,std::string>
 +Redo() : void
