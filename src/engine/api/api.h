@@ -129,7 +129,9 @@ struct Diagnostic {
   // which does not start without them.
   std::vector<Setting> settings{};
   std::optional<model::SrcPadKey> behind{};  // between goes there, not at pad
-  std::string caps{};  // that the link of this pad is to ask for, against it
+  // That the link of this pad is to ask for, against it; beside between: the
+  // link behind the first one there.
+  std::string caps{};
   bool operator==(const Diagnostic&) const = default;
 };
 
@@ -160,7 +162,8 @@ class RunObserver {
   virtual void Sample(const MetricsSample&) {
   }  // with RunOptions::measure; the last one comes before finished
   // The result is known, the pipeline still has to come down: an element that
-  // hangs may never let it, and Finished() is not called then.
+  // hangs may never let it, and Finished() is not called then. Of one that
+  // crashed it comes on another thread, and the program ends when it returns.
   virtual void Ending(const RunResult&) {}
   virtual void Finished(const RunResult& result) = 0;
 };
@@ -225,7 +228,9 @@ struct ValidateOptions {
       log;  // called on the validating thread; may be empty
   std::function<void(const Report&)>
       found{};  // the answer, on the same thread, before the pipeline comes
-                // down: an element that hangs may never let it. May be empty
+                // down: an element that hangs may never let it. Of one that
+                // crashed, on another thread, and the program ends when this
+                // returns. May be empty
 };
 
 // Asked from another thread (or, with `also`, from a signal flag); a validation

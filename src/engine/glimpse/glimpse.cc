@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
+#include "engine/metadata/metadata.h"
 #include "engine/policy/policy.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
@@ -189,26 +191,28 @@ class Changed {
                    {"max-size-bytes", "0"},
                    {"max-size-time", "0"}});
     Then("videorate", {{"drop-only", "true"}, {"max-rate", kPerSecond}});
-    bool sized = false;
-    if (place.memory == "memory:NVMM") {
+    // Behind DeepStream videoscale may crash, off the card too.
+    const bool by_card =
+        place.memory == "memory:NVMM" ||
+        (place.memory.empty() && IsMarked(plan_, place.pad.element));
+    if (by_card) {
       if (place.cameras > 1) {
-        const Size grid = GridOf(place.cameras);
+        const Grid grid = GridFor(place.cameras);
         Then("nvmultistreamtiler",
-             {{"columns", std::to_string(grid.width)},
-              {"rows", std::to_string(grid.height)},
+             {{"columns", std::to_string(grid.columns)},
+              {"rows", std::to_string(grid.rows)},
               {"width", std::to_string(picture.width)},
               {"height", std::to_string(picture.height)}});
       }
       Then("nvvideoconvert");
-      next_ = SizeCaps(picture);  // the card makes it smaller
-      sized = true;
+      next_ = SizeCaps(picture);
     } else if (place.memory == "memory:GLMemory") {
       Then("gldownload");
     } else if (place.memory == "memory:CUDAMemory") {
       Then("cudadownload");
     }
     Then("videoconvert");
-    if (!sized && picture.width != place.size.width) {
+    if (!by_card && picture.width != place.size.width) {
       Then("videoscale");
       next_ = SizeCaps(picture);
     }
@@ -217,11 +221,6 @@ class Changed {
                            {"max-files", "3"},
                            {"async", "false"},
                            {"sync", "false"}});
-  }
-
-  static Size GridOf(int cameras) {
-    const int columns = static_cast<int>(std::ceil(std::sqrt(cameras)));
-    return {columns, (cameras + columns - 1) / columns};
   }
 
   const model::Plan& Made() const { return plan_; }
@@ -264,9 +263,9 @@ std::variant<Glimpse, std::string> Look(Engine& engine, const model::Plan& plan,
   const auto found = PlaceOf(engine, plan, pads, sight.element);
   if (const auto* why = std::get_if<std::string>(&found)) return *why;
   const Place& place = std::get<Place>(found);
-  const Size grid = Changed::GridOf(place.cameras);
+  const Grid grid = GridFor(place.cameras);
   const Size picture =
-      Shrunk({place.size.width * grid.width, place.size.height * grid.height});
+      Shrunk({place.size.width * grid.columns, place.size.height * grid.rows});
 
   const os::TempFolder folder("gps-glimpse");
   if (folder.path().empty()) {

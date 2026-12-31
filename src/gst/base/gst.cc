@@ -74,6 +74,14 @@ void CloseSinks(GstElement* pipeline) {
   gst_iterator_free(all);
 }
 
+GstFlowReturn FlowSaid(GstMessage* error) {
+  const GstStructure* details = nullptr;
+  gst_message_parse_error_details(error, &details);
+  int flow = GST_FLOW_OK;
+  if (details) gst_structure_get_int(details, "flow-return", &flow);
+  return static_cast<GstFlowReturn>(flow);
+}
+
 std::string FactoryOf(GstElement* element) {
   GstElementFactory* const factory = gst_element_get_factory(element);
   return factory != nullptr ? GST_OBJECT_NAME(factory) : "";

@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <string>
 
@@ -117,6 +118,21 @@ int main() {
       [](gps::os::JsonOut& out) { gps::os::AnswerFound(out, "found", 3, 50); },
       0);
   GPS_CHECK(told.text == "found\n" && told.exit_code == 3);
+  // A crash on the way out takes the answer along; one before it is a crash.
+  const auto crash = [](gps::os::JsonOut&) { std::abort(); };
+  const auto caught = [&](bool found) {
+    return By(
+        [&](gps::os::JsonOut& out) {
+          gps::os::CatchStopSignals(60'000);
+          if (found) gps::os::AnswerFound(out, "found", 3, 60'000);
+          crash(out);
+        },
+        0);
+  };
+  told = caught(true);
+  GPS_CHECK(told.text == "found\n" && told.exit_code == 3);
+  told = caught(false);
+  GPS_CHECK(told.text.empty() && told.exit_code == -1);
   // After the answer, which is read slowly and is more than a pipe holds.
   const std::string answer(300'000, 'x');
   told = By(

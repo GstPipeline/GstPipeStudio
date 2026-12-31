@@ -23,6 +23,7 @@ struct PutBehind {  // a new element, in the link of this src pad
   model::SrcPadKey pad;
   bool before_caps = false;                 // see Editor::AddAfter
   std::vector<engine::Setting> settings{};  // it does not start without them
+  std::string caps{};                       // that are asked of it
   bool operator==(const PutBehind&) const = default;
 };
 struct PutEach {  // one behind each of these outputs of one element

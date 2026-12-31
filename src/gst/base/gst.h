@@ -17,6 +17,10 @@ std::string Take(gchar* text);
 // "Resource not found." plus the last line of the debug text ("No such file or
 // directory").
 std::string ErrorText(const GError* error, const gchar* debug);
+// What came back to the element from those behind it, when that is all its
+// error says ("streaming stopped, reason error (-5)"); GST_FLOW_OK: it says
+// more.
+GstFlowReturn FlowSaid(GstMessage* error);
 // The name of the factory it was made by; "": by none.
 std::string FactoryOf(GstElement* element);
 // A new Request pad by its exact name or its template name.

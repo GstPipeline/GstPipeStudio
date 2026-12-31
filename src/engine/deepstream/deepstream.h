@@ -3,7 +3,8 @@
 // files (nvinfer paths relative to config-file-path, nvtracker library/config
 // paths, nvstreammux batch-size and live-source rules, nvmultistreamtiler grid
 // capacity, which element lets cameras come and go, what limits them and what
-// it leaves behind at the end), and where two of them contradict each other. A
+// it leaves behind at the end, where one fails and says nothing), and where two
+// of them contradict each other. A
 // value that is a matter of taste, a threshold for one, is nobody's business
 // here.
 // SPDX-License-Identifier: MIT
@@ -30,6 +31,18 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan);
 std::optional<Diagnostic> AsksFor(const model::Plan& plan,
                                   const std::string& element,
                                   const std::string& said);
+
+// Why this element failed, of one that does not say it itself. pads: what a
+// check, or a run, saw of them until then.
+std::optional<Diagnostic> WhyItFailed(const model::Plan& plan,
+                                      const std::string& element,
+                                      const std::vector<PadReport>& pads);
+
+// A place for each camera, in rows of about the same length as the columns.
+struct Grid {
+  int columns = 1, rows = 1;
+};
+Grid GridFor(int cameras);
 
 // What one of its elements cannot start without, as far as it is known here:
 // for whoever puts one in.

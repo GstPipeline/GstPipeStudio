@@ -78,7 +78,8 @@ void WhenInputEnds(std::function<void()> then);
 // for.
 void StillEnding();
 // What a forced end leaves on stdout, for whoever reads the answer: one line,
-// "" nothing; and the code it ends with.
+// "" nothing; and the code it ends with. In a program that catches the stop
+// signals a crash leaves the line too.
 void ForceEndSays(const JsonOut& out, const std::string& line,
                   int exit_code = 1);
 // The answer is known and only the way out is left, on which GStreamer may

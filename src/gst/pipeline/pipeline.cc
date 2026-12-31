@@ -19,6 +19,7 @@
 
 #include "gst/base/gst.h"
 #include "gst/base/log.h"
+#include "gst/culprit/culprit.h"
 #include "gst/mismatch/mismatch.h"
 #include "gst/pipeline/ending.h"
 #include "gst/pipeline/frames.h"
@@ -913,6 +914,21 @@ struct LivePipeline::Impl {
     return before;
   }
 
+  // One behind the element that spoke failed and did not say so.
+  void Accuse(const Culprit& culprit, BusEvent& event) {
+    event.element = PlanElementOf(GST_OBJECT(culprit.element));
+    gst_object_unref(culprit.element);
+    event.text = culprit.or_behind
+                     ? "It failed, or an element behind it, and does not say "
+                       "why."
+                     : "It failed, and does not say why.";
+    if (!event.given.empty()) {
+      event.text += " What came to it: " + event.given + ".";
+    }
+    event.message = event.element + ": " + event.text;
+    Say("failed: " + event.message);
+  }
+
   std::optional<Disagreement> Behind(GstMessage* error) const {
     if (!SaysNotNegotiated(error)) return std::nullopt;
     GstElement* from = ByName(PlanElementOf(GST_MESSAGE_SRC(error)));
@@ -1006,6 +1022,7 @@ LivePipeline::CreateResult LivePipeline::Create(const model::Plan& plan,
   impl->log = std::move(log);
   impl->pipeline = gst_pipeline_new("gps-pipeline");
   impl->bus = gst_element_get_bus(impl->pipeline);
+  WatchForCulprits(impl->bus);
   if (options.with_pipeline) options.with_pipeline(impl->pipeline);
   if (auto error = impl->Build(options)) return {nullptr, error};
   return {std::unique_ptr<LivePipeline>(new LivePipeline(std::move(impl))),
@@ -1137,9 +1154,12 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
                           std::string_view(error->message) == kWindowClosed;
     event.of_setting = is_error && IsOfSetting(error);
     if (is_error && GST_IS_ELEMENT(GST_MESSAGE_SRC(msg))) {
-      auto* speaker = GST_ELEMENT(GST_MESSAGE_SRC(msg));
-      event.factory = FactoryOf(speaker);
-      event.given = GivenTo(speaker);
+      const auto culprit = CulpritOf(msg);
+      auto* who =
+          culprit ? culprit->element : GST_ELEMENT(GST_MESSAGE_SRC(msg));
+      event.factory = FactoryOf(who);
+      event.given = GivenTo(who);
+      if (culprit) impl_->Accuse(*culprit, event);
     }
     if (event.disagreement) {
       impl_->Say("formats: " + event.disagreement->message);

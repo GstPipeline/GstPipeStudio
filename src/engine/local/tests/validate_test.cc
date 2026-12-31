@@ -531,6 +531,25 @@ void OddColours() {
 }
 
 // A check that waited in vain says for whom.
+void ForAProgram() {
+  std::puts("-- what a program takes must be where it can read it");
+  Plan p;
+  p.elements = {El("s", "fakesrc", {{"num-buffers", "5"}}),
+                El("mine", "appsink")};
+  const std::string far =
+      "video/x-raw(memory:NVMM),format=NV12,width=8,"
+      "height=8,framerate=30/1";
+  p.links = {Ln("s", "src", "mine", "sink", far)};
+  auto r = Validate(p);
+  GPS_CHECK(r.status == Status::kOk);
+  GPS_CHECK_EQ(r.diagnostics.size(), 1u);
+  if (r.diagnostics.empty()) return;
+  GPS_CHECK_EQ(r.diagnostics[0].element, std::string("mine"));
+  GPS_CHECK(Contains(r.diagnostics[0].message, "graphics card (NVMM)"));
+  p.links[0].caps = "video/x-raw,format=NV12,width=8,height=8,framerate=30/1";
+  GPS_CHECK(Validate(p).diagnostics.empty());
+}
+
 void WhoWasSilent() {
   std::puts(
       "-- a source that sends nothing; an element that keeps all it gets");
@@ -920,6 +939,7 @@ int main(int argc, char** argv) {
   ForkOfTwoFormats();
   TimingAndLive();
   OddColours();
+  ForAProgram();
   WhoWasSilent();
   Parts();
   SlowStart();

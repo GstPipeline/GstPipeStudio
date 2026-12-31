@@ -74,7 +74,8 @@ picture does not enter `nvinfer`. Put `nvvideoconvert` where one becomes the oth
 [Find what is slow](slow.md) shows whether that is where the time goes.
 
 **Bring the cameras of `nvmultiurisrcbin` apart or together before `nvvideoconvert`**, with `nvstreamdemux` or `nvmultistreamtiler`. Otherwise
-DeepStream 6.4 crashes when the pipeline stops, and your program with it. Check says so, and one button puts the element there.
+DeepStream 6.4 crashes when the pipeline stops, and your program with it. Check says so, and one button puts the element there. Behind
+`nvstreammux` it is the way out of the card that takes no batch: DeepStream only says *Internal data stream error* then, and at the camera.
 
 **Leave `src-crop` of `nvvideoconvert` alone unless you cut.** Set to `0:0:0:0`, its own default, it loses the place of everything
 `nvinfer` found (DeepStream 6.4): labels stay, boxes do not.

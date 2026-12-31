@@ -89,16 +89,38 @@ int main() {
 
   std::puts("-- a remedy is written as operations that do it");
   engine.Knows("queue", "sink|<src", {"leaky"});
-  gps::json::Writer w;
-  w.BeginArray();
-  gps::doc::Write(
-      w, gps::doc::Remedy(gps::doc::PutBehind{
-             "queue", g.links()[0].src, false, {{"leaky", "downstream"}}}));
-  w.End();
-  GPS_CHECK_EQ(Why(Run(g, engine, w.str())), std::string());
-  GPS_CHECK_EQ(g.elements().back().factory, std::string("queue"));
-  GPS_CHECK_EQ(g.elements().back().props.at("leaky"),
-               std::string("downstream"));
+  const auto mend = [&](const gps::doc::Remedy& remedy) {
+    gps::json::Writer w;
+    w.BeginArray();
+    gps::doc::Write(w, remedy);
+    w.End();
+    GPS_CHECK_EQ(Why(Run(g, engine, w.str())), std::string());
+  };
+  const auto pad = g.links()[0].src;
+  mend(gps::doc::PutBehind{"queue",
+                           pad,
+                           false,
+                           {{"leaky", "downstream"}},
+                           "video/x-raw,format=BGR"});
+  const auto& queue = g.elements().back();
+  GPS_CHECK_EQ(queue.factory, std::string("queue"));
+  GPS_CHECK_EQ(queue.props.at("leaky"), std::string("downstream"));
+  const auto caps_behind = [&g](const std::string& element) {
+    std::string caps;
+    for (const auto& l : g.links()) {
+      if (l.src.element == element) caps = l.caps;
+    }
+    return caps;
+  };
+  GPS_CHECK_EQ(caps_behind(queue.name), std::string("video/x-raw,format=BGR"));
+  GPS_CHECK_EQ(caps_behind(pad.element), std::string("video/x-raw"));
+  mend(gps::doc::AskFor{"video/x-raw,width=9", pad});
+  GPS_CHECK_EQ(caps_behind(pad.element), std::string("video/x-raw,width=9"));
+  mend(gps::doc::SetTo{queue.name, {{"leaky", "no"}}});
+  GPS_CHECK_EQ(g.elements().back().props.at("leaky"), std::string("no"));
+  const auto links = g.links().size();
+  mend(gps::doc::RemoveLink{pad});
+  GPS_CHECK_EQ(g.links().size(), links - 1);
 
   std::puts("-- the first that cannot be done: which, and why");
   GPS_CHECK(Contains(Why(Run(g, engine, R"([{"op":"fly"}])")),

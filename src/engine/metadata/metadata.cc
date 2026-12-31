@@ -165,6 +165,37 @@ std::vector<Diagnostic> Unwritten(const model::Plan& plan,
   return out;
 }
 
+bool IsMarked(const model::Plan& plan, const std::string& element) {
+  const std::vector<const Element*> before = model::Before(plan, element);
+  const Element* itself = plan.Find(element);
+  const auto marks = [](const Element* e) { return Writes(e, Mark::kBatch); };
+  return (itself && marks(itself)) || std::ranges::any_of(before, marks);
+}
+
+// GStreamer 1.20.0 to 1.20.4 (Ubuntu 22.04 has 1.20.3) reads past the end of a
+// list of its own when videoscale changes the size of a picture that has a
+// record beside it which is not GStreamer's. (Seen with 6.4, and read in the
+// source; mended in 1.20.5.)
+std::optional<Diagnostic> WhyItCrashed(const model::Plan& plan,
+                                       const std::string& element) {
+  const Element* e = plan.Find(element);
+  if (!e || e->factory != "videoscale" || !IsMarked(plan, element)) {
+    return std::nullopt;
+  }
+  Diagnostic d{element, "",
+               "It crashed, and took the whole program with it: before "
+               "GStreamer 1.20.5, videoscale cannot take a picture that came "
+               "through DeepStream. nvvideoconvert before it gives the size "
+               "instead.",
+               true};
+  for (const model::Plan::Link& link : plan.links) {
+    if (link.sink.element == element) d.behind = link.src;
+    if (link.src.element == element) d.caps = link.caps;
+  }
+  if (!d.caps.empty()) d.between = {"nvvideoconvert"};  // the size it had to be
+  return d;
+}
+
 std::vector<std::string> FoundBehind(const model::Plan& plan) {
   std::vector<std::string> out;
   for (const Element& e : plan.elements) {

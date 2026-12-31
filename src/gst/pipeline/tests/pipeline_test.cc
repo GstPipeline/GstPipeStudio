@@ -623,6 +623,52 @@ int main(int argc, char** argv) {
     GPS_CHECK_EQ(widths, std::string("sink_0 slow sink_1 fast "));
   }
 
+  // a_programs_end_holds_nothing_up: nobody takes what comes to an appsink
+  // here, and the others get theirs to the end
+  for (const char* const most : {"1", "0"}) {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "40"}}),
+                  El("t", "tee", {}, {{"src_%u", 2}}),
+                  El("q", "queue", {{"max-size-buffers", "3"}}),
+                  El("out", "appsink", {{"max-buffers", most}}),
+                  El("k", "fakesink")};
+    p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "q", "sink"),
+               Ln("q", "src", "out", "sink"), Ln("t", "src_%u#1", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && PlayToEnd(*pipe, 5000) == "eos");
+  }
+
+  // who_failed_and_did_not_say: not the source, which only hears of it
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "9"}}),
+                  El("bad", "identity"), El("k", "fakesink")};
+    p.links = {Ln("v", "src", "bad", "sink", "video/x-raw,format=BGR"),
+               Ln("bad", "src", "k", "sink")};
+    GstElement* made = nullptr;
+    gst::Options o;
+    o.with_pipeline = [&made](GstElement* pipeline) { made = pipeline; };
+    auto pipe = Make(p, o);
+    GstElement* const bad = gst_bin_get_by_name(GST_BIN(made), "bad");
+    GstPad* const sink = gst_element_get_static_pad(bad, "sink");
+    gst_pad_add_probe(
+        sink, GST_PAD_PROBE_TYPE_BUFFER,
+        [](GstPad*, GstPadProbeInfo* info, gpointer) {
+          gst_buffer_unref(GST_PAD_PROBE_INFO_BUFFER(info));
+          GST_PAD_PROBE_INFO_DATA(info) = nullptr;
+          GST_PAD_PROBE_INFO_FLOW_RETURN(info) = GST_FLOW_ERROR;
+          return GST_PAD_PROBE_HANDLED;
+        },
+        nullptr, nullptr);
+    gst_object_unref(sink);
+    gst_object_unref(bad);
+    const std::string end = PlayToEnd(*pipe);
+    GPS_CHECK(
+        end.starts_with("error: bad: It failed, and does not say why. "
+                        "What came to it: video/x-raw, format=(string)"
+                        "BGR"));
+  }
+
   // repeated_lifecycle_no_leaks: the same plan twice in one process gives the
   // same result
   {

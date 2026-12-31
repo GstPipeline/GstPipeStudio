@@ -16,8 +16,10 @@ namespace {
 
 using gps::engine::Diagnostic;
 using gps::engine::FoundBehind;
+using gps::engine::IsMarked;
 using gps::engine::Mark;
 using gps::engine::Unwritten;
+using gps::engine::WhyItCrashed;
 using gps::model::Plan;
 using gps::model::SrcPadKey;
 using gps::testing::Contains;
@@ -141,6 +143,26 @@ void LastOnes() {
   GPS_CHECK(FoundBehind(Plan{}).empty());
 }
 
+void OffTheCard() {
+  std::puts("-- what DeepStream wrote goes along, and who cannot take it");
+  Plan p = Chain({"nvurisrcbin", "nvstreammux", "nvvideoconvert", "queue",
+                  "videoscale", "fakesink"});
+  GPS_CHECK(!IsMarked(p, "nvurisrcbin"));
+  GPS_CHECK(IsMarked(p, "nvstreammux") && IsMarked(p, "queue"));
+  GPS_CHECK(!WhyItCrashed(p, "queue") && !WhyItCrashed(p, "nobody"));
+  auto why = WhyItCrashed(p, "videoscale");
+  GPS_CHECK(why && why->is_error && why->element == "videoscale");
+  GPS_CHECK(why && why->between.empty());  // nobody says which size
+  p.links.back().caps = "video/x-raw,width=320,height=180";
+  why = WhyItCrashed(p, "videoscale");
+  GPS_CHECK(why && why->between == std::vector<std::string>{"nvvideoconvert"});
+  GPS_CHECK(why && why->behind && why->behind->element == "queue");
+  GPS_CHECK(why && why->caps == p.links.back().caps);
+  // A camera alone, on the card or not, has nothing beside its pictures.
+  const Plan plain = Chain({"nvurisrcbin", "nvvideoconvert", "videoscale"});
+  GPS_CHECK(!WhyItCrashed(plain, "videoscale"));
+}
+
 }  // namespace
 
 int main() {
@@ -150,5 +172,6 @@ int main() {
   AsSet();
   Strangers();
   LastOnes();
+  OffTheCard();
   return gps::testing::Finish("metadata_test");
 }

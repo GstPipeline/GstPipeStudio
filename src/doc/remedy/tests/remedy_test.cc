@@ -70,6 +70,26 @@ int main() {
               put.props.at("leaky") == "downstream");
   }
 
+  std::puts("-- one that must give something certain is asked for it");
+  gps::engine::Diagnostic far{
+      "queue", "sink", "Its pictures …", false, {"queue"}};
+  far.behind = {"identity_0", "src", -1};
+  far.caps = "video/x-raw,format=BGR";
+  const std::optional<Remedy> out = RemedyOf(far);
+  GPS_CHECK(out ==
+            Remedy(PutBehind{
+                "queue", {"identity_0", "src", -1}, false, {}, far.caps}));
+  {
+    Graph h = g;
+    Editor other(h, engine);
+    GPS_CHECK(!Do(other, *out));
+    const std::string put = h.elements().back().name;
+    for (const Graph::Link& l : h.links()) {
+      if (l.src.element == put) GPS_CHECK_EQ(l.caps, far.caps);
+      if (l.sink.element == put) GPS_CHECK(l.caps != far.caps);
+    }
+  }
+
   std::puts("-- what a link is to ask for");
   gps::engine::Diagnostic ask{"queue", "src", "It writes …", false};
   ask.caps = "video/x-h264,profile=high";

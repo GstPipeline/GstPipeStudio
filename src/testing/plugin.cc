@@ -4,7 +4,9 @@
 // (GPS_TEST_CRASH), and one with a second factory (GPS_TEST_TWO). GPS_TEST_NAME
 // names the plugin and its factory. at-start=refuses: it does not start, and
 // says nothing; at-start=blocks: its start does not come back; at-start=stays:
-// it starts, and its stop does not come back.
+// it starts, and its stop does not come back. It crashes as it starts
+// (crashes), at the first picture (crashes-later) or as it stops
+// (crashes-at-stop).
 // SPDX-License-Identifier: MIT
 #include <cstdlib>
 
@@ -30,13 +32,25 @@ void SetAtStart(GObject* object, guint, const GValue* value, GParamSpec*) {
   pass->at_start = g_value_dup_string(value);
 }
 
+void CrashWhen(const Pass* pass, const char* when) {
+  if (g_strcmp0(pass->at_start, when) == 0) std::abort();
+}
+
+GstFlowReturn Transform(GstBaseTransform* base, GstBuffer*) {
+  CrashWhen(reinterpret_cast<Pass*>(base), "crashes-later");
+  return GST_FLOW_OK;
+}
+
 GstStateChangeReturn ChangeState(GstElement* element, GstStateChange change) {
-  const char* at_start = reinterpret_cast<Pass*>(element)->at_start;
+  const auto* pass = reinterpret_cast<Pass*>(element);
+  const char* at_start = pass->at_start;
   if (change == GST_STATE_CHANGE_READY_TO_PAUSED) {
+    CrashWhen(pass, "crashes");
     if (g_strcmp0(at_start, "refuses") == 0) return GST_STATE_CHANGE_FAILURE;
     while (g_strcmp0(at_start, "blocks") == 0) g_usleep(G_USEC_PER_SEC);
   }
   if (change == GST_STATE_CHANGE_PAUSED_TO_READY) {
+    CrashWhen(pass, "crashes-at-stop");
     while (g_strcmp0(at_start, "stays") == 0) g_usleep(G_USEC_PER_SEC);
   }
   return GST_ELEMENT_CLASS(pass_parent_class)->change_state(element, change);
@@ -61,6 +75,7 @@ void pass_class_init(PassClass* klass) {
                                         "Passes everything",
                                         "GstPipeStudio tests");
   GST_BASE_TRANSFORM_CLASS(klass)->passthrough_on_same_caps = TRUE;
+  GST_BASE_TRANSFORM_CLASS(klass)->transform_ip = Transform;
 }
 
 void pass_init(Pass*) {

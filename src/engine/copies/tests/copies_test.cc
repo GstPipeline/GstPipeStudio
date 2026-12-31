@@ -74,5 +74,34 @@ int main() {
       SrcPad("dec", nvmm)};
   GPS_CHECK(gps::engine::RedundantCopies(codec, codec_pads).empty());
 
+  std::puts("-- what a program is to take must be where it can read it");
+  Plan taken;
+  taken.elements = {{"infer", "nvinfer", {}, {}},
+                    {"mine", "appsink", {}, {}},
+                    {"screen", "nveglglessink", {}, {}}};
+  taken.links = {{{"infer", "src", -1}, {"mine", "sink"}, "", {}}};
+  const auto mine = [&taken](const std::string& caps) {
+    PadReport in;
+    in.element = "mine";
+    in.pad = in.identity = "sink";
+    in.linked = true;
+    in.caps = caps;
+    PadReport shown = in;
+    shown.element = "screen";
+    return gps::engine::OutOfReach(taken, {SrcPad("infer", caps), in, shown});
+  };
+  const auto far = mine(nvmm);
+  GPS_CHECK_EQ(far.size(), 1U);
+  if (!far.empty()) {
+    GPS_CHECK(far[0].element == "mine" && !far[0].is_error);
+    GPS_CHECK(Contains(far[0].message, "your program cannot read them"));
+    GPS_CHECK(far[0].behind == taken.links[0].src);
+    GPS_CHECK(far[0].between == std::vector<std::string>{"nvvideoconvert"});
+    GPS_CHECK_EQ(far[0].caps, std::string("video/x-raw,format=BGR"));
+  }
+  GPS_CHECK(mine(cpu).empty() && mine(h264).empty() && mine("").empty());
+  const auto gl = mine("video/x-raw(memory:GLMemory), format=(string)RGBA");
+  GPS_CHECK(gl.size() == 1 && gl[0].between.empty());  // told all the same
+
   return gps::testing::Finish("copies_test");
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/copies/copies.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -17,9 +18,9 @@
 namespace gps::engine {
 namespace {
 
-bool IsDeviceMemory(std::string_view mem) {
-  return mem == "NVMM" || mem == "CUDAMemory" || mem == "GLMemory" ||
-         mem == "DMABuf";
+// A DMABuf a program can read, slowly; elements go on with it on the card.
+bool IsDeviceMemory(const std::string& mem) {
+  return model::IsOnCard(mem) || mem == "DMABuf";
 }
 
 bool IsRawVideo(std::string_view caps) {
@@ -89,6 +90,33 @@ std::vector<Diagnostic> RedundantCopies(const model::Plan& plan,
         }
       }
     }
+  }
+  return found;
+}
+
+std::vector<Diagnostic> OutOfReach(const model::Plan& plan,
+                                   const std::vector<PadReport>& pads) {
+  std::vector<Diagnostic> found;
+  for (const PadReport& in : pads) {
+    const model::Plan::Element* end =
+        in.is_src ? nullptr : plan.Find(in.element);
+    if (end == nullptr || end->factory != "appsink") continue;
+    const std::string memory = model::MemoryOf(in.caps);
+    const auto link = std::ranges::find(
+        plan.links, end->name, [](const auto& l) { return l.sink.element; });
+    if (!model::IsOnCard(memory) || link == plan.links.end()) continue;
+    Diagnostic d{end->name, in.identity,
+                 "Its pictures stay on the graphics card (" + memory +
+                     "), where your program cannot read them.",
+                 false};
+    if (memory == "NVMM") {
+      d.message +=
+          " nvvideoconvert before it brings them out, as BGR for OpenCV.";
+      d.between = {"nvvideoconvert"};
+      d.behind = link->src;
+      d.caps = "video/x-raw,format=BGR";
+    }
+    found.push_back(d);
   }
   return found;
 }

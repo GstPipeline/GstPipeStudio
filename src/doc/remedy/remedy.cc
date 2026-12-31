@@ -29,10 +29,13 @@ std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
   const auto pad = diagnostic.behind
                        ? diagnostic.behind
                        : model::SrcFromText(diagnostic.element, diagnostic.pad);
-  if (!diagnostic.caps.empty() && pad) return AskFor{diagnostic.caps, *pad};
-  if (diagnostic.between.empty() || !pad) return std::nullopt;
-  return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps,
-                   diagnostic.settings};
+  if (!pad) return std::nullopt;
+  if (!diagnostic.between.empty()) {
+    return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps,
+                     diagnostic.settings, diagnostic.caps};
+  }
+  if (!diagnostic.caps.empty()) return AskFor{diagnostic.caps, *pad};
+  return std::nullopt;
 }
 
 std::optional<Remedy> RemedyOf(const engine::Explanation& explanation) {
@@ -138,8 +141,10 @@ Why Do(Editor& editor, const Remedy& remedy) {
     const auto added =
         editor.AddAfter(put->factory, values, put->pad.element,
                         model::PadText(put->pad), put->before_caps);
-    const auto* why = std::get_if<std::string>(&added);
-    return why ? Why(*why) : std::nullopt;
+    if (const auto* why = std::get_if<std::string>(&added)) return *why;
+    if (put->caps.empty()) return std::nullopt;
+    return editor.SetCaps(std::get<Editor::Added>(added).names[0], "",
+                          put->caps);
   }
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
     for (const model::SrcPadKey& pad : each->pads) {

@@ -3,6 +3,7 @@
 #include "engine/deepstream/deepstream.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include "detector/nvinfer/nvinfer.h"
 #include "engine/api/api.h"
 #include "engine/metadata/metadata.h"
+#include "model/capswords/capswords.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
@@ -515,6 +517,14 @@ void CheckTiler(const model::Plan& plan, const model::Plan::Element& e,
   }
 }
 
+// One picture of so many cameras, before what cannot take them as a batch.
+void AskForTiler(int cameras, Diagnostic& d) {
+  const Grid grid = GridFor(cameras);
+  d.between = {"nvmultistreamtiler"};
+  d.settings = {{"columns", std::to_string(grid.columns)},
+                {"rows", std::to_string(grid.rows)}};
+}
+
 // Changing the batch of nvmultiurisrcbin ends in a SIGSEGV when the pipeline is
 // stopped (measured with 6.4; one that nvstreammux made does not).
 void CheckConvert(const model::Plan& plan, const model::Plan::Element& e,
@@ -537,7 +547,7 @@ void CheckConvert(const model::Plan& plan, const model::Plan::Element& e,
       " in one batch. Put nvmultistreamtiler before it, for one "
       "picture of them all, or nvstreamdemux, for each on its own.";
   d.is_error = false;
-  d.between = {"nvmultistreamtiler"};
+  AskForTiler(UpstreamMuxStreams(plan, e.name), d);
   out.push_back(d);
 }
 
@@ -703,6 +713,47 @@ std::vector<Reading> ReadingsAsSet(const model::Plan& plan) {
     }
   }
   return out;
+}
+
+Grid GridFor(int cameras) {
+  const int columns =
+      std::max(1, static_cast<int>(std::ceil(std::sqrt(cameras))));
+  return {columns, std::max(1, (cameras + columns - 1) / columns)};
+}
+
+// (Measured with 6.4: nvvideoconvert writes "buffer transform failed" into the
+// log, and nothing on the bus.)
+std::optional<Diagnostic> WhyItFailed(const model::Plan& plan,
+                                      const std::string& element,
+                                      const std::vector<PadReport>& pads) {
+  const model::Plan::Element* e = plan.Find(element);
+  const auto link = std::ranges::find(
+      plan.links, element,
+      [](const model::Plan::Link& l) { return l.sink.element; });
+  if (!e || e->factory != "nvvideoconvert" || link == plan.links.end()) {
+    return std::nullopt;
+  }
+  int batch = 0;
+  bool leaves = false;
+  for (const PadReport& p : pads) {
+    if (p.element != element) continue;
+    const std::string memory = model::MemoryOf(p.caps);
+    if (p.is_src) {
+      leaves = leaves || memory == "SystemMemory";
+    } else if (memory == "NVMM") {
+      batch = PositiveInt(model::FieldOf(p.caps, "batch-size"));
+    }
+  }
+  if (batch < 2 || !leaves) return std::nullopt;
+  Diagnostic d{element, "",
+               "The cameras' pictures come to it in batches of " +
+                   std::to_string(batch) +
+                   ", and it cannot take a batch off the graphics card. Put "
+                   "nvmultistreamtiler before it, for one picture of them "
+                   "all, or nvstreamdemux, for each on its own."};
+  d.behind = link->src;
+  AskForTiler(batch, d);
+  return d;
 }
 
 std::vector<std::string> UrisOf(const model::Plan::Element& element,

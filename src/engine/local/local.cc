@@ -30,6 +30,7 @@
 #include "engine/silence/silence.h"
 #include "engine/unset/unset.h"
 #include "engine/verdict/verdict.h"
+#include "gst/crash/crash.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/pretend/pretend.h"
@@ -146,19 +147,42 @@ std::vector<std::string> NamesIn(const model::Plan& plan) {
   return names;
 }
 
-// What the bus holds; of a decoder that does not know why it failed, why.
-std::optional<gst::BusEvent> Next(gst::LivePipeline& pipe, int timeout_ms) {
+PadReport ReportOf(const gst::PadState& p);
+
+std::vector<PadReport> ReportsOf(const gst::LivePipeline& pipe) {
+  std::vector<PadReport> reports;
+  for (const gst::PadState& p : pipe.pads()) reports.push_back(ReportOf(p));
+  return reports;
+}
+
+// Of a crash in this element; one the pipeline put in itself is nobody's.
+Diagnostic CrashIn(const model::Plan& plan, const std::string& element) {
+  if (!plan.Find(element)) {
+    return {"",
+            {},
+            "The program crashed, and GStreamer cannot tell in which element.",
+            true};
+  }
+  if (auto why = WhyItCrashed(plan, element)) return *std::move(why);
+  return {element, {}, "It crashed, and took the whole program with it.", true};
+}
+
+// What the bus holds; of an element that does not say why it failed, why.
+std::optional<gst::BusEvent> Next(const model::Plan& plan,
+                                  gst::LivePipeline& pipe, int timeout_ms) {
   auto event = pipe.PollBus(timeout_ms);
-  if (!event) return event;
-  const std::string why = WhyNotDecoded(event->factory, event->given);
+  if (!event || event->kind != gst::BusEvent::Kind::kError) return event;
+  std::string why = WhyNotDecoded(event->factory, event->given);
+  if (why.empty()) {
+    const auto known = WhyItFailed(plan, event->element, ReportsOf(pipe));
+    if (known) why = known->message;
+  }
   if (!why.empty()) {
     event->text = why;
     event->message = event->element + ": " + why;
   }
   return event;
 }
-
-PadReport ReportOf(const gst::PadState& p);
 
 Diagnostic At(const gst::Disagreement& d) {
   return {d.src.element, model::PadText(d.src), d.message, true,
@@ -244,6 +268,12 @@ class LocalRun : public RunControl {
     if (const auto why = WhyNotStarted(KnownOf(plan_))) {
       return {End::kError, why->element + ": " + why->message, why->element, 0};
     }
+    const gst::CrashWatch crash([&](const std::string& element) {
+      const Diagnostic why = CrashIn(plan_, element);
+      const std::string by = why.element.empty() ? "" : why.element + ": ";
+      observer_->Ending(
+          {End::kError, by + why.message, why.element, os::MsSince(begin)});
+    });
     gst::Options gopts;
     gopts.meter = options_.measure;
     auto created = gst::LivePipeline::Create(
@@ -330,7 +360,7 @@ class LocalRun : public RunControl {
           observer_->Log(std::string(policy::kFinishSays));
         }
       }
-      const auto event = Next(pipe, kBusPollMs);
+      const auto event = Next(plan_, pipe, kBusPollMs);
       // What the others say then is only that the screen is gone.
       closed = closed || (event && event->window_closed);
       if (closed && event && event->kind == gst::BusEvent::Kind::kError) {
@@ -627,10 +657,10 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       looked_at = now;
       if (disagree()) return;
     }
-    auto event = Next(pipe, late ? 0 : kBusPollMs);
+    auto event = Next(plan, pipe, late ? 0 : kBusPollMs);
     // No event can also be a message that says nothing: look behind it.
     for (int i = 0; late && !event && i < kLateLooks; ++i) {
-      event = Next(pipe, 0);
+      event = Next(plan, pipe, 0);
     }
     if (!event && late) {
       SetProblem(r, Status::kTimeout, silence(static_cast<double>(wait_ms)));
@@ -709,7 +739,27 @@ Report LocalEngine::Validate(const model::Plan& plan,
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
-    gopts.meter = true;  // to tell who was silent
+    gopts.meter = true;              // to tell who was silent
+    std::atomic<bool> found{false};  // r is as it will be
+    const gst::CrashWatch crash([&](const std::string& element) {
+      if (!options.found) return;
+      Diagnostic why = CrashIn(plan, element);
+      if (found) {  // it only had to come down
+        Report known = r;
+        why.message =
+            "It crashes when the pipeline stops, and takes the whole "
+            "program with it.";
+        why.is_error = false;
+        known.diagnostics.push_back(std::move(why));
+        options.found(known);
+        return;
+      }
+      Report crashed;
+      SetProblem(crashed, Status::kError, why.message, why.element);
+      crashed.diagnostics = {std::move(why)};
+      Conclude(plan, begin, crashed);
+      options.found(crashed);
+    });
     gst::Unseen unseen;  // checked, not watched; both outlive the pipeline
     gst::StandIns stand_ins;
     gopts.with_pipeline = [&](_GstElement* pipeline) {
@@ -770,9 +820,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
                 : Diagnostic{f.src.element, model::PadText(f.src),
                              RefusalText(f), true, f.between, f.before_caps});
       }
-      for (const gst::PadState& p : pipe.pads()) {
-        r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
-      }
+      r.pads = ReportsOf(pipe);  // before NULL: pads and caps go with it
       for (const model::SrcPadKey& m : snap.missing_pads) {
         r.diagnostics.push_back({m.element, model::PadText(m),
                                  MissingText(m, CameFrom(m.element, r.pads)),
@@ -788,6 +836,10 @@ Report LocalEngine::Validate(const model::Plan& plan,
                           std::back_inserter(r.diagnostics));
         std::ranges::move(Undecodable(plan, r.pads),
                           std::back_inserter(r.diagnostics));
+        std::ranges::move(OutOfReach(plan, r.pads),
+                          std::back_inserter(r.diagnostics));
+      } else if (auto why = WhyItFailed(plan, r.error_element, r.pads)) {
+        r.diagnostics.push_back(*std::move(why));  // with what mends it
       }
       for (Diagnostic& d : known) {
         const bool dup = std::ranges::any_of(
@@ -804,6 +856,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
       }
       Conclude(plan, begin, r);
       lines.Drain(say);
+      found = true;
       if (options.found) options.found(r);
       pipe.Stop();
       lines.Drain(say);

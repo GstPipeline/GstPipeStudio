@@ -359,6 +359,29 @@ int main(int argc, char** argv) {
     GPS_CHECK(std::holds_alternative<model::Imported>(
         p.Import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0,
                  engine::CancelToken{})));
+    // One that crashes is named, and the next check has a worker again.
+    for (const char* when : {"crashes", "crashes-later"}) {
+      model::Plan falls = plan;
+      falls.elements[1].props = {{"at-start", when}};
+      const engine::Report fell = p.Validate(falls, {}, never);
+      GPS_CHECK(fell.status == Status::kError);
+      GPS_CHECK_EQ(fell.error_element, "x");
+      GPS_CHECK_EQ(fell.message,
+                   "It crashed, and took the whole program with it.");
+      GPS_CHECK_EQ(fell.diagnostics.size(), 1u);
+      const engine::RunResult run = RunOn(p, falls, seen);
+      GPS_CHECK(run.end == End::kError);
+      GPS_CHECK_EQ(run.element, "x");
+      GPS_CHECK_EQ(run.message, "x: " + fell.message);
+    }
+    stays.elements[1].props = {{"at-start", "crashes-at-stop"}};
+    const engine::Report at_stop = p.Validate(stays, {}, never);
+    GPS_CHECK(at_stop.status == Status::kOk && !at_stop.pads.empty());
+    GPS_CHECK(at_stop.diagnostics.size() == 1 &&
+              at_stop.diagnostics[0].element == "x" &&
+              Contains(at_stop.diagnostics[0].message,
+                       "when the pipeline "
+                       "stops"));
     // One that never starts, in a worker that found the last check sound: that
     // answer is not told again.
     GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);

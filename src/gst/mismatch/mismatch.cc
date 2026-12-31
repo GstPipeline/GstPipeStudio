@@ -12,6 +12,7 @@
 #include <gst/base/gstbasetransform.h>
 #include <gst/gst.h>
 
+#include "gst/base/gst.h"
 #include "gst/value/value.h"
 
 namespace gps::gst {
@@ -154,10 +155,7 @@ std::optional<BadLink> Look(GstElement* element, bool only_apart,
 }  // namespace
 
 bool SaysNotNegotiated(GstMessage* error) {
-  const GstStructure* details = nullptr;
-  gst_message_parse_error_details(error, &details);
-  int flow = GST_FLOW_OK;
-  if (details && gst_structure_get_int(details, "flow-return", &flow)) {
+  if (const GstFlowReturn flow = FlowSaid(error); flow != GST_FLOW_OK) {
     return flow == GST_FLOW_NOT_NEGOTIATED;
   }
   GError* why = nullptr;

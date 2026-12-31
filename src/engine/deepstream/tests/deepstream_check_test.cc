@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "engine/api/api.h"
@@ -386,5 +387,45 @@ int main() {
   kept.elements[1].factory = "videorate";
   GPS_CHECK(CheckDeepStream(kept).empty());
 
+  std::puts("-- a batch of cameras does not leave the card as one picture");
+  Plan street;
+  street.elements = {{"mux", "nvstreammux", {}, {}},
+                     {"out", "nvvideoconvert", {}, {}},
+                     {"k", "fakesink", {}, {}}};
+  street.links = {{Behind("mux"), {"out", "sink"}, "", {}},
+                  {Behind("out"), {"k", "sink"}, "", {}}};
+  const auto failed = [&street](const std::string& in, const std::string& to,
+                                const std::string& who = "out") {
+    gps::engine::PadReport sink, src;
+    sink.element = src.element = "out";
+    src.is_src = true;
+    sink.caps = in;
+    src.caps = to;
+    return gps::engine::WhyItFailed(street, who, {sink, src});
+  };
+  const std::string batch =
+      "video/x-raw(memory:NVMM), format=(string)NV12, batch-size=(int)5";
+  const std::string one = "video/x-raw(memory:NVMM), batch-size=(int)1";
+  const std::string away = "video/x-raw, format=(string)BGRx";
+  const auto why = failed(batch, away);
+  GPS_CHECK(why && why->is_error && why->element == "out" &&
+            Contains(why->message, "batches of 5") &&
+            why->behind == Behind("mux") &&
+            why->between == std::vector<std::string>{"nvmultistreamtiler"});
+  if (why) {
+    GPS_CHECK(why->settings == std::vector<gps::engine::Setting>(
+                                   {{"columns", "3"}, {"rows", "2"}}));
+  }
+  GPS_CHECK(!failed(one, away) && !failed(batch, batch) &&
+            !failed(batch, away, "k"));
+
+  std::puts("-- a place for each camera");
+  for (const auto& [cameras, columns, rows] :
+       std::vector<std::tuple<int, int, int>>{
+           {0, 1, 1}, {1, 1, 1}, {2, 2, 1}, {4, 2, 2}, {7, 3, 3}}) {
+    const gps::engine::Grid grid = gps::engine::GridFor(cameras);
+    GPS_CHECK_EQ(grid.columns, columns);
+    GPS_CHECK_EQ(grid.rows, rows);
+  }
   return gps::testing::Finish("deepstream_check_test");
 }

@@ -433,26 +433,32 @@ void Write(json::Writer& w, const Remedy& remedy) {
     w.Key("srcPad").String(model::PadText(link->pad)).End();
     return;
   }
+  const auto ask_for = [&w](const std::string& src, const std::string& pad,
+                            const std::string& caps) {
+    w.BeginObject().Key("op").String("set_link_caps").Key("src").String(src);
+    if (!pad.empty()) w.Key("srcPad").String(pad);
+    w.Key("caps").String(caps).End();
+  };
   if (const auto* ask = std::get_if<AskFor>(&remedy)) {
-    w.BeginObject().Key("op").String("set_caps");
-    w.Key("src").String(ask->pad.element);
-    w.Key("srcPad").String(model::PadText(ask->pad));
-    w.Key("caps").String(ask->caps).End();
+    ask_for(ask->pad.element, model::PadText(ask->pad), ask->caps);
     return;
   }
   const auto put = [&](const PutBehind& one) {
+    const std::string id = "behind_" + one.pad.element;
     w.BeginObject().Key("op").String("add_after");
     w.Key("factory").String(one.factory).Key("element").String(one.pad.element);
     w.Key("srcPad").String(model::PadText(one.pad));
     if (one.before_caps) w.Key("beforeCaps").Boolean(true);
     if (!one.settings.empty()) values("props", one.settings);
+    if (!one.caps.empty()) w.Key("id").String(id);
     w.End();
+    if (!one.caps.empty()) ask_for(id, "", one.caps);
   };
   if (const auto* one = std::get_if<PutBehind>(&remedy)) {
     put(*one);
   } else if (const auto* each = std::get_if<PutEach>(&remedy)) {
     for (const model::SrcPadKey& pad : each->pads) {
-      put({each->factory, pad, false, each->settings});
+      put({each->factory, pad, false, each->settings, ""});
     }
   }
 }

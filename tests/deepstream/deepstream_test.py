@@ -35,6 +35,7 @@ def with_plugin(folder, registry):
 
 # A picture in the computer's memory, brought to the card.
 RAW = "videotestsrc num-buffers=30 ! video/x-raw,format=I420,width=640,height=480 ! nvvideoconvert"
+TRACKER = "nvtracker ll-lib-file=/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so"
 MUX = "mux.sink_0 nvstreammux name=mux width=640 height=480 batched-push-timeout=40000"
 ENCODER = f"{NVMM},format=NV12 ! nvv4l2h264enc ! h264parse"
 # Where each pipeline is looked at: the caps of "<factory>.<pad>" hold these words, and not those behind a "!"; the second
@@ -128,10 +129,9 @@ def elements():
     check_eq((code, answer["status"]), (3, "refused"), "played anyway")
 
     print("-- what an element reads beside a picture and nobody wrote: told, and it takes no program with it")
-    tracker = "nvtracker ll-lib-file=/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so"
     for name, line, words, put in (
-            ("no batch", f"{RAW} ! {tracker} ! fakesink", "takes its pictures in batches", "nvstreammux"),
-            ("no model", f"{RAW} ! {MUX} batch-size=1 ! {tracker} ! nvdsosd ! fakesink", "there is no model before it", "nvinfer")):
+            ("no batch", f"{RAW} ! {TRACKER} ! fakesink", "takes its pictures in batches", "nvstreammux"),
+            ("no model", f"{RAW} ! {MUX} batch-size=1 ! {TRACKER} ! nvdsosd ! fakesink", "there is no model before it", "nvinfer")):
         path = imported(name, line)
         code, answer, _ = tool("gps-check", path)
         told = [d for d in answer.get("diagnostics", []) if words in d["message"]]
@@ -283,6 +283,35 @@ def heard(path):
     check(0 < most < 100, "gps-monitor saw no car")
 
 
+PYTHON_READS = """
+from eye import Eye
+eye = Eye()
+eye.start()
+pictures, things = 0, 0
+while picture := eye.read_eye(seconds=20):
+    assert picture.array().shape == (360, 640, 3), picture.array().shape
+    assert all(0 <= t.left and t.left + t.width <= 641 and t.top + t.height <= 361 for t in picture.objects), picture.objects
+    pictures, things, last = pictures + 1, things + len(picture.objects), picture
+eye.stop()
+print(pictures, things, last.array().any())
+"""
+
+
+def read_by_a_program(config):
+    """The program gets the picture with what was found on it, and the pipeline ends although the program keeps the last one."""
+    print("-- a program reads the pictures behind a tracker, and all of it comes to an end")
+    path = imported("eye", f"nvurisrcbin uri=file://{SAMPLES}/streams/sample_720p.mp4 ! m.sink_0 nvstreammux name=m batch-size=1 width=1280 "
+                    f"height=720 ! nvinfer config-file-path={config} ! {TRACKER} ! "
+                    "nvvideoconvert ! video/x-raw,format=BGR,width=640,height=360 ! appsink name=eye sync=false")
+    played("eye", path, timeout_s=300)
+    folder = os.path.join(TMP, "reads")
+    code, _, said = tool("gps-ship", path, "eye", folder, "--code", "python")
+    check_eq(code, 0, f"the class: {said[-500:]}")
+    pictures, things, seen = says(sys.executable, "-c", PYTHON_READS, cwd=folder).split()
+    print(f"   {pictures} pictures, {things} things on them")
+    check(int(pictures) > 1000 and int(things) > 1000 and seen == "True", "few pictures, or nothing on them")
+
+
 def says(*command, cwd, begins=""):
     """The last line a program printed that begins so; it has to end well. (DeepStream prints lines of its own.)"""
     p = subprocess.run(command, cwd=cwd, env=ENV, capture_output=True, text=True, errors="replace", timeout=300)
@@ -431,6 +460,7 @@ def model():
               for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
     on_the_card(video, sound)
     over_a_line(config)
+    read_by_a_program(config)
     in_a_window(config)
     of_ones_own()
 
@@ -606,6 +636,29 @@ AQkwAAAAAUGaI2xCf/pbtgAAAAEJUAAAAAFBnkF4hP8ZEQAAAAEJUAAAAAEBnmJqR/8fUA==
 """
 
 
+def off_the_card():
+    """On the way to a program: what fails or crashes there says nothing by itself, so who it was is told, with what mends it."""
+    mux = f"nvstreammux name=m width=640 height=360 batch-size={{}} ! nvvideoconvert name=out ! video/x-raw,format=RGBA"
+    film = f"nvurisrcbin uri=file://{SAMPLES}/streams/sample_720p.mp4 ! m.sink_"
+    for name, line, who, words, put in (
+            ("a batch of two cameras", f"{film}0 {film}1 {mux.format(2)} ! fakesink", "out", "batches of 2", "nvmultistreamtiler"),
+            ("another size in GStreamer 1.20", f"{film}0 {mux.format(1)} ! videoscale name=half ! video/x-raw,width=320,height=180 ! fakesink",
+             "half", "It crashed", "nvvideoconvert")):
+        print(f"-- {name}: the element is named, not the camera")
+        path = imported(name, line)
+        code, answer, said = tool("gps-check", path)
+        if put == "nvvideoconvert" and answer.get("status") == "ok":
+            print("   this GStreamer does not crash there")
+            continue
+        check_eq((answer.get("status"), answer.get("errorElement")), ("error", who), f"check: {said[-500:]}")
+        check(words in answer["message"], answer["message"])
+        code, answer, said = tool("gps-run", path)
+        check(answer.get("status") == "error" and answer["message"].startswith(who + ": ") and words in answer["message"], f"run: {said[-500:]}")
+        code, answer, said = tool("gps-edit", "fix", path)
+        check(code == 0 and any(put in made for made in answer["made"]), f"mended: {said[-500:]}")
+        checked(name, path, {})
+
+
 def finer():
     print("-- a recording with finer colours than the card's decoder takes: DeepStream says it lacks memory, we say what it is")
     file = os.path.join(TMP, "webcam.h264")
@@ -624,7 +677,7 @@ def main():
     if code != 0 or "padTemplates" not in answer:
         print("skipped: there is no nvstreammux here")
         return SKIPPED
-    for part in {"elements": (elements, finer), "cameras": (cameras, recorded, apart), "model": (model,)}[GROUP]:
+    for part in {"elements": (elements, finer), "cameras": (cameras, recorded, apart, off_the_card), "model": (model,)}[GROUP]:
         part()
     return finish("deepstream_test " + GROUP)
 

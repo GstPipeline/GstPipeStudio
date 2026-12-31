@@ -61,14 +61,26 @@ void OnStop(int signal_number) {
   ArmForceEnd(g_force_end_ms);
 }
 
+[[noreturn]] void SayAndEnd(const LastWords& last) {
+  const auto written = write(last.fd, last.line.data(), last.line.size());
+  _exit(written < 0 ? 1 : last.exit_code);
+}
+
 void OnForcedEnd(int) {
   constexpr std::string_view kWhy =
       "It did not end by itself, so it was ended by force.\n";
   if (write(STDERR_FILENO, kWhy.data(), kWhy.size()) < 0) _exit(1);
   const LastWords* last = g_last_words;
   if (last == nullptr) _exit(1);
-  const auto written = write(last->fd, last->line.data(), last->line.size());
-  _exit(written < 0 ? 1 : last->exit_code);
+  SayAndEnd(*last);
+}
+
+// An answer that is known already is given all the same.
+void OnCrash(int signal_number) {
+  const LastWords* last = g_last_words;
+  if (last != nullptr && !last->line.empty()) SayAndEnd(*last);
+  signal(signal_number, SIG_DFL);  // comes again when this returns
+  raise(signal_number);
 }
 
 void Catch(int signal_number, void (*handler)(int)) {
@@ -240,6 +252,11 @@ void CatchStopSignals(std::int64_t force_end_ms) {
   Catch(SIGALRM, OnForcedEnd);
   Catch(SIGINT, OnStop);
   Catch(SIGTERM, OnStop);
+  for (const int crash : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT}) {
+    struct sigaction now{};
+    sigaction(crash, nullptr, &now);
+    if (now.sa_handler == SIG_DFL) Catch(crash, OnCrash);  // or a sanitizer's
+  }
 }
 
 void ForceEndIn(std::int64_t after_ms) {
