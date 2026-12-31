@@ -16,6 +16,7 @@
 #include "testing/check.h"
 
 using gps::doc::Described;
+using gps::doc::DescriptionOf;
 using gps::doc::ImportedOf;
 using gps::doc::LaunchMistake;
 using gps::doc::LaunchOf;
@@ -82,6 +83,16 @@ void Written() {
   compositor name=mix sink_0::xpos=320 ! \
     filesink name=out location="my file.mp4")"));
   GPS_CHECK(text.left_out.empty());
+  // The same in a program's string, where no shell takes the quotes away.
+  GPS_CHECK_EQ(DescriptionOf(plan).text,
+               std::string(R"(videotestsrc name=cam pattern=ball !
+  video/x-raw(memory:NVMM),width=640,framerate=30/1,format=NV12 !
+  tee name=tee_1 !
+  queue ! mix.sink_0
+tee_1. ! video/x-raw !
+  queue ! mix.sink_1
+compositor name=mix sink_0::xpos=320 !
+  filesink name=out location="my file.mp4")"));
 
   // One chain is not set in; a pad that exists only in the file is named.
   plan.elements = {{"demux", "qtdemux", {}, {}}, {"out", "fakesink", {}, {}}};
@@ -93,6 +104,7 @@ void Written() {
                            " \\\n  demux.video_0 ! fakesink name=out"));
   GPS_CHECK(one.left_out.size() == 1 && Contains(one.left_out[0], "where"));
   GPS_CHECK_EQ(LaunchOf(Plan{}).text, std::string());
+  GPS_CHECK_EQ(DescriptionOf(Plan{}).text, std::string());
 
   // gst-launch-1.0 reads no value that ends in a backslash.
   plan = {};

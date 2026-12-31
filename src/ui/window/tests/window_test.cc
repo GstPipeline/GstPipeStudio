@@ -1171,6 +1171,9 @@ void ByHand(Window& w, Written& prompt) {
   GPS_CHECK(Settled(w));
   Shoot(w, "window-several");
   QTest::keyClick(&w, Qt::Key_C, Qt::ControlModifier);
+  // An editor pastes them as code.
+  const std::string code = QApplication::clipboard()->text().toStdString();
+  GPS_CHECK(code.starts_with("videotestsrc") && Contains(code, " !\nqueue"));
   QTest::keyClick(&w, Qt::Key_D, Qt::ControlModifier);
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 5 && Doc(w).links().size() == 3);

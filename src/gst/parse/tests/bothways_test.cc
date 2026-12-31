@@ -91,15 +91,17 @@ void BothWays(const std::string& text) {
   GPS_CHECK_EQ(Lines(doc::ImportedOf(*described, TemplatesOf), false), names);
   GPS_CHECK_EQ(Lines(doc::ImportedOf(*described), false), names);
 
-  // Written, and read again.
+  // Written for a terminal and for a program's code, and read again.
   const auto planned = doc::PlanOf(doc::GraphOf(built));
-  const doc::LaunchText written = doc::LaunchOf(std::get<model::Plan>(planned));
-  GPS_CHECK(written.left_out.empty());
-  const auto again = gst::ParseLaunch(written.text, 0);
-  if (const auto* why = std::get_if<std::string>(&again)) {
-    GPS_CHECK_EQ(written.text + "\n" + *why, lines);
-  } else {
-    GPS_CHECK_EQ(Lines(std::get<model::Imported>(again), true), lines);
+  for (const auto write : {doc::LaunchOf, doc::DescriptionOf}) {
+    const doc::LaunchText written = write(std::get<model::Plan>(planned));
+    GPS_CHECK(written.left_out.empty());
+    const auto again = gst::ParseLaunch(written.text, 0);
+    if (const auto* why = std::get_if<std::string>(&again)) {
+      GPS_CHECK_EQ(written.text + "\n" + *why, lines);
+    } else {
+      GPS_CHECK_EQ(Lines(std::get<model::Imported>(again), true), lines);
+    }
   }
 }
 

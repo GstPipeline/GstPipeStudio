@@ -267,7 +267,12 @@ std::optional<std::string> Session::BackTo(const std::string& version) {
 }
 
 std::variant<model::Plan, std::string> Session::Plan() const {
-  return PlanOfDocument(graph_, folder(), libraries_);
+  return PlanOf(graph_);
+}
+
+std::variant<model::Plan, std::string> Session::PlanOf(
+    const model::Graph& part) const {
+  return PlanOfDocument(part, folder(), libraries_);
 }
 
 std::variant<model::Plan, std::string> Session::PlanToPlay() const {

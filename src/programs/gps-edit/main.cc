@@ -123,7 +123,7 @@ constexpr std::array kCommands{
     Command{kShare, "share", "<pipeline.conf>", 1, 1,
             "A link that shows it in a browser"},
     Command{kShare, "part", "<pipeline.conf> <box>...", 2, kAny,
-            "Some of it, to add to another"},
+            "Some of it, to add to another or to your code"},
     Command{kTemplates, "templates", "", 0, 0, "Those there are"},
     Command{kTemplates, "template-rename", "<name> <new name>", 2, 2,
             "Gives one another name"},
@@ -417,6 +417,10 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       }
     }
     w.Key("text").String(doc::WriteConf(part));
+    const auto plan = session.PlanOf(part);
+    if (const auto* known = std::get_if<gps::model::Plan>(&plan)) {
+      w.Key("code").String(doc::DescriptionOf(*known).text);
+    }
   }
   out.Line(w.End().str());
   return 0;

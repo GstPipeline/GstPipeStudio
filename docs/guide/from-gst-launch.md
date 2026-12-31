@@ -53,6 +53,9 @@ command itself; what is only a guess you are told, and the next check says when 
 
 ## And back
 
+Copy a box with **Ctrl+C** and paste it in your editor: it is written as the string in your program holds it, with the settings it has in
+the drawing. Several boxes come with their links. In a terminal: `gps-edit part webcam.conf videoconvert_1` gives it as `code`.
+
 **File > Copy as gst-launch** gives the command for what is on the canvas, to paste into a terminal. When it holds something private, a
 camera's password for example, you are told what to take out before you show it to others. In a terminal: `gps-edit launch webcam.conf`. That
 also gives the line GStreamer needs to find [elements of your own](own-element.md#in-other-programs).

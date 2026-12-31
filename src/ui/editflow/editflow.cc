@@ -12,7 +12,9 @@
 #include <vector>
 
 #include <QApplication>
+#include <QByteArray>
 #include <QClipboard>
+#include <QMimeData>
 #include <QPointF>
 #include <QString>
 
@@ -22,6 +24,7 @@
 #include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
 #include "doc/filenaming/filenaming.h"
+#include "doc/launchsyntax/launchsyntax.h"
 #include "doc/library/library.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
@@ -31,6 +34,7 @@
 #include "model/filesetting/filesetting.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "qtui/background/background.h"
 #include "qtui/dragged/dragged.h"
@@ -42,6 +46,9 @@ namespace gps::ui {
 namespace {
 
 using commands::Command;
+
+// A part as .conf text, on the clipboard.
+constexpr char kPart[] = "application/x-gps-part";
 
 // Whether the setting is for a file that is made from a model.
 bool TakesModel(const doc::ElementView& box, const std::string& property) {
@@ -132,16 +139,27 @@ void EditFlow::Redo() {
   hooks_.changed();
 }
 
-// On the clipboard a part is .conf text: another tab, another studio and
-// gps-edit read it.
+// Another tab and another studio paste the part as it is; an editor pastes it
+// as a program's code holds it.
 void EditFlow::Copy() const {
-  const Boxes boxes = BoxesIn(canvas_.selection());
-  QApplication::clipboard()->setText(QString::fromStdString(
-      doc::WriteConf(doc::PartOf(session_.graph(), boxes))));
+  const model::Graph part =
+      doc::PartOf(session_.graph(), BoxesIn(canvas_.selection()));
+  const std::string conf = doc::WriteConf(part);
+  const auto plan = session_.PlanOf(part);
+  const auto* known = std::get_if<model::Plan>(&plan);
+  auto* copied = new QMimeData;
+  copied->setData(kPart, QByteArray::fromStdString(conf));
+  copied->setText(
+      QString::fromStdString(known ? doc::DescriptionOf(*known).text : conf));
+  QApplication::clipboard()->setMimeData(copied);
 }
 
 void EditFlow::Paste() {
-  const std::string text = QApplication::clipboard()->text().toStdString();
+  const QMimeData* copied = QApplication::clipboard()->mimeData();
+  if (!copied) return;
+  const std::string text = copied->hasFormat(kPart)
+                               ? copied->data(kPart).toStdString()
+                               : copied->text().toStdString();
   const auto read = doc::ReadConf(text);
   const auto* part = std::get_if<model::Graph>(&read);
   if (!part) {

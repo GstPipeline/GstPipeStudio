@@ -137,6 +137,8 @@ class Session {
   std::variant<model::Plan, std::string> Plan()
       const;  // all of it, as it is run, saved and packaged; the string: why
               // there is none
+  // The same of a part of it.
+  std::variant<model::Plan, std::string> PlanOf(const model::Graph& part) const;
   // The same as it is played, checked and measured: doc.planning's Placed.
   std::variant<model::Plan, std::string> PlanToPlay() const;
   // The box each element of Plan() is drawn in: itself, or the template

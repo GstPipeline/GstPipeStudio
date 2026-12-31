@@ -1,4 +1,4 @@
-// write.cc – a plan as the command a person would type.
+// write.cc – a plan as a person would type it, in a terminal or in code.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cctype>
@@ -27,7 +27,9 @@ bool HasAny(std::string_view text, std::string_view chars) {
   return text.find_first_of(chars) != std::string_view::npos;
 }
 
-// ---- for the shell
+// Who reads it: a shell that hands it to gst-launch-1.0, or GStreamer's parser
+// at once.
+enum class Reader { kShell, kParser };
 
 bool Plain(std::string_view word) {
   return std::ranges::all_of(word, [](char c) {
@@ -48,20 +50,23 @@ std::string SingleQuoted(std::string_view text) {
   return out + "'";
 }
 
-// What follows "property=", so that the shell and GStreamer's parser behind it
+// What follows "property=", so that GStreamer's parser, and a shell before it,
 // give the value back; nothing when no way of writing does.
-std::optional<std::string> ValueWord(const std::string& value) {
-  if (value.empty()) return "'\"\"'";
-  if (Plain(value)) return value;
-  if (!HasAny(value, "\"\\$`!\t\n\r\v\f")) return "\"" + value + "\"";
+std::optional<std::string> ValueWord(const std::string& value, Reader reader) {
+  if (!value.empty() && Plain(value)) return value;
+  if (reader == Reader::kShell && !value.empty() &&
+      !HasAny(value, "\"\\$`!\t\n\r\v\f")) {
+    return "\"" + value + "\"";
+  }
   std::string escaped;
   for (const char c : value) {
     if (c == '"' || c == '\\') escaped += '\\';
     escaped += c;
   }
   // Behind a \ GStreamer takes neither a space nor a quote for the end.
-  if (value.back() == '\\') return std::nullopt;
-  return SingleQuoted("\"" + escaped + "\"");
+  if (value.ends_with('\\')) return std::nullopt;
+  escaped = "\"" + escaped + "\"";
+  return reader == Reader::kShell ? SingleQuoted(escaped) : escaped;
 }
 
 // ---- caps
@@ -139,7 +144,7 @@ bool StandAlone(std::string_view caps) {
 
 class Writer {
  public:
-  explicit Writer(const Plan& plan) : plan_(plan) {
+  Writer(const Plan& plan, Reader reader) : plan_(plan), reader_(reader) {
     for (std::size_t i = 0; i < plan.elements.size(); ++i) {
       number_[plan.elements[i].name] = i;
     }
@@ -176,7 +181,8 @@ class Writer {
                               "); their values are written");
     }
     if (chains_.empty()) return std::move(out_);
-    out_.text = "gst-launch-1.0";
+    const bool shell = reader_ == Reader::kShell;
+    if (shell) out_.text = "gst-launch-1.0";
     // GStreamer makes a mixer's pads in the text's order, and the last one made
     // lies on top.
     std::vector<SinkPad> ends;
@@ -184,8 +190,9 @@ class Writer {
     for (const std::size_t c : PadOrder(ends)) {
       const std::vector<std::string>& lines = chains_[c].lines;
       for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (!out_.text.empty()) out_.text += shell ? " \\\n  " : "\n";
         // Where there are several, each one's first line stands out.
-        out_.text += i == 0 || chains_.size() == 1 ? " \\\n  " : " \\\n    ";
+        if (i > 0 && chains_.size() > 1) out_.text += "  ";
         out_.text += lines[i];
       }
     }
@@ -304,7 +311,7 @@ class Writer {
 
   void Set(std::string& words, const std::string& element,
            const std::string& property, const std::string& value) {
-    if (const auto word = ValueWord(value)) {
+    if (const auto word = ValueWord(value, reader_)) {
       words += " " + property + "=" + *word;
     } else {
       out_.left_out.push_back(element + ": " + property +
@@ -327,7 +334,10 @@ class Writer {
 
   std::string CapsWords(const std::string& element, const std::string& caps) {
     const std::string text = ShortCaps(caps);
-    if (StandAlone(text)) return Plain(text) ? text : SingleQuoted(text);
+    if (StandAlone(text)) {
+      const bool quoted = reader_ == Reader::kShell && !Plain(text);
+      return quoted ? SingleQuoted(text) : text;
+    }
     std::string words = "capsfilter";
     Set(words, element, "caps", caps);
     return words;
@@ -385,6 +395,7 @@ class Writer {
   }
 
   const Plan& plan_;
+  const Reader reader_;
   std::map<std::string, std::size_t> number_;  // element -> its place
   std::vector<Node> nodes_;
   std::vector<std::string> sink_pads_;  // of each link, "sink_1"
@@ -396,6 +407,12 @@ class Writer {
 
 }  // namespace
 
-LaunchText LaunchOf(const Plan& plan) { return Writer(plan).Write(); }
+LaunchText LaunchOf(const Plan& plan) {
+  return Writer(plan, Reader::kShell).Write();
+}
+
+LaunchText DescriptionOf(const Plan& plan) {
+  return Writer(plan, Reader::kParser).Write();
+}
 
 }  // namespace gps::doc

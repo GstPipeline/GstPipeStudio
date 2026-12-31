@@ -107,6 +107,8 @@ with tempfile.TemporaryDirectory() as tmp:
           f"a row below: {laid}")
     check(run("layout", doc, "--width")[0] == 2 and run("layout", doc, "--width", "wide")[0] == 2, "a number")
     code, part = run("part", doc, "videotestsrc_0", "fakesink_1")
+    check(part.get("code", "").startswith("videotestsrc") and " !\nvideo/x-raw !\nfakesink" in part.get("code", ""),
+          f"as a program's string holds it: {part}")
     other = os.path.join(tmp, "b.conf")
     run("new", other)
     code, pasted = run("edit", other, "-", stdin=json.dumps([{"op": "add_part", "text": part.get("text", "")}]))

@@ -27,10 +27,13 @@ namespace gps::doc {
 // ---- written
 
 struct LaunchText {
-  std::string text;  // "gst-launch-1.0 \", then one element a line
+  std::string text;                   // one element a line
   std::vector<std::string> left_out;  // what the language cannot say, in words
 };
+// For a terminal: "gst-launch-1.0 \" comes first, the quotes are a shell's.
 LaunchText LaunchOf(const model::Plan& plan);
+// For a program's code: what its string holds, as gst_parse_launch reads it.
+LaunchText DescriptionOf(const model::Plan& plan);
 
 // ---- read
 
