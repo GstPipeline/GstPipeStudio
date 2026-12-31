@@ -129,24 +129,12 @@ std::vector<Held<GstPad>> SrcPadsAsCounted(GstElement* e) {
   return out;
 }
 
-bool HasSometimesTemplate(GstElementFactory* factory) {
-  const GList* templates =
-      gst_element_factory_get_static_pad_templates(factory);
-  for (; templates; templates = templates->next) {
-    if (static_cast<const GstStaticPadTemplate*>(templates->data)->presence ==
-        GST_PAD_SOMETIMES) {
-      return true;
-    }
-  }
-  return false;
-}
-
 constexpr std::int64_t kStopPollMs = 50;  // how often a stop is looked for
 
-// Plays the pipeline until its first error, its end, a stop or the time is up:
-// decodebin and the like make their pads then.
+// Plays the pipeline until its first error, its end, a stop or the time is up,
+// or until enough says so: decodebin and the like make their pads then.
 void Probe(GstElement* root, std::int64_t ms, const std::function<bool()>& stop,
-           Warnings& warnings) {
+           const std::function<bool()>& enough, Warnings& warnings) {
   if (gst_element_set_state(root, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
     warnings.push_back(
@@ -155,7 +143,8 @@ void Probe(GstElement* root, std::int64_t ms, const std::function<bool()>& stop,
   Held<GstBus> bus(gst_element_get_bus(root));
   if (!bus) return;  // a single element has none
   GstMessage* message = nullptr;
-  for (std::int64_t left = ms; !message && left > 0 && !(stop && stop());
+  for (std::int64_t left = ms;
+       !message && left > 0 && !(stop && stop()) && !enough();
        left -= kStopPollMs) {
     message = gst_bus_timed_pop_filtered(
         bus.get(), std::min(left, kStopPollMs) * GST_MSECOND,
@@ -169,6 +158,23 @@ void Probe(GstElement* root, std::int64_t ms, const std::function<bool()>& stop,
     g_clear_error(&issue);
   }
   gst_message_unref(message);
+}
+
+// What comes out of a new pad is dropped when it would go into an element that
+// is not started, straight or through the filter of its caps: refused there,
+// it would end the pipeline before the next pad has come.
+void DropForUnstarted(GstElement*, GstPad* pad, gpointer) {
+  Peer peer = PeerOf(pad);
+  while (peer.element && !gst_element_is_locked_state(peer.element.get())) {
+    const std::vector<Held<GstPad>> out = SrcPads(peer.element.get());
+    if (FactoryOf(peer.element.get()) != "capsfilter" || out.empty()) return;
+    peer = PeerOf(out.front().get());
+  }
+  if (!peer.element) return;
+  gst_pad_add_probe(
+      pad, GST_PAD_PROBE_TYPE_DATA_DOWNSTREAM,
+      +[](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_DROP; },
+      nullptr, nullptr);
 }
 
 // What an imported pad would be had nobody written on it: pads asked of a new
@@ -228,15 +234,53 @@ class Built {
                : "";
   }
 
-  void Played() {
-    played_ = true;
-    Look();
+  // Again while it plays, or when it has played: it can have more elements
+  // and pads then. What was written on those it had is known from before,
+  // playing can change it.
+  void Look() {
+    Match();
+    for (const One& one : all_) ReadValues(one);
+  }
+  void set_played() { played_ = true; }
+
+  // Whether a link of the text is not there: its pad comes while it plays.
+  bool Waits() const { return !Missing(LinksNow(), Places()).empty(); }
+
+  // What is reached only through such links can say nothing of them, and a
+  // model among it would load for minutes: it is not started.
+  void HoldBack() {
+    const std::vector<Link> links = LinksNow();
+    const std::map<std::size_t, std::size_t> place = Places();
+    std::set<std::size_t> from;
+    for (const std::size_t i : Missing(links, place)) {
+      from.insert(place.at(described_.links[i].src.element));
+    }
+    for (const std::size_t i : from) {
+      g_signal_connect(all_[i].element.get(), "pad-added",
+                       G_CALLBACK(DropForUnstarted), nullptr);
+    }
+    std::vector<std::size_t> next(from.begin(), from.end());
+    std::set<std::size_t> plays;
+    while (!next.empty()) {
+      const std::size_t at = next.back();
+      next.pop_back();
+      if (!plays.insert(at).second) continue;
+      for (const Link& l : links) {
+        if (l.from == at) next.push_back(l.to);
+        if (l.to == at) next.push_back(l.from);
+      }
+    }
+    for (std::size_t i = 0; i < all_.size(); ++i) {
+      if (!plays.contains(i)) {
+        gst_element_set_locked_state(all_[i].element.get(), TRUE);
+      }
+    }
   }
 
   model::Imported Read() {
     model::Imported out;
     out.native_name = NameOf(root_);
-    FindLinks();
+    links_ = LinksNow();
     AddLateLinks();
     out.warnings = std::move(warnings_);
 
@@ -318,13 +362,6 @@ class Built {
     bool src_known = true, sink_known = true;  // by name, not by a guess
   };
 
-  // Again when it has played: it can have more elements and pads then. What was
-  // written on those it had is known from before, playing can change it.
-  void Look() {
-    Match();
-    for (const One& one : all_) ReadValues(one);
-  }
-
   // The elements in the text's order. One with a name is known by it; the
   // others of a factory were numbered as they stand in the text, the filters
   // that GStreamer added last.
@@ -397,7 +434,8 @@ class Built {
     values_[e] = WrittenProperties(G_OBJECT(e), written, warnings_);
   }
 
-  void FindLinks() {
+  std::vector<Link> LinksNow() const {
+    std::vector<Link> links;
     for (std::size_t from = 0; from < all_.size(); ++from) {
       std::map<std::string, int>
           arrived;  // per template, as gst.pipeline counts them
@@ -413,20 +451,29 @@ class Built {
         if (to == all_.end()) continue;  // the pad is free
         const PadOrigin sink = pad_origin(peer.pad.get());
         const std::string sink_name = NameOf(peer.pad.get());
-        links_.push_back(
-            {from,
-             static_cast<std::size_t>(to - all_.begin()),
-             model::SrcKeyOf("", NameOf(pad.get()), origin.template_name,
-                             always, ordinal),
-             {model::SinkKeyOf("", sink_name, sink.template_name,
-                               sink.presence),
-              sink_name},
-             "",
-             std::move(peer.pad),
-             NameOf(pad.get()),
-             origin.presence == model::PadPresence::kSometimes});
+        links.push_back({from,
+                         static_cast<std::size_t>(to - all_.begin()),
+                         model::SrcKeyOf("", NameOf(pad.get()),
+                                         origin.template_name, always, ordinal),
+                         {model::SinkKeyOf("", sink_name, sink.template_name,
+                                           sink.presence),
+                          sink_name},
+                         "",
+                         std::move(peer.pad),
+                         NameOf(pad.get()),
+                         origin.presence == model::PadPresence::kSometimes});
       }
     }
+    return links;
+  }
+
+  // Where the text's elements stand in all_.
+  std::map<std::size_t, std::size_t> Places() const {
+    std::map<std::size_t, std::size_t> place;
+    for (std::size_t i = 0; i < all_.size(); ++i) {
+      if (all_[i].text) place[*all_[i].text] = i;
+    }
+    return place;
   }
 
   struct There {  // a link that GStreamer made
@@ -462,36 +509,45 @@ class Built {
     return made;
   }
 
-  // A camera's pads come when it plays, and it may not be there now: the links
-  // from them are the text's.
-  void AddLateLinks() {
-    std::map<std::size_t, std::size_t> place;  // of described_, in all_
-    for (std::size_t i = 0; i < all_.size(); ++i) {
-      if (all_[i].text) place[*all_[i].text] = i;
-    }
+  // The text's links that are not among these, though both elements are there.
+  std::vector<std::size_t> Missing(
+      const std::vector<Link>& links,
+      const std::map<std::size_t, std::size_t>& place) const {
     std::vector<There> there;
-    std::set<std::tuple<std::size_t, std::string, int>> used;
-    for (const Link& l : links_) {
-      used.insert({l.from, l.src.template_name, l.src.ordinal});
+    for (const Link& l : links) {
       if (!all_[l.from].text) continue;
       const Link* last = &l;
-      for (const Link& next : links_) {  // through the filter of its caps
+      for (const Link& next : links) {  // through the filter of its caps
         if (!all_[l.to].text && next.from == l.to) last = &next;
       }
       there.push_back({l.from, last->to, l.src_name, last->sink.name});
     }
     const std::set<std::size_t> made = Made(there, place);
-    std::vector<doc::Joined> joined;
+    std::vector<std::size_t> missing;
     for (std::size_t i = 0; i < described_.links.size(); ++i) {
-      const doc::Described::Link& text = described_.links[i];
-      const auto from = place.find(text.src.element);
-      const auto to = place.find(text.sink.element);
-      if (from == place.end() || to == place.end() || made.contains(i)) {
-        continue;
+      if (place.contains(described_.links[i].src.element) &&
+          place.contains(described_.links[i].sink.element) &&
+          !made.contains(i)) {
+        missing.push_back(i);
       }
+    }
+    return missing;
+  }
+
+  // A camera's pads come when it plays, and it may not be there now: the links
+  // from them are the text's.
+  void AddLateLinks() {
+    const std::map<std::size_t, std::size_t> place = Places();
+    std::set<std::tuple<std::size_t, std::string, int>> used;
+    for (const Link& l : links_) {
+      used.insert({l.from, l.src.template_name, l.src.ordinal});
+    }
+    std::vector<doc::Joined> joined;
+    for (const std::size_t i : Missing(links_, place)) {
+      const doc::Described::Link& text = described_.links[i];
       if (joined.empty()) joined = PadsJoined(described_, TemplatesOf);
-      Link late{from->second,
-                to->second,
+      Link late{place.at(text.src.element),
+                place.at(text.sink.element),
                 joined[i].src,
                 {joined[i].sink, joined[i].sink_pad},
                 "",
@@ -664,7 +720,6 @@ std::variant<model::Imported, std::string> ParseLaunch(
   }
   const auto& described = std::get<doc::Described>(read);
   std::vector<std::string> not_installed;
-  bool late_pads = false;
   for (const doc::Described::Element& e : described.elements) {
     const Held<GstElementFactory> factory(
         gst_element_factory_find(e.factory.c_str()));
@@ -673,8 +728,6 @@ std::variant<model::Imported, std::string> ParseLaunch(
           not_installed.end()) {
         not_installed.push_back(e.factory);
       }
-    } else {
-      late_pads = late_pads || HasSometimesTemplate(factory.get());
     }
   }
   if (!not_installed.empty()) {
@@ -703,11 +756,17 @@ std::variant<model::Imported, std::string> ParseLaunch(
   }
   Built built(root.get(), described);
   Warnings warnings;
-  if (probe_ms > 0 && late_pads) {
+  if (probe_ms > 0 && built.Waits()) {
     stand_ins.Watch(root.get());  // what is only imported writes nothing
     unseen.Watch(root.get());
-    Probe(root.get(), probe_ms, stop, warnings);
-    built.Played();
+    built.HoldBack();
+    const auto enough = [&built] {
+      built.Look();
+      return !built.Waits();
+    };
+    Probe(root.get(), probe_ms, stop, enough, warnings);
+    built.set_played();
+    built.Look();
   }
   model::Imported out = built.Read();
   out.warnings.insert(out.warnings.begin(), warnings.begin(), warnings.end());

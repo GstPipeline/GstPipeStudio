@@ -223,6 +223,14 @@ int main(int argc, char** argv) {
   GPS_CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
             !p.warnings.empty());
   for (const auto& w : p.warnings) GPS_CHECK(Contains(w, "probe"));
+  // Only what the link comes from is started, and no longer than it takes.
+  const gint64 began = g_get_monotonic_time();
+  p = Parsed(
+      "videotestsrc is-live=true ! jpegenc ! decodebin ! queue ! "
+      "fakesink state-error=ready-to-paused",
+      10'000);
+  GPS_CHECK(p.warnings.empty() && p.plan.links.size() == 4);
+  GPS_CHECK(g_get_monotonic_time() - began < 5'000'000);
 
   std::puts("-- pads that come by themselves count as they come");
   {

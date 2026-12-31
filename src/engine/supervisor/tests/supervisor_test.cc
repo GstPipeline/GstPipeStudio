@@ -132,10 +132,13 @@ int main(int argc, char** argv) {
       cancel.Cancel();
     });
     // What the muxer writes beside its file goes to a folder of the worker's.
+    // Nothing passes the valve: decodebin's pad never comes.
     const auto i = e.Import(
-        "videotestsrc is-live=true ! jpegenc ! decodebin ! jpegenc ! qtmux "
+        "videotestsrc is-live=true ! jpegenc ! tee name=t t. ! queue ! qtmux "
         "moov-recovery-file=" +
-            tmp.path() + "/r.mrf ! fakesink",
+            tmp.path() +
+            "/r.mrf ! fakesink t. ! queue ! valve drop=true ! decodebin ! "
+            "fakesink",
         10'000, cancel);
     asker.join();
     was ? setenv("TMPDIR", before.c_str(), 1) : unsetenv("TMPDIR");
@@ -365,7 +368,8 @@ int main(int argc, char** argv) {
     // An import that waits for it is given up when nobody wants it any more.
     const os::Moment asked_import = os::Now();
     const auto given_up = p.Import(
-        "videotestsrc ! gpstestsound at-start=blocks ! decodebin", 1000,
+        "videotestsrc ! gpstestsound at-start=blocks ! decodebin ! fakesink",
+        1000,
         engine::CancelToken([&] { return os::MsSince(asked_import) > 500; }));
     GPS_CHECK(std::holds_alternative<std::string>(given_up) &&
               std::get<std::string>(given_up) == engine::kCancelled);

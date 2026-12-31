@@ -620,8 +620,8 @@ inline void ImportCases(engine::Engine& e) {
     cancel.Cancel();
   });
   const gps::os::Moment begin = gps::os::Now();
-  const auto cancelled = e.Import(
-      "videotestsrc is-live=true ! decodebin ! fakesink", 10'000, cancel);
+  const auto cancelled =  // nobody gives it data: its pad never comes
+      e.Import("appsrc ! decodebin ! fakesink", 10'000, cancel);
   const double took = gps::os::MsSince(begin);
   asker.join();
   GPS_CHECK(std::holds_alternative<std::string>(cancelled) &&
@@ -677,8 +677,15 @@ inline void NothingIsWrittenCases(engine::Engine& e, const std::string& tmp) {
   std::puts("-- a check and an import write nothing");
   const std::string in = tmp + "/kept", bytes = "someone's film";
   GPS_CHECK(!gps::os::MakeFolder(in));
+  // With a decodebin beside it, so that the import plays what writes to find
+  // the late pad.
+  const auto beside = [](const std::string& source, const std::string& coder) {
+    return source + " ! tee name=t t. ! queue ! " + coder +
+           " ! decodebin ! fakesink sync=false t. ! queue ! ";
+  };
   const std::string picture =
-      "videotestsrc num-buffers=20 ! video/x-raw,width=64,height=48 ! ";
+      beside("videotestsrc num-buffers=20 ! video/x-raw,width=64,height=48",
+             "jpegenc");
   const struct {
     std::string text, file;
   } cases[] = {
@@ -687,9 +694,9 @@ inline void NothingIsWrittenCases(engine::Engine& e, const std::string& tmp) {
       {picture + "jpegenc ! splitmuxsink muxer-factory=qtmux location=" + in +
            "/film%d",
        "film0"},
-      {"audiotestsrc num-buffers=20 ! opusenc ! hlssink2 "
-       "location=" +
-           in + "/piece%d playlist-location=" + in + "/film",
+      {beside("audiotestsrc num-buffers=20", "wavenc") +
+           "opusenc ! hlssink2 location=" + in +
+           "/piece%d playlist-location=" + in + "/film",
        "film"}};
   for (const auto& c : cases) {
     GPS_CHECK(!gps::os::WriteFileAtomic(in + "/" + c.file, bytes));
@@ -697,12 +704,7 @@ inline void NothingIsWrittenCases(engine::Engine& e, const std::string& tmp) {
       return gps::os::ReadFile(in + "/" + c.file) == bytes &&
              gps::os::FilesIn(in, "").size() == 1;
     };
-    // decodebin, so that the import plays it to find the late pad
-    const auto imported = e.Import(
-        "videotestsrc num-buffers=5 ! jpegenc ! decodebin ! fakesink "
-        "sync=false " +
-            c.text,
-        2000, engine::CancelToken{});
+    const auto imported = e.Import(c.text, 2000, engine::CancelToken{});
     GPS_CHECK(untouched());
     GPS_CHECK(std::holds_alternative<model::Imported>(imported));
     if (!std::holds_alternative<model::Imported>(imported)) {
