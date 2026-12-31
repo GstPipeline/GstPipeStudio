@@ -93,6 +93,11 @@ int main() {
     GPS_CHECK(look.lines.first > 0 && look.lines.last > look.lines.first);
     GPS_CHECK(Contains(lines[look.lines.last - 1], "return") ||
               Contains(lines[look.lines.last - 1], "}"));
+    const ship::Door& going = code.doors[2];
+    GPS_CHECK(going.name == "on_camera" && !going.is_open &&
+              Contains(going.words, "rtsp-reconnect-interval of cams is 0"));
+    GPS_CHECK(!Contains(code.files.front().text, "on_camera"));
+    GPS_CHECK(!Contains(code.files.front().text, "timeout_add"));
     const ship::Door& cameras = code.doors[1];
     GPS_CHECK(cameras.kind == ship::Door::Kind::kCameras && !cameras.is_open);
     GPS_CHECK(Contains(cameras.words, "max-batch-size is 2"));
@@ -108,6 +113,36 @@ int main() {
     // wants the same.
     GPS_CHECK(Contains(code.files.front().text, "find_door()"));
     GPS_CHECK(!Contains(code.files.front().text, "@DOOR@"));
+  }
+
+  std::puts(
+      "-- a camera that goes is asked again, and the program hears of it");
+  ship::Order asking = shop;
+  asking.plan.elements.back().props["rtsp-reconnect-interval"] = "5";
+  engine.Knows("nvmultiurisrcbin", "src",
+               {"uri-list", "max-batch-size", "rtsp-reconnect-interval"});
+  for (const ship::Language language :
+       {ship::Language::kPython, ship::Language::kCpp}) {
+    const auto made = ship::CodeOf(engine, asking, language);
+    GPS_CHECK(std::holds_alternative<ship::Code>(made));
+    if (!std::holds_alternative<ship::Code>(made)) continue;
+    const ship::Code& code = std::get<ship::Code>(made);
+    const std::string& text = code.files.front().text;
+    const ship::Door& going = code.doors[2];
+    GPS_CHECK(going.name == "on_camera" && going.is_open);
+    const auto lines = Split(text);
+    std::string its;
+    for (int i = going.lines.first; i > 0 && i <= going.lines.last; ++i) {
+      its += lines[i - 1] + "\n";
+    }
+    GPS_CHECK(Contains(its, "on_camera(") && Contains(its, "network-camera"));
+    // DeepStream does it in GLib's main loop, and keeps the end to itself.
+    GPS_CHECK(Contains(text, "timeout_add_seconds") &&
+              Contains(text, "end_cameras()") && Contains(text, "\"cams\""));
+    for (const char* blank : {"@END@", "@EACH@", "@WARNING@", "@SENT@",
+                              "@ASKING@", "@CAMERAS@", "@ROOM@"}) {
+      GPS_CHECK(!Contains(text, blank));
+    }
   }
 
   std::puts("-- only this computer adds cameras, whatever port is drawn");

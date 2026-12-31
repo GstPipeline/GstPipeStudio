@@ -75,7 +75,8 @@ struct Outline {
   std::vector<Message> messages;
   std::vector<Picture> pictures;
   std::optional<engine::CameraDesk> cameras;
-  std::optional<Finding> finding;  // what its models find can be heard
+  std::vector<std::string> asking_again;  // elements: engine::AskingAgain()
+  std::optional<Finding> finding;         // what its models find can be heard
   bool own_elements = false;
   bool nvidia = false;
   bool files = false;     // one of the settings names a file beside
@@ -97,7 +98,12 @@ std::vector<Door> DoorsOf(const Outline& outline);
 // A text of the element's author on one line, fit for a comment.
 std::string OneLine(const std::string& text);
 std::string Joined(const std::vector<std::string>& words);  // "a, b"
-bool IsNumber(const Value& value);  // written in code as it stands
+bool IsNumber(const Value& value);            // written in code as it stands
+std::string Quoted(const std::string& text);  // as Python writes it
+
+// Whether on_camera() can tell of a network camera that goes: the others play
+// on, and it is asked again.
+bool AsksAgain(const Outline& outline);
 
 }  // namespace gps::ship
 

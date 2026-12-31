@@ -1,11 +1,9 @@
 // python.cc – the class in Python; see outline.h.
 // SPDX-License-Identifier: MIT
 #include <cstddef>
-#include <cstdio>
 #include <string>
 #include <vector>
 
-#include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/blanks.h"
 #include "ship/native/cameras.h"
@@ -17,26 +15,6 @@ namespace gps::ship {
 namespace {
 
 constexpr std::size_t kWidth = 88;  // of a line, where it can be broken
-
-std::string Quoted(const std::string& text) {
-  std::string out = "\"";
-  for (const char c : text) {
-    const auto byte = static_cast<unsigned char>(c);
-    if (c == '"' || c == '\\') {
-      out += '\\';
-      out += c;
-    } else if (c == '\n') {
-      out += "\\n";
-    } else if (byte < 0x20 || byte == 0x7f) {
-      char hex[8];
-      std::snprintf(hex, sizeof hex, "\\x%02x", byte);
-      out += hex;
-    } else {
-      out += c;
-    }
-  }
-  return out + "\"";
-}
 
 std::string Literal(const Value& v) {
   if (v.is_beside) return "_beside(" + Quoted(v.text) + ")";
@@ -256,6 +234,9 @@ def _write(thing, setting, value):
         thing.set_property(setting, value)
 )py";
 
+const char* const kUsualEnd =
+    "            self.pipeline.send_event(Gst.Event.new_eos())\n";
+
 const char* const kFace = R"py(    # ---- playing
 
     def start(self):
@@ -282,8 +263,7 @@ const char* const kFace = R"py(    # ---- playing
         """Files that are being written are finished first. An error that wait() has
         not raised is raised here: a file may be broken then."""
         if self.playing and not self._ended.is_set():
-            self.pipeline.send_event(Gst.Event.new_eos())
-            self._ended.wait(5)
+@END@            self._ended.wait(5)
         self._ended.set()
 @GO@        # A window holds its last picture until it is closed, and nvtracker waits,
         # as it stops, for each picture it has seen: the sinks go first.
@@ -363,14 +343,15 @@ const char* const kListening = R"py(
             message = bus.timed_pop(100 * Gst.MSECOND)
             if message:
                 self._hear(message)
-
+@EACH@
     def _hear(self, message):
         if message.type == Gst.MessageType.ERROR:
-            self._error = f"{message.src.get_name()}: {message.parse_error()[0].message}"
+            why = message.parse_error()[0].message
+            self._error = f"{self._path(message.src)}: {why}"
             self._ended.set()
         elif message.type == Gst.MessageType.EOS:
             self._ended.set()
-        elif message.type == Gst.MessageType.ELEMENT and message.get_structure():
+@WARNING@        elif message.type == Gst.MessageType.ELEMENT and message.get_structure():
             said = message.get_structure()
             calls = self._calls.get(said.get_name(), [])
             if calls:
@@ -381,6 +362,14 @@ const char* const kListening = R"py(
                         call(fields)
                     except Exception:  # yours; the next message must still be heard
                         traceback.print_exc()
+
+    def _path(self, source):
+        # One that is inside an element of yours has a name you never gave.
+        path = source.get_name()
+        while source.get_parent() and source.get_parent() != self.pipeline:
+            source = source.get_parent()
+            path = f"{source.get_name()}/{path}"
+        return path
 )py";
 
 std::string BesideText(const Outline& o) {
@@ -412,18 +401,18 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
   const FoundText found = o.finding ? FoundInPython(*o.finding) : FoundText{};
   if (o.finding) t += "import collections\nimport ctypes\n";
-  const CameraText cameras =
-      o.cameras ? CamerasInPython(*o.cameras, Quoted(o.cameras->element))
-                : CameraText{};
+  const CameraText cameras = CamerasInPython(o);
   if (o.cameras) t += "import json\n";
   if (o.own_elements || o.files || o.finding) t += "import os\n";
   if (!cameras.at_start.empty()) t += "import socket\n";
   t += "import threading\n";
-  if (o.cameras) t += "import time\n";
+  if (o.cameras || !o.asking_again.empty()) t += "import time\n";
   t += "import traceback\n";
   if (o.cameras) t += "import urllib.request\n";
   t += "\nimport gi\n\ngi.require_version(\"Gst\", \"1.0\")\n"
-       "from gi.repository import GObject, Gst  # noqa: E402\n\n"
+       "from gi.repository import " +
+       std::string(o.asking_again.empty() ? "" : "GLib, ") +
+       "GObject, Gst  # noqa: E402\n\n"
        "Gst.init(None)\n";
   if (o.own_elements) {
     t += "# Your own elements lie beside this file.\n"
@@ -465,14 +454,17 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     t += "    # ---- pictures\n\n";
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t +=
-      Filled(Filled(Filled(kFace, "@GO@", cameras.at_stop), "@DOOR@",
-                    cameras.at_start),
-             "@CLOSE@",
-             takes ? "_close" : "lambda sink: sink.set_state(Gst.State.NULL)") +
-      "\n" + kMachinery + (late ? kLate : "") + (takes ? kRead : "") +
-      kListening + kWrite + (takes ? kClose : "") +
-      (o.files ? BesideText(o) : "") + found.reader;
+  t += Filled(kFace, {{"@DOOR@", cameras.at_start},
+                      {"@END@", cameras.end.empty() ? kUsualEnd : cameras.end},
+                      {"@GO@", cameras.at_stop},
+                      {"@CLOSE@", takes ? "_close"
+                                        : "lambda sink: "
+                                          "sink.set_state(Gst.State.NULL)"}}) +
+       "\n" + kMachinery + (late ? kLate : "") + (takes ? kRead : "") +
+       Filled(kListening, {{"@EACH@", cameras.each_turn},
+                           {"@WARNING@", cameras.on_warning}}) +
+       cameras.machinery + kWrite + (takes ? kClose : "") +
+       (o.files ? BesideText(o) : "") + found.reader;
   t += "\n\nif __name__ == \"__main__\":\n    pipeline = " + o.class_name +
        "()\n    pipeline.start()\n    try:\n        pipeline.wait()\n"
        "    except KeyboardInterrupt:\n        pass\n    finally:\n"

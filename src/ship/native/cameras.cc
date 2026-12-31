@@ -3,7 +3,9 @@
 #include "ship/native/cameras.h"
 
 #include <string>
+#include <vector>
 
+#include "cppliteral/cppliteral.h"
 #include "engine/deepstream/deepstream.h"
 #include "ship/native/blanks.h"
 #include "ship/native/outline.h"
@@ -52,11 +54,98 @@ const char* const kPythonCameras = R"py(    def add_camera(self, name, address):
         # At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
         # its own. Stopped before the last one has gone, it never comes back.
         bus, until = self.pipeline.get_bus(), time.monotonic() + 3
-        while self._cameras > 0 and not self._error and time.monotonic() < until:
+        while self._cameras > 0@SENT@ and not self._error and time.monotonic() < until:
             message = bus.timed_pop(100 * Gst.MSECOND)
             if message:
                 self._hear(message)
         self._cameras = 0
+)py";
+
+const char* const kPythonOnCamera = R"py(
+    def on_camera(self, call):
+        """Calls call(number, plays) when a network camera goes, and when it is back.
+        The others play on, and DeepStream asks it again until it answers. The number
+        is the one its pictures have."""
+        self.on_message(
+            "network-camera", lambda said: call(said["number"], said["plays"])
+        )
+
+    def _miss(self, camera):
+        # It is the warning of a camera's own nvurisrcbin: nothing came for so long.
+        made_by = camera.get_factory() if isinstance(camera, Gst.Element) else None
+        if not made_by or made_by.get_name() != "nvurisrcbin":
+            return
+        if not self._from or time.monotonic() < self._from:
+            return  # see _turn(): it says so again
+        number = camera.get_property("source-id")
+        if number in self._gone:
+            return
+        self._gone.add(number)
+
+        def say(plays):
+            said = Gst.Structure.new_empty("network-camera")
+            said.set_value("number", number)
+            said.set_value("plays", plays)
+            camera.post_message(Gst.Message.new_element(camera, said))
+
+        def back(*_):
+            say(True)
+            return Gst.PadProbeReturn.REMOVE
+
+        def begins(_, pad):
+            camera.disconnect(first)
+            pad.add_probe(Gst.PadProbeType.BUFFER, back)
+
+        say(False)
+        if camera.srcpads:
+            camera.srcpads[0].add_probe(Gst.PadProbeType.BUFFER, back)
+        else:  # it has given nothing yet
+            first = camera.connect("pad-added", begins)
+)py";
+
+const char* const kPythonAsking = R"py(
+    def _turn(self):
+        # DeepStream asks a camera that is gone again in GLib's main loop. Few programs
+        # run one, so it is turned here, until there is more in it than timers: a window
+        # (of Qt, GTK or OpenCV) turns it on a thread of its own.
+        now, loop = time.monotonic(), GLib.MainContext.default()
+        # While a model is loaded they all wait, and none of them is gone.
+        self._from = self._from or now + 5
+        if now < self._from or self._has_window or not loop.acquire():
+            return
+        following = GLib.timeout_add_seconds(3600, bool)  # they are numbered in turn
+        GLib.source_remove(following)
+        for number in range(self._seen, following):
+            there = loop.find_source_by_id(number)
+            if there and there.get_ready_time() < 0:
+                self._has_window = True
+        self._seen = following
+        if not self._has_window:
+            loop.iteration(False)
+        loop.release()
+
+    def _end_cameras(self):
+        # Where one that is gone is asked again, DeepStream's cameras give no end on: it
+        # is sent behind them, between two pictures, and what still comes is dropped.
+        cameras = [self.element(name) for name in @ASKING@]
+        self._ending = True
+
+        def drop(*_):
+            if self._ending:
+                return Gst.PadProbeReturn.DROP
+            return Gst.PadProbeReturn.REMOVE
+
+        def end(pad, _):
+            pad.get_peer().send_event(Gst.Event.new_eos())
+            return Gst.PadProbeReturn.REMOVE
+
+        for pad in [pad for camera in cameras for pad in camera.srcpads]:
+            if pad.is_linked():
+                pad.add_probe(Gst.PadProbeType.BUFFER, drop)
+                pad.add_probe(Gst.PadProbeType.IDLE, end)
+        self.pipeline.iterate_sources().foreach(
+            lambda one: one in cameras or one.send_event(Gst.Event.new_eos())
+        )
 )py";
 
 const char* const kPythonFindDoor = R"py(
@@ -127,7 +216,8 @@ const char* const kCppMachinery = R"cpp(
   void let_cameras_go() {
     GstBus* bus = gst_element_get_bus(pipeline_.get());
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-    while (cameras_ > 0 && error_.empty() && std::chrono::steady_clock::now() < until) {
+    while (cameras_ > 0@SENT@ && error_.empty() &&
+           std::chrono::steady_clock::now() < until) {
       if (GstMessage* m = gst_bus_timed_pop(bus, 100 * GST_MSECOND)) hear(m);
     }
     cameras_ = 0;
@@ -152,33 +242,226 @@ const char* const kCppCount = R"cpp(
     on_message("stream-remove", [this](const GstStructure*) { --cameras_; });
 )cpp";
 
+const char* const kCppOnCamera =
+    R"cpp(  // Calls call(number, plays) when a network camera goes, and when it is back. The
+  // others play on, and DeepStream asks it again until it answers. The number is the
+  // one its pictures have. Ask for it before start().
+  void on_camera(std::function<void(int, bool)> call) {
+    on_message("network-camera", [call = std::move(call)](const GstStructure* said) {
+      int number = 0;
+      gboolean plays = FALSE;
+      gst_structure_get(said, "number", G_TYPE_INT, &number, "plays", G_TYPE_BOOLEAN,
+                        &plays, nullptr);
+      call(number, plays);
+    });
+  }
+)cpp";
+
+const char* const kCppMiss = R"cpp(
+  // It is the warning of a camera's own nvurisrcbin: nothing came for so long.
+  void miss(GstObject* of) {
+    GstElement* camera = GST_IS_ELEMENT(of) ? GST_ELEMENT(of) : nullptr;
+    GstElementFactory* made_by = camera ? gst_element_get_factory(camera) : nullptr;
+    if (!made_by || std::string("nvurisrcbin") != GST_OBJECT_NAME(made_by)) return;
+    if (starts() || !gone_.insert(number_of(camera)).second) return;
+    say(camera, false);
+    if (camera->srcpads) {
+      wait_for_it(camera, GST_PAD(camera->srcpads->data), nullptr);
+    } else {  // it has given nothing yet
+      g_signal_connect(camera, "pad-added", G_CALLBACK(wait_for_it), nullptr);
+    }
+  }
+  static void wait_for_it(GstElement* camera, GstPad* pad, gpointer) {
+    g_signal_handlers_disconnect_by_func(
+        camera, reinterpret_cast<gpointer>(wait_for_it), nullptr);
+    gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_BUFFER,
+        [](GstPad* its, GstPadProbeInfo*, gpointer) {
+          GstElement* back = gst_pad_get_parent_element(its);
+          say(back, true);
+          gst_object_unref(back);
+          return GST_PAD_PROBE_REMOVE;
+        },
+        nullptr, nullptr);
+  }
+  static void say(GstElement* camera, bool plays) {
+    gst_element_post_message(
+        camera, gst_message_new_element(
+                    GST_OBJECT(camera),
+                    gst_structure_new("network-camera", "number", G_TYPE_INT,
+                                      number_of(camera), "plays", G_TYPE_BOOLEAN,
+                                      static_cast<gboolean>(plays), nullptr)));
+  }
+  static int number_of(GstElement* camera) {
+    int number = 0;
+    g_object_get(camera, "source-id", &number, nullptr);
+    return number;
+  }
+)cpp";
+
+const char* const kCppAsking = R"cpp(
+  // DeepStream asks a camera that is gone again in GLib's main loop. Few programs run
+  // one, so it is turned here, until there is more in it than timers: a window (of Qt,
+  // GTK or OpenCV) turns it on a thread of its own.
+  void turn() {
+    // While a model is loaded they all wait, and none of them is gone.
+    if (from_ == Clock::time_point()) from_ = Clock::now() + std::chrono::seconds(5);
+    if (starts() || has_window_ || !g_main_context_acquire(nullptr)) return;
+    const guint following =  // they are numbered in turn
+        g_timeout_add_seconds(3600, [](gpointer) { return FALSE; }, nullptr);
+    g_source_remove(following);
+    for (; seen_ < following; ++seen_) {
+      GSource* there = g_main_context_find_source_by_id(nullptr, seen_);
+      if (there && g_source_get_ready_time(there) < 0) has_window_ = true;
+    }
+    if (!has_window_) g_main_context_iteration(nullptr, FALSE);
+    g_main_context_release(nullptr);
+  }
+  bool starts() const { return from_ == Clock::time_point() || Clock::now() < from_; }
+
+  // Where one that is gone is asked again, DeepStream's cameras give no end on: it is
+  // sent behind them, between two pictures, and what still comes is dropped.
+  void end_cameras() {
+    std::set<GstElement*> cameras{@ASKING@};
+    ending_ = true;
+    for (GstElement* camera : cameras) {
+      gst_element_foreach_src_pad(camera, end_behind, &ending_);
+    }
+    GstIterator* sources = gst_bin_iterate_sources(GST_BIN(pipeline_.get()));
+    gst_iterator_foreach(
+        sources,
+        [](const GValue* item, gpointer kept) {
+          GstElement* one = GST_ELEMENT(g_value_get_object(item));
+          if (static_cast<std::set<GstElement*>*>(kept)->count(one)) return;
+          gst_element_send_event(one, gst_event_new_eos());
+        },
+        &cameras);
+    gst_iterator_free(sources);
+  }
+  static gboolean end_behind(GstElement*, GstPad* pad, gpointer ending) {
+    if (!gst_pad_is_linked(pad)) return TRUE;
+    gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_BUFFER,
+        [](GstPad*, GstPadProbeInfo*, gpointer still) {
+          return *static_cast<std::atomic<bool>*>(still) ? GST_PAD_PROBE_DROP
+                                                         : GST_PAD_PROBE_REMOVE;
+        },
+        ending, nullptr);
+    gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_IDLE,
+        [](GstPad* its, GstPadProbeInfo*, gpointer) {
+          GstPad* next = gst_pad_get_peer(its);
+          gst_pad_send_event(next, gst_event_new_eos());
+          gst_object_unref(next);
+          return GST_PAD_PROBE_REMOVE;
+        },
+        nullptr, nullptr);
+    return TRUE;
+  }
+)cpp";
+
+// Those of the elements that ask their cameras again, each as `each` says it.
+template <class Each>
+std::string AskingIn(const Outline& outline, const Each& each) {
+  std::vector<std::string> names;
+  for (const std::string& name : outline.asking_again) {
+    names.push_back(each(name));
+  }
+  return Joined(names);
+}
+
 }  // namespace
 
-CameraText CamerasInPython(const engine::CameraDesk& desk,
-                           const std::string& element) {
-  const bool finds_door = desk.door == engine::kFreeDoor;
+CameraText CamerasInPython(const Outline& outline) {
   CameraText text;
-  text.when_built = kPythonCount;
-  text.members = Filled(
-      Filled(kPythonCameras + std::string(finds_door ? kPythonFindDoor : ""),
-             "@ROOM@", RoomText(desk)),
-      "@CAMERAS@", element);
-  if (finds_door) text.at_start = "        self._find_door()\n";
-  text.at_stop = "        self._let_cameras_go()\n";
+  const bool asks = !outline.asking_again.empty();
+  if (const auto& desk = outline.cameras) {
+    const bool finds_door = desk->door == engine::kFreeDoor;
+    text.when_built = kPythonCount;
+    text.members =
+        kPythonCameras + std::string(finds_door ? kPythonFindDoor : "");
+    if (finds_door) text.at_start = "        self._find_door()\n";
+    text.at_stop = "        self._let_cameras_go()\n";
+    if (AsksAgain(outline)) {
+      text.when_built +=
+          "        self._gone = set()  # the network cameras that give "
+          "nothing\n"
+          "        self.on_message(\n"
+          "            \"network-camera\",\n"
+          "            lambda said: said[\"plays\"] and "
+          "self._gone.discard(said[\"number\"]),\n        )\n";
+      text.members += kPythonOnCamera;
+      text.at_start += "        self._gone.clear()\n";
+      text.on_warning =
+          "        elif message.type == Gst.MessageType.WARNING:\n"
+          "            self._miss(message.src)\n";
+    }
+    text.members =
+        Filled(Filled(Filled(text.members, "@ROOM@", RoomText(*desk)),
+                      "@CAMERAS@", Quoted(desk->element)),
+               "@SENT@", asks ? " and not self._ending" : "");
+  }
+  if (asks) {
+    text.when_built +=
+        "        self._seen, self._has_window = 1, False  # see _turn()\n";
+    text.at_start += "        self._from, self._ending = None, False\n";
+    text.end = "            self._end_cameras()\n";
+    text.each_turn = "            self._turn()\n";
+    text.machinery = Filled(kPythonAsking, "@ASKING@",
+                            "[" + AskingIn(outline, Quoted) + "]");
+  }
   return text;
 }
 
-CameraText CamerasInCpp(const engine::CameraDesk& desk,
-                        const std::string& element) {
-  const bool finds_door = desk.door == engine::kFreeDoor;
+CameraText CamerasInCpp(const Outline& outline) {
   CameraText text;
-  text.when_built = kCppCount;
-  text.members = Filled(kCppCameras, "@ROOM@", RoomText(desk));
-  if (finds_door) text.at_start = "    find_door();\n";
-  text.at_stop = "    let_cameras_go();\n";
-  text.machinery =
-      Filled(kCppMachinery + std::string(finds_door ? kCppFindDoor : ""),
-             "@CAMERAS@", element);
+  const bool asks = !outline.asking_again.empty();
+  if (const auto& desk = outline.cameras) {
+    const bool finds_door = desk->door == engine::kFreeDoor;
+    text.when_built = kCppCount;
+    text.members = Filled(kCppCameras, "@ROOM@", RoomText(*desk));
+    if (finds_door) text.at_start = "    find_door();\n";
+    text.at_stop = "    let_cameras_go();\n";
+    text.machinery = Filled(
+        Filled(kCppMachinery + std::string(finds_door ? kCppFindDoor : ""),
+               "@CAMERAS@", CppLiteral(desk->element)),
+        "@SENT@", asks ? " && !ending_" : "");
+    text.fields =
+        "  int cameras_ = 0;  // on the listener's thread, then on stop()'s\n";
+    if (AsksAgain(outline)) {
+      text.when_built +=
+          "    on_message(\"network-camera\", [this](const GstStructure* said) "
+          "{\n"
+          "      int number = 0;\n"
+          "      gboolean plays = FALSE;\n"
+          "      gst_structure_get(said, \"number\", G_TYPE_INT, &number, "
+          "\"plays\",\n"
+          "                        G_TYPE_BOOLEAN, &plays, nullptr);\n"
+          "      if (plays) gone_.erase(number);\n    });\n";
+      text.members += "\n" + std::string(kCppOnCamera);
+      text.machinery += kCppMiss;
+      text.on_warning =
+          "    } else if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_WARNING) {\n"
+          "      miss(GST_MESSAGE_SRC(message));\n";
+      text.fields +=
+          "  std::set<int> gone_;  // the network cameras that give nothing\n";
+    }
+  }
+  if (asks) {
+    text.at_start += "    ending_ = false;\n    from_ = {};\n";
+    text.end = "      end_cameras();\n";
+    text.each_turn = "      turn();\n";
+    text.machinery += Filled(kCppAsking, "@ASKING@",
+                             AskingIn(outline, [](const std::string& name) {
+                               return "element(" + CppLiteral(name) + ")";
+                             }));
+    text.fields +=
+        "  using Clock = std::chrono::steady_clock;\n"
+        "  Clock::time_point from_;  // see turn()\n"
+        "  guint seen_ = 1;\n"
+        "  bool has_window_ = false;\n"
+        "  std::atomic<bool> ending_{false};\n";
+  }
   return text;
 }
 

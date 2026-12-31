@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "cppliteral/cppliteral.h"
-#include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/blanks.h"
 #include "ship/native/cameras.h"
@@ -275,6 +274,9 @@ const char* const kBeside = R"cpp(
   }
 )cpp";
 
+const char* const kUsualEnd =
+    "      gst_element_send_event(pipeline_.get(), gst_event_new_eos());\n";
+
 const char* const kFace = R"cpp(  // ---- playing
 
   // Throws when an element cannot start.
@@ -309,8 +311,7 @@ const char* const kFace = R"cpp(  // ---- playing
   // thrown is thrown here: a file may be broken then.
   void stop() {
     if (playing()) {
-      gst_element_send_event(pipeline_.get(), gst_event_new_eos());
-      std::unique_lock<std::mutex> lock(mutex_);
+@END@      std::unique_lock<std::mutex> lock(mutex_);
       changed_.wait_for(lock, std::chrono::seconds(5), [this] { return ended_; });
     }
     end();
@@ -421,7 +422,7 @@ const char* const kListening = R"cpp(
     GstBus* bus = gst_element_get_bus(pipeline_.get());
     while (!has_ended()) {
       if (GstMessage* m = gst_bus_timed_pop(bus, 100 * GST_MSECOND)) hear(m);
-    }
+@EACH@    }
     gst_object_unref(bus);
   }
 
@@ -429,17 +430,26 @@ const char* const kListening = R"cpp(
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
       GError* why = nullptr;
       gst_message_parse_error(message, &why, nullptr);
-      end(std::string(GST_OBJECT_NAME(GST_MESSAGE_SRC(message))) + ": " +
-          why->message);
+      end(path(GST_MESSAGE_SRC(message)) + ": " + why->message);
       g_error_free(why);
     } else if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS) {
       end();
-    } else if (const GstStructure* said = gst_message_get_structure(message);
+@WARNING@    } else if (const GstStructure* said = gst_message_get_structure(message);
                said && GST_MESSAGE_TYPE(message) == GST_MESSAGE_ELEMENT) {
       const auto [first, last] = calls_.equal_range(gst_structure_get_name(said));
       for (auto it = first; it != last; ++it) it->second(said);
     }
     gst_message_unref(message);
+  }
+
+  // One that is inside an element of yours has a name you never gave.
+  std::string path(GstObject* of) const {
+    std::string names;
+    const GstObject* top = GST_OBJECT(pipeline_.get());
+    for (GstObject* at = of; at && at != top; at = GST_OBJECT_PARENT(at)) {
+      names = GST_OBJECT_NAME(at) + (names.empty() ? "" : "/" + names);
+    }
+    return names;
   }
 
   bool has_ended() {
@@ -513,17 +523,19 @@ std::string HeaderText(const Outline& o) {
       "\n#pragma once\n\n";
   const FoundText found =
       o.finding ? FoundInCpp(*o.finding, o.class_name) : FoundText{};
-  const CameraText cameras =
-      o.cameras ? CamerasInCpp(*o.cameras, CppLiteral(o.cameras->element))
-                : CameraText{};
+  const CameraText cameras = CamerasInCpp(o);
   if (o.cameras) t += "#include <gio/gio.h>\n";
-  t += "#include <gst/gst.h>\n" + found.before + "\n#include <chrono>\n";
+  const bool asks = !o.asking_again.empty();
+  t += "#include <gst/gst.h>\n" + found.before + "\n";
+  if (asks) t += "#include <atomic>\n";
+  t += "#include <chrono>\n";
   if (o.finding) t += "#include <cmath>\n";
   t += "#include <condition_variable>\n#include <cstddef>\n#include "
        "<functional>\n";
   if (late || o.finding) t += "#include <list>\n";
   t += "#include <map>\n#include <memory>\n#include <mutex>\n";
   if (takes) t += "#include <optional>\n";
+  if (asks) t += "#include <set>\n";
   t += "#include <stdexcept>\n";
   t += "#include <string>\n#include <thread>\n#include "
        "<utility>\n" +
@@ -588,18 +600,19 @@ std::string HeaderText(const Outline& o) {
     }
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Filled(Filled(kFace, "@GO@", cameras.at_stop), "@DOOR@",
-              cameras.at_start);
+  t += Filled(kFace, {{"@DOOR@", cameras.at_start},
+                      {"@END@", cameras.end.empty() ? kUsualEnd : cameras.end},
+                      {"@GO@", cameras.at_stop}});
   if (late) t += Filled(kLate, "@CLASS@", o.class_name);
   t += cameras.machinery;
   if (o.files) t += BesideText(o);
   t += found.reader;
   if (takes) t += Filled(kRead, "@FOUND@", found.on_picture);
-  t += Filled(kListening, "@LET_GO@", takes ? kLetGo : "");
+  t += Filled(kListening, {{"@EACH@", cameras.each_turn},
+                           {"@WARNING@", cameras.on_warning},
+                           {"@LET_GO@", takes ? kLetGo : ""}});
   if (late) t += "  std::list<Later> later_;\n";
-  if (o.cameras) {
-    t += "  int cameras_ = 0;  // on the listener's thread, then on stop()'s\n";
-  }
+  t += cameras.fields;
   return t + "};\n";
 }
 

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdio>
 #include <map>
 #include <set>
 #include <string>
@@ -31,102 +32,27 @@ namespace gps::ship {
 namespace {
 
 // Words of either language, and the names the class has of its own.
-const char* const kTaken[] = {"and",
-                              "as",
-                              "assert",
-                              "async",
-                              "auto",
-                              "await",
-                              "bool",
-                              "break",
-                              "case",
-                              "catch",
-                              "char",
-                              "class",
-                              "close",
-                              "const",
-                              "continue",
-                              "def",
-                              "default",
-                              "del",
-                              "delete",
-                              "do",
-                              "double",
-                              "element",
-                              "elif",
-                              "else",
-                              "end",
-                              "enum",
-                              "except",
-                              "explicit",
-                              "export",
-                              "extern",
-                              "false",
-                              "finally",
-                              "find_door",
-                              "float",
-                              "for",
-                              "friend",
-                              "from",
-                              "global",
-                              "goto",
-                              "gst",
-                              "has_ended",
-                              "if",
-                              "import",
-                              "in",
-                              "inline",
-                              "int",
-                              "is",
-                              "lambda",
-                              "let_cameras_go",
-                              "listen",
-                              "long",
-                              "mutable",
-                              "namespace",
-                              "new",
-                              "none",
-                              "nonlocal",
-                              "not",
-                              "on_message",
-                              "operator",
-                              "or",
-                              "pass",
-                              "pipeline",
-                              "playing",
-                              "private",
-                              "protected",
-                              "public",
-                              "raise",
-                              "register",
-                              "return",
-                              "self",
-                              "short",
-                              "signed",
-                              "sizeof",
-                              "start",
-                              "static",
-                              "stop",
-                              "struct",
-                              "switch",
-                              "template",
-                              "this",
-                              "threading",
-                              "throw",
-                              "true",
-                              "try",
-                              "typedef",
-                              "typename",
-                              "union",
-                              "unsigned",
-                              "using",
-                              "virtual",
-                              "void",
-                              "volatile",
-                              "wait",
-                              "while",
-                              "with",
-                              "yield"};
+const char* const kTaken[] = {
+    "and",         "as",        "assert",    "async",     "auto",
+    "await",       "bool",      "break",     "case",      "catch",
+    "char",        "class",     "close",     "const",     "continue",
+    "def",         "default",   "del",       "delete",    "do",
+    "double",      "element",   "elif",      "else",      "end",
+    "end_cameras", "enum",      "except",    "explicit",  "export",
+    "extern",      "false",     "finally",   "find_door", "float",
+    "for",         "friend",    "from",      "global",    "goto",
+    "gst",         "has_ended", "if",        "import",    "in",
+    "inline",      "int",       "is",        "lambda",    "let_cameras_go",
+    "listen",      "long",      "mutable",   "namespace", "new",
+    "none",        "nonlocal",  "not",       "on_camera", "on_message",
+    "operator",    "or",        "pass",      "pipeline",  "playing",
+    "private",     "protected", "public",    "raise",     "register",
+    "return",      "self",      "short",     "signed",    "sizeof",
+    "start",       "static",    "stop",      "struct",    "switch",
+    "template",    "this",      "threading", "throw",     "true",
+    "try",         "turn",      "typedef",   "typename",  "union",
+    "unsigned",    "using",     "virtual",   "void",      "volatile",
+    "wait",        "while",     "with",      "yield"};
 
 // GStreamer's own ends for a program.
 constexpr const char* kSink = "appsink";
@@ -213,6 +139,7 @@ class Drafter {
     for (const Port& p : std::get<Manifest>(face).ports) Open(p);
     out_.cameras = engine::CameraDeskOf(plan_);
     if (out_.cameras) KeepDoorHere(*out_.cameras);
+    out_.asking_again = engine::AskingAgain(plan_);
     // Named last: what an element of the pipeline calls the same keeps its
     // name.
     if (auto behind = engine::FoundBehind(plan_); !behind.empty()) {
@@ -466,6 +393,26 @@ std::string Joined(const std::vector<std::string>& words) {
   return all;
 }
 
+std::string Quoted(const std::string& text) {
+  std::string out = "\"";
+  for (const char c : text) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (c == '"' || c == '\\') {
+      out += '\\';
+      out += c;
+    } else if (c == '\n') {
+      out += "\\n";
+    } else if (byte < 0x20 || byte == 0x7f) {
+      char hex[8];
+      std::snprintf(hex, sizeof hex, "\\x%02x", byte);
+      out += hex;
+    } else {
+      out += c;
+    }
+  }
+  return out + "\"";
+}
+
 std::string OneLine(const std::string& text) {
   std::string out;
   for (const char c : text) {
@@ -518,10 +465,24 @@ std::string WordsOf(const engine::CameraDesk& desk) {
   return words;
 }
 
+std::string WordsOfGoing(const engine::CameraDesk& desk, bool asks_again) {
+  return asks_again
+             ? "A network camera is gone, or is back: its number. The others "
+               "play on."
+             : "Never. rtsp-reconnect-interval of " + desk.element +
+                   " is 0: one network camera that goes ends them all.";
+}
+
 }  // namespace
 
 std::string RoomText(const engine::CameraDesk& desk) {
   return "There is room for " + std::to_string(desk.room) + ": max-batch-size.";
+}
+
+bool AsksAgain(const Outline& outline) {
+  return outline.cameras &&
+         std::ranges::find(outline.asking_again, outline.cameras->element) !=
+             outline.asking_again.end();
 }
 
 std::vector<Door> DoorsOf(const Outline& outline) {
@@ -544,6 +505,13 @@ std::vector<Door> DoorsOf(const Outline& outline) {
                      desk->element,
                      WordsOf(*desk),
                      desk->now < desk->room,
+                     {}});
+    const bool asks = AsksAgain(outline);
+    doors.push_back({Kind::kEvent,
+                     "on_camera",
+                     desk->element,
+                     WordsOfGoing(*desk, asks),
+                     asks,
                      {}});
   }
   if (const auto& finding = outline.finding) {
