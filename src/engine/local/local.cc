@@ -174,7 +174,8 @@ std::optional<gst::BusEvent> Next(const model::Plan& plan,
   if (!event || event->kind != gst::BusEvent::Kind::kError) return event;
   std::string why = WhyNotDecoded(event->factory, event->given);
   if (why.empty()) {
-    const auto known = WhyItFailed(plan, event->element, ReportsOf(pipe));
+    const auto known =
+        WhyItFailed(plan, event->element, ReportsOf(pipe), event->address);
     if (known) why = known->message;
   }
   if (!why.empty()) {

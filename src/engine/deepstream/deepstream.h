@@ -33,10 +33,12 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
                                   const std::string& said);
 
 // Why this element failed, of one that does not say it itself. pads: what a
-// check, or a run, saw of them until then.
+// check, or a run, saw of them until then. address: what a source in it was to
+// open.
 std::optional<Diagnostic> WhyItFailed(const model::Plan& plan,
                                       const std::string& element,
-                                      const std::vector<PadReport>& pads);
+                                      const std::vector<PadReport>& pads,
+                                      const std::string& address = "");
 
 // A place for each camera, in rows of about the same length as the columns.
 struct Grid {
@@ -64,6 +66,11 @@ struct CameraDesk {
 // it loses its start and shows nothing, in 68 of 74 runs.
 inline constexpr char kFreeDoor[] = "127.0.0.1:0";
 std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
+
+// The elements that ask a network camera again when it goes, while the others
+// play on. They do that in GLib's main loop, and what is behind them does not
+// hear of an end that is sent to them. (Measured with 6.4.)
+std::vector<std::string> AskingAgain(const model::Plan& plan);
 
 // The plan to look at while the program that plays it runs, and has its port.
 model::Plan WithFreeDoor(model::Plan plan);

@@ -200,6 +200,7 @@ int main() {
   GPS_CHECK(desk && desk->room == 1 && desk->now == 2);
   // More than that to begin with: it shows them all.
   shop.elements[0].props["port"] = "127.0.0.1:0";
+  shop.elements[0].props["rtsp-reconnect-interval"] = "5";
   GPS_CHECK(CheckDeepStream(shop).empty());
 
   std::puts("-- it names one thing at a time, and is told all it lacks");
@@ -250,6 +251,55 @@ int main() {
     shop.elements[0].props["port"] = port;  // said on purpose
     GPS_CHECK(CheckDeepStream(shop).empty());
   }
+  std::puts("-- one network camera that goes ends them all");
+  shop.elements[0].props["uri-list"] = "rtsp://a/1,rtsp://b/1";
+  shop.elements[0].props.erase("rtsp-reconnect-interval");
+  found = CheckDeepStream(shop);
+  GPS_CHECK(found.size() == 1 && !found[0].is_error &&
+            Contains(found[0].message, "all of them stop") &&
+            found[0].settings == Settings({{"rtsp-reconnect-interval", "5"}}));
+  GPS_CHECK(gps::engine::AskingAgain(shop).empty());
+  shop.elements[0].props["rtsp-reconnect-interval"] = "5";
+  GPS_CHECK(CheckDeepStream(shop).empty());
+  GPS_CHECK(gps::engine::AskingAgain(shop) ==
+            std::vector<std::string>{shop.elements[0].name});
+  shop.elements[0].props["rtsp-reconnect-interval"] = "0";
+  shop.elements[0].props["uri-list"] = "rtsp://a/1,file:///b.mp4";
+  GPS_CHECK(CheckDeepStream(shop).empty());  // there is nobody to play on
+  std::puts("-- one that is off keeps the others dark, where each has its end");
+  Plan each;
+  each.elements = {
+      {"cams",
+       "nvmultiurisrcbin",
+       {{"uri-list", "rtsp://a/1,rtsp://b/1"},
+        {"port", "127.0.0.1:0"},
+        {"rtsp-reconnect-interval", "5"}},
+       {}},
+      {"apart", "nvstreamdemux", {}, {}},
+      {"one", "nv3dsink", {}, {}},
+      {"two", "nv3dsink", {}, {}},
+  };
+  each.links = {{{"cams", "src", -1}, {"apart", "sink"}, "", {}},
+                {{"apart", "src_%u", 0}, {"one", "sink"}, "", {}},
+                {{"apart", "src_%u", 1}, {"two", "sink"}, "", {}}};
+  found = CheckDeepStream(each);
+  GPS_CHECK(found.size() == 1 && found[0].element == "one" &&
+            !found[0].is_error && Contains(found[0].message, "keeps all") &&
+            found[0].settings == Settings({{"async", "false"}}));
+  each.elements[2].props["async"] = "false";
+  found = CheckDeepStream(each);
+  GPS_CHECK(found.size() == 1 && found[0].element == "two");
+  each.elements[3].props["async"] = "false";
+  GPS_CHECK(CheckDeepStream(each).empty());
+  each.elements[3].props.erase("async");  // all in one picture: it plays
+  each.elements[1].factory = "nvmultistreamtiler";
+  GPS_CHECK(CheckDeepStream(each).empty());
+  std::puts("-- the camera that ended it is named");
+  auto gone =
+      gps::engine::WhyItFailed(shop, shop.elements[0].name, {}, "rtsp://a/1");
+  GPS_CHECK(gone && Contains(gone->message, "The camera rtsp://a/1 is gone") &&
+            gone->settings.size() == 1);
+  GPS_CHECK(!gps::engine::WhyItFailed(shop, shop.elements[0].name, {}, ""));
   std::puts("-- without its server it loses its start");
   shop.elements[0].props["port"] = "0";
   found = CheckDeepStream(shop);

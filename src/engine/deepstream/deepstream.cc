@@ -172,6 +172,27 @@ constexpr char kTrackers[] = "/lib/libnvds_nvmultiobjecttracker.so";  // in it
 constexpr char kThisComputer[] = "127.0.0.1:";
 constexpr int kDeskRoom = 30;  // its max-batch-size, when nothing is set
 
+// Whether a network camera that goes is asked again, after so many seconds and
+// then every minute, while the others play on: its error is a warning then.
+// Else it is the end of all of them. (Measured with 6.4.)
+constexpr char kAsksAgain[] = "rtsp-reconnect-interval";
+constexpr char kAskedAfter[] = "5";
+
+bool AsksAgain(const model::Plan::Element& e) {
+  return PositiveInt(Prop(e, kAsksAgain)) > 0;
+}
+
+int NetworkCamerasOf(const model::Plan::Element& e) {
+  if (e.factory != kDesk && e.factory != "nvurisrcbin") return 0;
+  int cameras = 0;
+  for (const char* key : {"uri", "uri-list"}) {
+    cameras += static_cast<int>(std::ranges::count_if(
+        UrisOf(e, key),
+        [](const std::string& uri) { return uri.starts_with("rtsp"); }));
+  }
+  return cameras;
+}
+
 int GridOf(const model::Plan::Element& tiler) {
   return PositiveInt(Prop(tiler, "rows")) * PositiveInt(Prop(tiler, "columns"));
 }
@@ -467,6 +488,61 @@ void CheckDoor(const model::Plan& plan, const model::Plan::Element& e,
   out.push_back(d);
 }
 
+void CheckGoing(const model::Plan& plan, const model::Plan::Element& e,
+                std::vector<Diagnostic>& out) {
+  if (NetworkCamerasOf(e) == 0 || AsksAgain(e)) return;
+  int cameras = 0;
+  for (const auto& other : plan.elements) cameras += NetworkCamerasOf(other);
+  if (cameras < 2) return;
+  Diagnostic d;
+  d.element = e.name;
+  d.message = std::string("When one camera goes, all of them stop: ") +
+              kAsksAgain + " is 0. With " + kAskedAfter +
+              ", DeepStream asks that camera again, and the others play on.";
+  d.is_error = false;
+  d.settings = {{kAsksAgain, kAskedAfter}};
+  out.push_back(d);
+}
+
+// Nothing plays until every end has its first picture, and behind nvstreamdemux
+// each waits for one camera: with one of them off the others stay dark. (Not so
+// behind nvstreammux, where they are live from the start. Measured with 6.4.)
+bool WaitsForItsFirst(const model::Plan::Element& e) {
+  constexpr std::string_view kEnds[] = {
+      "appsink",       "fakesink",  "filesink",   "nv3dsink",   "nveglglessink",
+      "nvmsgbroker",   "rtmp2sink", "rtmpsink",   "shmsink",    "srtsink",
+      "tcpserversink", "udpsink",   "ximagesink", "xvimagesink"};
+  return std::ranges::find(kEnds, e.factory) != std::end(kEnds) &&
+         Prop(e, "async") != "false";
+}
+
+void CheckFirstPicture(const model::Plan& plan, const model::Plan::Element& e,
+                       std::vector<Diagnostic>& out) {
+  const auto way = Before(plan, e.name);
+  const auto desk = std::ranges::find(way, std::string_view(kDesk),
+                                      &model::Plan::Element::factory);
+  if (desk == way.end() || NetworkCamerasOf(**desk) < 2 ||
+      std::ranges::find(way, std::string_view("nvstreamdemux"),
+                        &model::Plan::Element::factory) == way.end()) {
+    return;
+  }
+  Diagnostic d;
+  d.element = e.name;
+  d.message =
+      "One camera that is off keeps all of them dark: each has an end of its "
+      "own here, and nothing plays until every end has a picture. With "
+      "async=false, " +
+      e.name + " waits for none.";
+  d.is_error = false;
+  d.settings = {{"async", "false"}};
+  // One at a time: they all say the same.
+  if (std::ranges::none_of(out, [&d](const Diagnostic& other) {
+        return other.settings == d.settings;
+      })) {
+    out.push_back(d);
+  }
+}
+
 void CheckNvtracker(const model::Plan::Element& e,
                     std::vector<Diagnostic>& out) {
   for (const char* key : {"ll-lib-file", "ll-config-file"}) {
@@ -617,6 +693,14 @@ std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan) {
   return desk;
 }
 
+std::vector<std::string> AskingAgain(const model::Plan& plan) {
+  std::vector<std::string> names;
+  for (const model::Plan::Element& e : plan.elements) {
+    if (AsksAgain(e)) names.push_back(e.name);
+  }
+  return names;
+}
+
 model::Plan WithFreeDoor(model::Plan plan) {
   for (model::Plan::Element& e : plan.elements) {
     if (e.factory == kDesk) e.props["port"] = kFreeDoor;
@@ -690,8 +774,13 @@ std::vector<Diagnostic> CheckDeepStream(const model::Plan& plan) {
       CheckConvert(plan, e, out);
     } else if (e.factory == kDesk) {
       CheckDoor(plan, e, out);
+      CheckGoing(plan, e, out);
+    } else if (e.factory == "nvurisrcbin") {
+      CheckGoing(plan, e, out);
     } else if (NeedsTimes(e)) {
       CheckRecording(plan, e, out);
+    } else if (WaitsForItsFirst(e)) {
+      CheckFirstPicture(plan, e, out);
     }
   }
   return out;
@@ -725,8 +814,17 @@ Grid GridFor(int cameras) {
 // log, and nothing on the bus.)
 std::optional<Diagnostic> WhyItFailed(const model::Plan& plan,
                                       const std::string& element,
-                                      const std::vector<PadReport>& pads) {
+                                      const std::vector<PadReport>& pads,
+                                      const std::string& address) {
   const model::Plan::Element* e = plan.Find(element);
+  if (e && address.starts_with("rtsp") && NetworkCamerasOf(*e) > 0) {
+    Diagnostic gone{element, "",
+                    "The camera " + address + " is gone. With " + kAsksAgain +
+                        " " + kAskedAfter +
+                        ", DeepStream asks it again, and others play on."};
+    gone.settings = {{kAsksAgain, kAskedAfter}};
+    return gone;
+  }
   const auto link = std::ranges::find(
       plan.links, element,
       [](const model::Plan::Link& l) { return l.sink.element; });
