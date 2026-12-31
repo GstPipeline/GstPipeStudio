@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -292,9 +293,10 @@ void ModelView::Show(const detector::Fitted& fitted) {
             "another way."
           : "Are the boxes in the right places?"));
   std::vector<detector::Way> ways = fitted.ways;
-  std::ranges::stable_partition(ways, [&fitted](const detector::Way& way) {
-    return way.preparation == fitted.preparation;
-  });
+  std::ranges::stable_sort(ways, std::ranges::greater{},
+                           [&fitted](const detector::Way& way) {
+                             return way.preparation == fitted.preparation;
+                           });
   int rows = 0;
   for (const detector::Way& way : ways) {
     if (way.found.empty() && way.preparation != fitted.preparation) continue;
