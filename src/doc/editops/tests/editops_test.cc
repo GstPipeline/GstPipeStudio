@@ -7,6 +7,7 @@
 #include <string>
 #include <variant>
 
+#include "doc/remedy/remedy.h"
 #include "engine/api/tests/fake.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
@@ -85,6 +86,19 @@ int main() {
   GPS_CHECK(done && done->created.size() == 1 && g.elements().size() == 5);
   GPS_CHECK(Contains(Why(Run(g, engine, R"([{"op":"add_part","text":"x"}])")),
                      "op[0] add_part"));
+
+  std::puts("-- a remedy is written as operations that do it");
+  engine.Knows("queue", "sink|<src", {"leaky"});
+  gps::json::Writer w;
+  w.BeginArray();
+  gps::doc::Write(
+      w, gps::doc::Remedy(gps::doc::PutBehind{
+             "queue", g.links()[0].src, false, {{"leaky", "downstream"}}}));
+  w.End();
+  GPS_CHECK_EQ(Why(Run(g, engine, w.str())), std::string());
+  GPS_CHECK_EQ(g.elements().back().factory, std::string("queue"));
+  GPS_CHECK_EQ(g.elements().back().props.at("leaky"),
+               std::string("downstream"));
 
   std::puts("-- the first that cannot be done: which, and why");
   GPS_CHECK(Contains(Why(Run(g, engine, R"([{"op":"fly"}])")),

@@ -226,6 +226,14 @@ int main() {
             asks->settings[0].property == "ll-lib-file");
   mux.elements[3].props = {{"ll-lib-file", "mine.so"}};
   GPS_CHECK(!gps::engine::AsksFor(mux, "t", ""));
+  // Whoever puts one in is told it before.
+  GPS_CHECK(
+      gps::engine::NeededBy("nvstreammux") ==
+      Settings({{"batch-size", "1"}, {"width", "1920"}, {"height", "1080"}}));
+  const Settings needed = gps::engine::NeededBy("nvtracker");
+  GPS_CHECK(needed.empty() ? asks->settings[0].value.empty()
+                           : needed == asks->settings);
+  GPS_CHECK(gps::engine::NeededBy("queue").empty());
 
   std::puts("-- everyone on the network could add a camera");
   shop.elements[0].props.erase("port");

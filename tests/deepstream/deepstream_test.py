@@ -139,7 +139,9 @@ def elements():
         code, answer, _ = tool("gps-run", path)
         check_eq((code, answer["status"]), (1, "error") if name == "no batch" else (0, "eos"), f"{name}: played")
     code, answer, said = tool("gps-edit", "fix", os.path.join(TMP, "no-batch.conf"))
-    check(code == 0 and any(made.startswith("Put nvstreammux behind ") for made in answer.get("made", [])), f"not mended: {said[-500:]}")
+    made = answer.get("made", [])
+    check(code == 0 and any(m.startswith("Put nvstreammux behind ") for m in made), f"not mended: {said[-500:]}")
+    check(not any(m.startswith("Set batch-size") for m in made), f"put in without what it needs: {made}")
 
     print("-- a model whose file is not there: named, by a check and by a run, where DeepStream says NVDSINFER_CONFIG_FAILED")
     config = os.path.join(TMP, "detector.txt")
@@ -428,8 +430,27 @@ def model():
     check(all(0.5 < sure <= 1 and left >= 0 and top >= 0 and wide > 0 and high > 0 and left + wide <= 1281 and top + high <= 721
               for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
     on_the_card(video, sound)
+    over_a_line(config)
     in_a_window(config)
     of_ones_own()
+
+
+def over_a_line(config):
+    """DeepStream counts nothing without a tracker, and calls that a success: said, and mended in one step."""
+    print("-- a line to cross, and nobody who follows them")
+    lines = os.path.join(TMP, "lines.txt")
+    with open(lines, "w") as f:
+        f.write("[property]\nenable=1\nconfig-width=1280\nconfig-height=720\n\n"
+                "[line-crossing-stream-0]\nenable=1\nline-crossing-cars=640;300;640;500;200;400;1100;400\nclass-id=-1\nmode=loose\n")
+    path = imported("line", f"nvurisrcbin uri=file://{SAMPLES}/streams/sample_720p.mp4 ! m.sink_0 nvstreammux name=m batch-size=1 width=1280 "
+                    f"height=720 ! nvinfer config-file-path={config} ! nvdsanalytics config-file={lines} ! fakesink sync=false")
+    code, answer, _ = tool("gps-check", path)
+    told = [d for d in answer["diagnostics"] if "counts nothing" in d["message"]]
+    check(answer["status"] == "ok" and [(d["between"], [s["property"] for s in d["settings"]]) for d in told]
+          == [(["nvtracker"], ["ll-lib-file"])], f"not said: {answer}")
+    code, answer, said = tool("gps-edit", "fix", path)
+    check(code == 0 and answer["made"] == ["Put nvtracker behind nvinfer_2"], f"mended: {answer or said[-500:]}")
+    check(not answer.get("left"), f"left: {answer.get('left')}")
 
 
 def onnx(path, names, from_spots=False):

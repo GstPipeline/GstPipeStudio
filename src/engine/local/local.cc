@@ -119,7 +119,11 @@ std::vector<Diagnostic> UnwrittenIn(const model::Plan& plan) {
   for (const model::Plan::Element& e : plan.elements) {
     if (!gst::IsGStreamers(e.factory)) strangers.insert(e.factory);
   }
-  return Unwritten(plan, ReadingsAsSet(plan), strangers);
+  std::vector<Diagnostic> out = Unwritten(plan, ReadingsAsSet(plan), strangers);
+  for (Diagnostic& d : out) {
+    if (!d.between.empty()) d.settings = NeededBy(d.between.front());
+  }
+  return out;
 }
 
 // What is known of it before it is started.

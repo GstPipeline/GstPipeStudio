@@ -19,11 +19,11 @@
 namespace gps::doc {
 
 std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
-  if (!diagnostic.settings.empty()) {
-    if (std::ranges::any_of(diagnostic.settings, &std::string::empty,
-                            &engine::Setting::value)) {
-      return std::nullopt;
-    }
+  if (std::ranges::any_of(diagnostic.settings, &std::string::empty,
+                          &engine::Setting::value)) {
+    return std::nullopt;  // only the user knows it
+  }
+  if (diagnostic.between.empty() && !diagnostic.settings.empty()) {
     return SetTo{diagnostic.element, diagnostic.settings};
   }
   const auto pad = diagnostic.behind
@@ -31,7 +31,8 @@ std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
                        : model::SrcFromText(diagnostic.element, diagnostic.pad);
   if (!diagnostic.caps.empty() && pad) return AskFor{diagnostic.caps, *pad};
   if (diagnostic.between.empty() || !pad) return std::nullopt;
-  return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps};
+  return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps,
+                   diagnostic.settings};
 }
 
 std::optional<Remedy> RemedyOf(const engine::Explanation& explanation) {
@@ -53,7 +54,7 @@ std::optional<Remedy> Together(const std::optional<Remedy>& one,
   if (!one || more == nullptr) return one;
   PutEach all;
   if (const auto* put = std::get_if<PutBehind>(&*one)) {
-    all = {put->factory, {put->pad}};
+    all = {put->factory, {put->pad}, put->settings};
   } else if (const auto* each = std::get_if<PutEach>(&*one)) {
     all = *each;
   }
@@ -132,15 +133,18 @@ bool Fits(const Remedy& remedy, const model::Graph& graph) {
 
 Why Do(Editor& editor, const Remedy& remedy) {
   if (const auto* put = std::get_if<PutBehind>(&remedy)) {
+    Values values;
+    for (const engine::Setting& s : put->settings) values[s.property] = s.value;
     const auto added =
-        editor.AddAfter(put->factory, {}, put->pad.element,
+        editor.AddAfter(put->factory, values, put->pad.element,
                         model::PadText(put->pad), put->before_caps);
     const auto* why = std::get_if<std::string>(&added);
     return why ? Why(*why) : std::nullopt;
   }
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
     for (const model::SrcPadKey& pad : each->pads) {
-      if (Why why = Do(editor, PutBehind{each->factory, pad})) return why;
+      const PutBehind one{each->factory, pad, false, each->settings};
+      if (Why why = Do(editor, one)) return why;
     }
     return std::nullopt;
   }

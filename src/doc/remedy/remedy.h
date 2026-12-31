@@ -21,12 +21,14 @@ namespace gps::doc {
 struct PutBehind {  // a new element, in the link of this src pad
   std::string factory;
   model::SrcPadKey pad;
-  bool before_caps = false;  // see Editor::AddAfter
+  bool before_caps = false;                 // see Editor::AddAfter
+  std::vector<engine::Setting> settings{};  // it does not start without them
   bool operator==(const PutBehind&) const = default;
 };
 struct PutEach {  // one behind each of these outputs of one element
   std::string factory;
   std::vector<model::SrcPadKey> pads;
+  std::vector<engine::Setting> settings{};
   bool operator==(const PutEach&) const = default;
 };
 struct SetTo {

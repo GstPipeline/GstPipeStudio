@@ -78,9 +78,9 @@ A template is a pipeline with a pad or more left open, used as one element in ot
 
 ## Reading a validation
 - `complete` false with `status` `ok`: something is still open. Look for a pad in `pads` that is not `linked`, at `left` and at `missing`.
-- `between`: put the first of them there with `add_after`, behind the pad in `behind` when it has one; when `beforeCaps` is true, give the
-  operation the same.
-- `settings`: properties of the element to set; an empty `value` only the user knows.
+- `between`: put the first of them there with `add_after`, behind the pad in `behind` when it has one, with the `settings` beside it as its
+  `props`; when `beforeCaps` is true, give the operation the same.
+- `settings` without `between`: properties of the element to set; an empty `value` only the user knows.
 - A property's value is checked here, not when it is set.
 )";
 

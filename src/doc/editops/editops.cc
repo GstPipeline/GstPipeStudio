@@ -414,13 +414,17 @@ void Write(json::Writer& w, const Edited& edited) {
 }
 
 void Write(json::Writer& w, const Remedy& remedy) {
+  const auto values = [&w](const char* key,
+                           const std::vector<engine::Setting>& settings) {
+    w.Key(key).BeginObject();
+    for (const engine::Setting& s : settings) w.Key(s.property).String(s.value);
+    w.End();
+  };
   if (const auto* set = std::get_if<SetTo>(&remedy)) {
     w.BeginObject().Key("op").String("set_property");
-    w.Key("element").String(set->element).Key("properties").BeginObject();
-    for (const engine::Setting& s : set->settings) {
-      w.Key(s.property).String(s.value);
-    }
-    w.End().End();
+    w.Key("element").String(set->element);
+    values("properties", set->settings);
+    w.End();
     return;
   }
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
@@ -436,19 +440,19 @@ void Write(json::Writer& w, const Remedy& remedy) {
     w.Key("caps").String(ask->caps).End();
     return;
   }
-  const auto put = [&w](const std::string& factory, const model::SrcPadKey& pad,
-                        bool before_caps) {
+  const auto put = [&](const PutBehind& one) {
     w.BeginObject().Key("op").String("add_after");
-    w.Key("factory").String(factory).Key("element").String(pad.element);
-    w.Key("srcPad").String(model::PadText(pad));
-    if (before_caps) w.Key("beforeCaps").Boolean(true);
+    w.Key("factory").String(one.factory).Key("element").String(one.pad.element);
+    w.Key("srcPad").String(model::PadText(one.pad));
+    if (one.before_caps) w.Key("beforeCaps").Boolean(true);
+    if (!one.settings.empty()) values("props", one.settings);
     w.End();
   };
   if (const auto* one = std::get_if<PutBehind>(&remedy)) {
-    put(one->factory, one->pad, one->before_caps);
+    put(*one);
   } else if (const auto* each = std::get_if<PutEach>(&remedy)) {
     for (const model::SrcPadKey& pad : each->pads) {
-      put(each->factory, pad, false);
+      put({each->factory, pad, false, each->settings});
     }
   }
 }

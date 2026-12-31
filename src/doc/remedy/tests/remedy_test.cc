@@ -47,6 +47,29 @@ int main() {
   GPS_CHECK(g.links().size() == 2 && g.links()[0].src.element == "identity_0" &&
             g.links()[0].caps == "video/x-raw" && g.links()[1].caps.empty());
 
+  std::puts("-- one that does not start as it is brings what it needs along");
+  const gps::engine::Diagnostic needs{"queue",
+                                      "sink",
+                                      "It waits for …",
+                                      false,
+                                      {"queue"},
+                                      false,
+                                      {{"leaky", "downstream"}},
+                                      {{"identity_0", "src", -1}}};
+  const std::optional<Remedy> with = RemedyOf(needs);
+  GPS_CHECK(with ==
+            Remedy(PutBehind{
+                "queue", {"identity_0", "src", -1}, false, needs.settings}));
+  GPS_CHECK_EQ(WordOf(*with), "Put queue behind identity_0");
+  {
+    Graph h = g;
+    Editor other(h, engine);
+    GPS_CHECK(!Do(other, *with));
+    const Graph::Element& put = h.elements().back();
+    GPS_CHECK(put.factory == "queue" && put.props.size() == 1 &&
+              put.props.at("leaky") == "downstream");
+  }
+
   std::puts("-- what a link is to ask for");
   gps::engine::Diagnostic ask{"queue", "src", "It writes …", false};
   ask.caps = "video/x-h264,profile=high";

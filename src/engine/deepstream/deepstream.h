@@ -31,6 +31,10 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
                                   const std::string& element,
                                   const std::string& said);
 
+// What one of its elements cannot start without, as far as it is known here:
+// for whoever puts one in.
+std::vector<Setting> NeededBy(const std::string& factory);
+
 // Where cameras come and go while it plays: nvmultiurisrcbin has a web server
 // of its own for that. (Measured with 6.4, and read in its source.)
 struct CameraDesk {

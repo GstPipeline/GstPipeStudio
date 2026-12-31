@@ -614,6 +614,17 @@ model::Plan WithFreeDoor(model::Plan plan) {
   return plan;
 }
 
+std::vector<Setting> NeededBy(const std::string& factory) {
+  if (factory == "nvstreammux") {  // one camera, at the size of its examples
+    return {{"batch-size", "1"}, {"width", "1920"}, {"height", "1080"}};
+  }
+  const std::string trackers = std::string(detector::kDeepStream) + kTrackers;
+  if (factory == "nvtracker" && os::Exists(trackers)) {
+    return {{"ll-lib-file", trackers}};
+  }
+  return {};
+}
+
 std::optional<Diagnostic> AsksFor(const model::Plan& plan,
                                   const std::string& element,
                                   const std::string& said) {
@@ -625,8 +636,8 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
     d.message =
         "It follows the objects with a library, and none is set: set its "
         "ll-lib-file.";
-    const std::string trackers = std::string(detector::kDeepStream) + kTrackers;
-    d.settings = {{"ll-lib-file", os::Exists(trackers) ? trackers : ""}};
+    d.settings = NeededBy(e->factory);
+    if (d.settings.empty()) d.settings = {{"ll-lib-file", ""}};
     return d;
   }
   // It names one at a time; whoever has put it in has set none of them.
@@ -634,17 +645,16 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
       said != "Output height not set") {
     return std::nullopt;
   }
-  const auto want = [&d, e](const char* property, const std::string& value) {
-    if (PositiveInt(Prop(*e, property)) == 0) {
-      d.settings.push_back({property, value});
+  for (Setting want : NeededBy("nvstreammux")) {
+    if (want.property == "batch-size") {
+      if (e->factory != "nvstreammux") continue;
+      want.value =
+          std::to_string(std::max(1, StreamCountForMux(plan, element)));
     }
-  };
-  if (e->factory == "nvstreammux") {
-    want("batch-size",
-         std::to_string(std::max(1, StreamCountForMux(plan, element))));
+    if (PositiveInt(Prop(*e, want.property.c_str())) == 0) {
+      d.settings.push_back(want);
+    }
   }
-  want("width", "1920");
-  want("height", "1080");
   d.message =
       "It brings the pictures of all cameras to one size and puts them into "
       "one batch. Set its " +
