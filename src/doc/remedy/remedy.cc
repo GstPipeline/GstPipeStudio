@@ -14,6 +14,7 @@
 #include "engine/explain/explain.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "os/files/files.h"
 
 namespace gps::doc {
 
@@ -96,6 +97,14 @@ std::string WordBeside(const Remedy& remedy, const std::string& element) {
   const auto* ask = std::get_if<AskFor>(&remedy);
   if (ask != nullptr && ask->pad.element == element) {
     return "Put " + ask->caps + " there";
+  }
+  if (const auto* set = std::get_if<SetTo>(&remedy)) {
+    // A button has room for a file's name, not for where it is.
+    std::vector<engine::Setting> said = set->settings;
+    for (engine::Setting& s : said) {
+      if (s.value.starts_with('/')) s.value = os::NameOf(s.value);
+    }
+    return "Set " + engine::Say(said);
   }
   const auto* put = std::get_if<PutBehind>(&remedy);
   return put != nullptr && put->pad.element == element

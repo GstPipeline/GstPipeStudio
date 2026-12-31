@@ -111,6 +111,10 @@ int main() {
   slow.remedy = gps::engine::SetProperty{"queue", "leaky", "downstream"};
   const std::optional<Remedy> set = RemedyOf(slow);
   GPS_CHECK_EQ(WordOf(*set), "Set leaky to downstream");
+  GPS_CHECK_EQ(WordBeside(*set, "queue"), "Set leaky to downstream");
+  const Remedy file = SetTo{"queue", {{"ll-lib-file", "/opt/lib/libone.so"}}};
+  GPS_CHECK_EQ(WordOf(file), "Set ll-lib-file to /opt/lib/libone.so");
+  GPS_CHECK_EQ(WordBeside(file, "queue"), "Set ll-lib-file to libone.so");
   GPS_CHECK(Fits(*set, g));
   GPS_CHECK(!Do(editor, *set));
   GPS_CHECK_EQ(g.Find("queue")->props.at("leaky"), "downstream");
