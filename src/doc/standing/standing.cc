@@ -17,6 +17,11 @@ namespace {
 using commands::Verdict;
 using End = engine::RunResult::End;
 
+// Said while an element starts and nothing else can be told.
+constexpr char kSlowStart[] =
+    "an element is starting up. One that loads a model can take minutes the "
+    "first time.";
+
 std::string OneLine(std::string text) {
   std::ranges::replace(text, '\n', ' ');
   return text;
@@ -61,6 +66,10 @@ Standing StandingOf(const Facts& facts) {
             "Stopping: what it writes is finished first. Press Stop again to "
             "cut it off."};
   }
+  if (s.running && facts.slow_start) {
+    return {Tone::kLive, "Starting " + ClockOf(facts.running_ms),
+            std::string("Nothing plays yet: ") + kSlowStart};
+  }
   if (s.running) {
     return {Tone::kLive, "Running " + ClockOf(facts.running_ms),
             "Playing. Stop it to change the pipeline."};
@@ -70,10 +79,8 @@ Standing StandingOf(const Facts& facts) {
   }
   if (s.validating) {
     return {Tone::kQuiet, "Checking…",
-            facts.slow_start
-                ? "Still checking: an element is starting up. One that loads "
-                  "a model can take minutes the first time."
-                : "Checking…",
+            facts.slow_start ? std::string("Still checking: ") + kSlowStart
+                             : "Checking…",
             true};
   }
   if (s.empty) {
@@ -85,9 +92,11 @@ Standing StandingOf(const Facts& facts) {
                 FirstLine(facts, true)};
   }
   if (s.busy) return {Tone::kQuiet, "", "Working…"};
+  // The sign that the list of problems has beside what is not an error.
+  const Tone plays = facts.problems.empty() ? Tone::kGood : Tone::kWarning;
   if (facts.ended) {
     const std::string after = ClockOf(facts.ended->ms);
-    return {Tone::kGood, "Checked",
+    return {plays, "Checked",
             (facts.ended->end == End::kEos ? "Played to its end in "
                                            : "Stopped after ") +
                 after + ". The numbers stay until the pipeline changes."};
@@ -95,7 +104,7 @@ Standing StandingOf(const Facts& facts) {
   switch (s.verdict) {
     case Verdict::kReady: {
       const std::string note = FirstLine(facts, false);
-      return {Tone::kGood, "Checked",
+      return {plays, "Checked",
               note.empty() ? "Every link agrees on a format. Ready to run."
                            : "Ready to run. " + note};
     }

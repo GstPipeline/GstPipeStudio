@@ -47,7 +47,7 @@ namespace gps::ui {
 namespace {
 
 constexpr int kAfterBusyMs = 50;  // a due check looks again
-constexpr int kSlowMs = 3000;     // a check that takes this says why
+constexpr int kSlowMs = 3000;     // a check, or a start, of this long says why
 constexpr double kReadMs = 900;   // between numbers that are shown
 constexpr int kTickMs = 1000;     // how long it has played, told again
 
@@ -207,7 +207,8 @@ void RunFlow::MarkBoxes() {
 void RunFlow::Fill(doc::Facts& facts) const {
   facts.problems = problems_;
   facts.held = held();
-  facts.slow_start = slow_ && validating();
+  facts.slow_start = running() ? trend_.empty() && playing_.elapsed() > kSlowMs
+                               : slow_ && validating();
   facts.stopping = stopping_;
   facts.running_ms = running() ? static_cast<double>(playing_.elapsed()) : 0;
   facts.ended = ended_;

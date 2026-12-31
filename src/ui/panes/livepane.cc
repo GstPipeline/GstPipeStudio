@@ -139,8 +139,8 @@ LivePane::LivePane(QWidget* parent)
     : QWidget(parent),
       box_(new Box([this] { emit WayWanted(); })),
       found_(new QLabel),
-      none_(new QLabel("Press Run: how fast each element works, and which one "
-                       "holds the others up, is told here.")),
+      none_(new QLabel("How fast each element works, and which one holds the "
+                       "others up, is told here while it plays.")),
       table_(new QTableWidget),
       chart_(new Chart) {
   QStringList titles{"Element"};

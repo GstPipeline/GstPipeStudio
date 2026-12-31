@@ -40,8 +40,9 @@ int main() {
   GPS_CHECK(s.tone == Tone::kGood && s.word == "Checked");
   GPS_CHECK_EQ(s.sentence, "Every link agrees on a format. Ready to run.");
   f.problems = {{"", "Nothing came from cam in 3 s.", "", false}};
-  GPS_CHECK_EQ(StandingOf(f).sentence,
-               "Ready to run. Nothing came from cam in 3 s.");
+  s = StandingOf(f);
+  GPS_CHECK(s.tone == Tone::kWarning && s.word == "Checked");
+  GPS_CHECK_EQ(s.sentence, "Ready to run. Nothing came from cam in 3 s.");
   f.state.verdict = Verdict::kPart;
   f.problems = {{"", "This is a part: q.sink is free.", "", false}};
   GPS_CHECK(StandingOf(f).word == "A part" &&
@@ -67,6 +68,11 @@ int main() {
   f.running_ms = 42900;
   s = StandingOf(f);
   GPS_CHECK(s.tone == Tone::kLive && s.word == "Running 0:42");
+  f.slow_start = true;  // nothing is measured yet
+  s = StandingOf(f);
+  GPS_CHECK(s.tone == Tone::kLive && s.word == "Starting 0:42");
+  GPS_CHECK(Contains(s.sentence, "loads a model"));
+  f.slow_start = false;
   f.stopping = true;
   GPS_CHECK_EQ(StandingOf(f).word, "Stopping…");
   f.stopping = false;
