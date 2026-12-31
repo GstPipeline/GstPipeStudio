@@ -46,14 +46,13 @@ std::variant<T, std::string> AnswerOf(const Answer& a) {
 constexpr std::int64_t kTidyMs = 500;
 
 // One question to a worker that lives only for it.
-template <class T>
-std::variant<T, std::string> AskFresh(
-    const std::string& worker_path, const os::Env& env, const wire::Request& q,
-    std::int64_t watchdog_ms, const CancelToken& cancel = CancelToken{}) {
+Answer AskOnce(const std::string& worker_path, const os::Env& env,
+               const wire::Request& q, std::int64_t watchdog_ms,
+               const CancelToken& cancel) {
   auto started = Worker::Start(worker_path, env);
-  if (auto* why = std::get_if<std::string>(&started)) return *why;
+  if (auto* why = std::get_if<std::string>(&started)) return {.failure = *why};
   std::optional<os::Moment> since;
-  const Answer a = std::get<std::unique_ptr<Worker>>(started)->Ask(
+  return std::get<std::unique_ptr<Worker>>(started)->Ask(
       q, {},
       [&cancel, &since] {
         if (!cancel.cancelled()) return supervised::Asked::kGoOn;
@@ -62,6 +61,13 @@ std::variant<T, std::string> AskFresh(
                                              : supervised::Asked::kCutOff;
       },
       watchdog_ms);
+}
+
+template <class T>
+std::variant<T, std::string> AskFresh(
+    const std::string& worker_path, const os::Env& env, const wire::Request& q,
+    std::int64_t watchdog_ms, const CancelToken& cancel = CancelToken{}) {
+  const Answer a = AskOnce(worker_path, env, q, watchdog_ms, cancel);
   if (cancel.cancelled()) return kCancelled;
   return AnswerOf<T>(a);
 }
@@ -331,10 +337,20 @@ std::variant<model::Imported, std::string> SupervisorEngine::Import(
   if (auto why = policy::CheckProbe(probe_ms)) {
     return *why;  // before the watchdog counts on it
   }
-  wire::Request q = Request(wire::Request::Op::kImport, launch_text);
-  q.timeout_ms = probe_ms;
-  return AskFresh<model::Imported>(impl_->options.worker_path, impl_->env, q,
-                                   policy::ImportLimitMs(probe_ms), cancel);
+  const auto ask = [&](std::int64_t probe) {
+    wire::Request q = Request(wire::Request::Op::kImport, launch_text);
+    q.timeout_ms = probe;
+    return AskOnce(impl_->options.worker_path, impl_->env, q,
+                   policy::ImportLimitMs(probe), cancel);
+  };
+  Answer a = ask(probe_ms);
+  // One that crashes or hangs as it plays is read without playing it: whoever
+  // looks for the reason needs to see it.
+  if (probe_ms > 0 && (!a.frame || a.stopped) && !cancel.cancelled()) {
+    a = ask(0);
+  }
+  if (cancel.cancelled()) return kCancelled;
+  return AnswerOf<model::Imported>(a);
 }
 
 }  // namespace gps::engine

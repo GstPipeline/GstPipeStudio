@@ -103,6 +103,19 @@ int main(int argc, char** argv) {
               seen.done);
     GPS_CHECK(seen.lines.size() == 1 &&
               seen.lines[0] == "one");  // what it said before it died is heard
+    engine::SupervisorEngine once({Script(
+        tmp.path(), "once.sh",
+        "[ -e " + tmp.path() + "/fell ] && exec " + worker_path + "\n: > " +
+            tmp.path() + "/fell\nread line\nkill -SEGV $$\n")});
+    GPS_CHECK(std::holds_alternative<model::Imported>(once.Import(
+        "videotestsrc num-buffers=1 ! fakesink", 500, engine::CancelToken{})));
+    // What is refused is not asked twice.
+    engine::SupervisorEngine counted({Script(
+        tmp.path(), "counted.sh",
+        "echo x >> " + tmp.path() + "/asked\nexec " + worker_path + "\n")});
+    GPS_CHECK(std::holds_alternative<std::string>(counted.Import(
+        "videotestsrc ! ! fakesink", 500, engine::CancelToken{})));
+    GPS_CHECK_EQ(os::ReadFile(tmp.path() + "/asked").value_or(""), "x\n");
     auto i = c.Import("videotestsrc ! fakesink", 0, engine::CancelToken{});
     GPS_CHECK(std::holds_alternative<std::string>(i) &&
               Contains(std::get<std::string>(i), "signal 11"));
