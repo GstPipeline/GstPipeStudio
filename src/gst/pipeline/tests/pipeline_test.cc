@@ -26,6 +26,44 @@ using model::Plan;
 
 namespace {
 
+// A camera as DeepStream's is where one that is gone is asked again: it keeps
+// an end from itself, and gives on.
+struct Kept {
+  GstBin bin;
+};
+struct KeptClass {
+  GstBinClass parent;
+};
+G_DEFINE_TYPE(Kept, kept, GST_TYPE_BIN)
+
+void kept_init(Kept* self) {
+  GstElement* const camera = gst_element_factory_make("videotestsrc", nullptr);
+  g_object_set(camera, "is-live", TRUE, nullptr);
+  gst_bin_add(&self->bin, camera);
+  GstPad* const src = gst_element_get_static_pad(camera, "src");
+  gst_element_add_pad(GST_ELEMENT(self), gst_ghost_pad_new("src", src));
+  gst_object_unref(src);
+}
+
+void kept_class_init(KeptClass* its) {
+  auto* const object = G_OBJECT_CLASS(its);
+  object->get_property = [](GObject*, guint, GValue* value, GParamSpec*) {
+    g_value_set_uint(value, 5);
+  };
+  g_object_class_install_property(
+      object, 1,
+      g_param_spec_uint("rtsp-reconnect-interval", nullptr, nullptr, 0, 9, 5,
+                        G_PARAM_READABLE));
+  auto* const element = GST_ELEMENT_CLASS(its);
+  element->send_event = [](GstElement*, GstEvent* event) -> gboolean {
+    gst_event_unref(event);
+    return TRUE;
+  };
+  static GstStaticPadTemplate out = GST_STATIC_PAD_TEMPLATE(
+      "src", GST_PAD_SRC, GST_PAD_ALWAYS, GST_STATIC_CAPS_ANY);
+  gst_element_class_add_static_pad_template(element, &out);
+}
+
 Plan::Element El(const std::string& name, const std::string& factory,
                  std::map<std::string, std::string> props = {},
                  std::map<std::string, int> request_src = {}) {
@@ -86,6 +124,20 @@ std::string MakeWav(const std::string& path, const std::string& buffers = "5") {
   auto pipe = Make(p);
   if (pipe) PlayToEnd(*pipe);
   return path;
+}
+
+void EndsBehindCameras() {
+  std::puts("-- cameras that are asked again: the end is sent behind them");
+  GPS_CHECK(
+      gst_element_register(nullptr, "kept", GST_RANK_NONE, kept_get_type()));
+  Plan p;
+  p.elements = {El("cams", "kept"), El("k", "fakesink")};
+  p.links = {Ln("cams", "src", "k", "sink")};
+  auto pipe = Make(p);
+  GPS_CHECK(pipe && pipe->Play());
+  while (!pipe->SendEos()) pipe->PollBus(1);
+  GPS_CHECK_EQ(WaitForEnd(*pipe, 3000), std::string("eos"));
+  pipe->Stop();
 }
 
 }  // namespace
@@ -668,6 +720,8 @@ int main(int argc, char** argv) {
                         "What came to it: video/x-raw, format=(string)"
                         "BGR"));
   }
+
+  EndsBehindCameras();
 
   // repeated_lifecycle_no_leaks: the same plan twice in one process gives the
   // same result

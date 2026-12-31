@@ -15,7 +15,7 @@ foreach(module
         forge/spec forge/parts forge/codegen forge/script forge/store
         model/padkey model/caps model/capswords model/mismatch model/catalog model/change model/kind model/filesetting model/everyday model/factoryfilter model/stock model/plan model/planjson model/graph model/meter
         model/history
-        gst/base gst/value gst/unseen gst/standin gst/mismatch gst/culprit gst/crash gst/found gst/pipeline gst/parse gst/registry gst/pretend
+        gst/base gst/value gst/unseen gst/standin gst/mismatch gst/culprit gst/mainloop gst/crash gst/found gst/pipeline gst/parse gst/registry gst/pretend
         engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/unset engine/copies engine/chroma engine/metadata engine/deepstream engine/glimpse engine/local engine/supervisor
         doc/conffile doc/codetext doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/ownsource doc/filenaming doc/planning doc/editrules doc/editops doc/remedy
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/found doc/answer doc/backups doc/known doc/versions doc/pace doc/peek

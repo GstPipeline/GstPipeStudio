@@ -3,6 +3,7 @@
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -20,6 +21,7 @@
 #include "gst/base/gst.h"
 #include "gst/base/log.h"
 #include "gst/culprit/culprit.h"
+#include "gst/mainloop/mainloop.h"
 #include "gst/mismatch/mismatch.h"
 #include "gst/pipeline/ending.h"
 #include "gst/pipeline/frames.h"
@@ -133,6 +135,19 @@ std::string GivenTo(GstElement* element) {
   return given;
 }
 
+// What a source was to open, without the name and the password in it.
+std::string AddressOf(GstElement* element) {
+  if (!GST_IS_URI_HANDLER(element)) return "";
+  const std::string text =
+      Take(gst_uri_handler_get_uri(GST_URI_HANDLER(element)));
+  GstUri* const uri = gst_uri_from_string(text.c_str());
+  if (uri == nullptr) return "";
+  gst_uri_set_userinfo(uri, nullptr);
+  const std::string open = Take(gst_uri_to_string(uri));
+  gst_uri_unref(uri);
+  return open;
+}
+
 bool Comes(GstPadPresence how, GstElement* element,
            const std::string& template_name) {
   GstPadTemplate* t =
@@ -219,6 +234,7 @@ struct LivePipeline::Impl {
   mutable std::recursive_mutex mutex;
   Ender::Nodes nodes;  // plan order; each holds a reference
   Ender ender{pipeline, nodes};
+  MainLoop main_loop{std::chrono::seconds(5)};  // on PollBus' thread only
   std::deque<PadInfo>
       pads;  // deque: a nested pad-added must not move a PadInfo in use
   std::vector<End> ends;
@@ -925,6 +941,9 @@ struct LivePipeline::Impl {
     if (!event.given.empty()) {
       event.text += " What came to it: " + event.given + ".";
     }
+    if (!event.address.empty()) {
+      event.text += " It was to open " + event.address + ".";
+    }
     event.message = event.element + ": " + event.text;
     Say("failed: " + event.message);
   }
@@ -1098,6 +1117,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
       GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS |
       GST_MESSAGE_ASYNC_DONE | GST_MESSAGE_LATENCY |
       (impl_->meter ? GST_MESSAGE_QOS : 0));
+  impl_->main_loop.Turn();
   GstMessage* msg = gst_bus_timed_pop_filtered(
       impl_->bus, static_cast<GstClockTime>(timeout_ms) * GST_MSECOND, types);
   if (!msg) {
@@ -1159,7 +1179,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
           culprit ? culprit->element : GST_ELEMENT(GST_MESSAGE_SRC(msg));
       event.factory = FactoryOf(who);
       event.given = GivenTo(who);
-      if (culprit) impl_->Accuse(*culprit, event);
+      if (culprit) {
+        event.address = AddressOf(who);
+        impl_->Accuse(*culprit, event);
+      }
     }
     if (event.disagreement) {
       impl_->Say("formats: " + event.disagreement->message);

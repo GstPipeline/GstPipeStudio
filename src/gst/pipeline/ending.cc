@@ -198,6 +198,38 @@ bool HoldsCameras(GstElement* element) {
   return FactoryOf(element) == "nvmultiurisrcbin";
 }
 
+// Where DeepStream asks a camera that is gone again, an end is to it no more
+// than that: none of its cameras gives one on (measured with 6.4).
+bool KeepsEnds(GstElement* element) {
+  constexpr const char* kAsksAgain = "rtsp-reconnect-interval";
+  if (!HasProperty(element, kAsksAgain)) return false;
+  guint seconds = 0;
+  g_object_get(element, kAsksAgain, &seconds, nullptr);
+  return seconds > 0;
+}
+
+// Between two of its pictures, and without waiting for one that is held up.
+// What it still gives is dropped, or it would hear that nobody wants more.
+void EndBehind(GstElement* element) {
+  for (GstPad* pad : PadsOf(element, &GstElement::srcpads)) {
+    gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_BUFFER,
+        [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_DROP; },
+        nullptr, nullptr);
+    gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_IDLE,
+        [](GstPad* idle, GstPadProbeInfo*, gpointer) {
+          if (GstPad* const next = gst_pad_get_peer(idle)) {
+            gst_pad_send_event(next, gst_event_new_eos());
+            gst_object_unref(next);
+          }
+          return GST_PAD_PROBE_REMOVE;
+        },
+        nullptr, nullptr);
+    gst_object_unref(pad);
+  }
+}
+
 // These are for gst_iterator_foreach: one element, at any depth. Not only a
 // source: one that is read tells no segment, the reader behind it does.
 void AddBegun(const GValue* item, gpointer begun) {
@@ -256,6 +288,7 @@ std::set<std::string> SilentOf(const Ender::Nodes& nodes) {
 // It is asked to end. One that does not know how is ended for: its pad has
 // given an EOS, so its next push comes back with that.
 void AskToEnd(GstElement* source) {
+  if (KeepsEnds(source)) return EndBehind(source);
   if (gst_element_send_event(source, gst_event_new_eos()) ||
       GST_OBJECT_FLAG_IS_SET(source, GST_ELEMENT_FLAG_SOURCE)) {
     return;
@@ -518,7 +551,9 @@ std::set<std::string> Ender::NotBegun() const {
 void Ender::LetCamerasGo(bool sent) const {
   bool ended = sent;
   for (const auto& [name, element] : nodes_) {
-    if (ended || !HoldsCameras(element)) continue;
+    if (!HoldsCameras(element)) continue;
+    if (KeepsEnds(element)) return;  // it takes none out
+    if (ended) continue;
     ended = true;
     gst_element_foreach_src_pad(element, NotEnded, &ended);
   }

@@ -134,6 +134,9 @@ struct BusEvent {
   // Of an error: the factory of who it is about, perhaps a child inside the
   // plan's element, and the caps of what came to it on its one sink pad.
   std::string factory{}, given{};
+  // Of a source that does not say why it failed: what it was to open, without
+  // a password.
+  std::string address{};
 };
 
 // An element that does not start.

@@ -39,6 +39,7 @@ The only modules that include its headers. Everything above them sees plain valu
 | [`gst.crash`](../../src/gst/crash) | 0 | Names the element that crashed the program. | How that is known and told from inside a crash. |
 | [`gst.culprit`](../../src/gst/culprit) | 1 | Finds the element that failed and did not say so. | How it is traced, and when. |
 | [`gst.found`](../../src/gst/found) | 0 | What models found, read off a buffer. | Where it is written: GStreamer's regions of interest, and DeepStream's batch metadata, which is read without its headers, so that a program built where DeepStream is not reads it too. |
+| [`gst.mainloop`](../../src/gst/mainloop) | 0 | Turns GLib's main loop in a program that runs none. | How such a program is told from one with a loop of its own. |
 | [`gst.mismatch`](../../src/gst/mismatch) | 3 | Finds the link at which a pipeline's formats did not meet. | How it is traced. |
 | [`gst.parse`](../../src/gst/parse) | 4 | A pipeline description (gst-launch) as a plan. | How GStreamer's parser builds a description, and how what it built is read back. gst_init must have been called. |
 | [`gst.pipeline`](../../src/gst/pipeline) | 4 | A live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free. | Building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters, state changes, bus messages and whom they belong to, EOS, teardown, the pad probes that count what flows. |
