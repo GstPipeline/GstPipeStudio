@@ -197,6 +197,17 @@ int main() {
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
         "\"complete\":false,\"mend\":null,\"left\":[\"k\"]}"));
+    gps::wire::ModelReply model{"ok", "", "/m/s.txt", "a ! b", "84 boxes",
+                                5,    {}, 1,          true};
+    model.ways = {{1, "0 to 1", {{"helmet", 4}}, {"/m/1.png"}}};
+    GPS_CHECK_EQ(
+        gps::wire::ToJson(model),
+        std::string("{\"status\":\"ok\",\"message\":\"\",\"settings\":"
+                    "\"/m/s.txt\",\"pipeline\":\"a ! b\",\"reads\":"
+                    "\"84 boxes\",\"picturesSeen\":5,\"ways\":[{\"number\":"
+                    "1,\"words\":\"0 to 1\",\"found\":[{\"name\":"
+                    "\"helmet\",\"times\":4}],\"pictures\":[\"/m/1.png\"]}]"
+                    ",\"prepare\":1,\"sure\":true}"));
     GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::FoundElements{{}, 3}),
                  std::string("{\"elements\":[],\"total\":3}"));
   }

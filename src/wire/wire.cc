@@ -439,6 +439,7 @@ void Fields(V& v, ModelReply& r) {
   v("status", r.status);
   v("message", r.message);
   v("settings", r.settings);
+  v("pipeline", r.pipeline);
   v("reads", r.reads);
   v("picturesSeen", r.pictures_seen);
   v("ways", r.ways);

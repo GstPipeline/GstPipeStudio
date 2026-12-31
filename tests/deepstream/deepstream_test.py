@@ -382,25 +382,13 @@ def recorded():
 
 
 def model():
-    """DeepStream's own sample model, its configuration changed to live in the cache: the engine is written beside it."""
-    source = f"{SAMPLES}/models/Primary_Detector"
-    os.makedirs(CACHE, exist_ok=True)
-    for file in os.listdir(source):
-        if not os.path.exists(os.path.join(CACHE, file)):
-            shutil.copy(os.path.join(source, file), CACHE)
-    with open(f"{SAMPLES}/configs/deepstream-app/config_infer_primary.txt") as f:
-        text = f.read()
-    key, path = re.search(r"^(onnx-file|tlt-encoded-model)=(.*)$", text, flags=re.M).groups()  # DeepStream 7, or 6
-    name = os.path.basename(path)
-    engine = f"{name}_b1_gpu0_int8.engine"  # the name nvinfer gives it
-    for k, v in ((key, name), ("model-engine-file", engine), ("labelfile-path", "labels.txt"),
-                 ("int8-calib-file", "cal_trt.bin"), ("batch-size", "1")):
-        text = re.sub(rf"^{k}=.*$", f"{k}={v}", text, flags=re.M)
-    config = os.path.join(CACHE, "config_infer_primary.txt")
-    with open(config, "w") as f:
-        f.write(text)
-
-    first = "" if os.path.exists(os.path.join(CACHE, engine)) else " (the first time: minutes)"
+    """DeepStream's own sample model, copied into the cache by gps-model: the engine is written beside it."""
+    code, answer, said = tool("gps-model", "--sample", "--into", CACHE)
+    check(code == 0 and answer["pipeline"].endswith("autovideosink"), f"gps-model --sample: {answer or said[-500:]}")
+    config = answer["settings"]
+    with open(config) as f:
+        engine = os.path.join(os.path.dirname(config), re.search(r"^model-engine-file=(.*)$", f.read(), flags=re.M).group(1))
+    first = "" if os.path.exists(engine) else " (the first time: a minute or more)"
     print(f"-- a model on the sample video, its boxes drawn{first}", flush=True)
     video = (f"filesrc location={SAMPLES}/streams/sample_720p.mp4 ! qtdemux name=file file.video_0 ! h264parse ! nvv4l2decoder ! "
              "mux.sink_0 nvstreammux name=mux batch-size=1 width=1280 height=720 batched-push-timeout=40000 ! "
@@ -409,7 +397,7 @@ def model():
     path = imported("model", f"{video}{NVMM},format=RGBA ! nvdsosd ! fakesink sync=false{sound}", timeout_s=900)
     checked("model", path, {"qtdemux.video_0": ["video/x-h264"], "nvv4l2decoder.src": [NVMM, "NV12"],
                             "nvinfer.src": [NVMM, "width=(int)1280"]}, timeout_s=600)
-    check(os.path.exists(os.path.join(CACHE, engine)), "the engine is kept")
+    check(os.path.exists(engine), "the engine is kept, under the name in the settings")
     played("model", path, timeout_s=300)
     heard(path)
     empty = f"{RAW.replace('num-buffers=30', 'num-buffers=90 is-live=true')} ! {MUX} batch-size=1 ! nvinfer config-file-path={config} ! fakesink"

@@ -16,14 +16,20 @@
 
 namespace gps::detector {
 
-// What is done to a picture's numbers, 0 to 255, before the model sees them:
-// (number - less) * times.
+// Where DeepStream is, whichever version.
+inline constexpr const char* kDeepStream = "/opt/nvidia/deepstream/deepstream";
+
 // The property of nvinfer that names its settings file.
 inline constexpr const char* kSettingsProperty = "config-file-path";
+// The keys there that name the model, whichever it has.
+inline constexpr std::array kModelKeys{"onnx-file", "model-file", "uff-file",
+                                       "tlt-encoded-model"};
 // Whether the file is a model that was given instead: detector.fitting makes
 // its settings.
 bool IsModel(const std::string& file);
 
+// What is done to a picture's numbers, 0 to 255, before the model sees them:
+// (number - less) * times.
 struct Preparation {
   std::string words;
   double times = 1;
@@ -35,14 +41,15 @@ struct Preparation {
 const std::vector<Preparation>& Preparations();
 bool IsLarge(const Preparation& preparation);
 
-// DeepStream's header for such functions; the project needs it.
-extern const char* const kHeader;
+// DeepStream's header for such functions, in kDeepStream; the project needs it.
+inline constexpr const char* kHeader =
+    "/sources/includes/nvdsinfer_custom_impl.h";
 inline constexpr double kLeastScore = 0.25;  // what the settings file begins
                                              // with; its owner may change it
 
 struct Setup {
   std::string onnx, labels;       // files, as they are to stand in it: from the
-                                  // settings file's folder, or absolute
+  std::string engine;             // settings file's folder, or absolute
   std::string library, function;  // that reads what the model gives
   Size picture;
   int classes = 0;
@@ -52,9 +59,10 @@ struct Setup {
 };
 std::string SettingsText(const Setup& setup);
 // The file in which DeepStream keeps a model once it is ready for this graphics
-// card, so that only the first start takes minutes. It is written under this
-// name and no other: with another one in its settings, or none, nvinfer makes
-// it again at every start. mode: nvinfer's network-mode. (Measured with 6.4.)
+// card, so that only the first start takes minutes: beside the model itself,
+// not beside a link to it. It is written under this name and no other: with
+// another one in its settings, or none, nvinfer makes it again at every start.
+// mode: nvinfer's network-mode. (Measured with 6.4.)
 std::string EngineOf(const std::string& model, int batch = 1, int gpu = 0,
                      int mode = 2);
 

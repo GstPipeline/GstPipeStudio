@@ -1,6 +1,8 @@
 // deepstream_check_test.cc – pre-run checks for nvinfer, nvtracker,
 // nvstreammux and nvmultistreamtiler without touching user files.
 // SPDX-License-Identifier: MIT
+#include <unistd.h>
+
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -51,6 +53,27 @@ int main() {
   GPS_CHECK(!found[0].is_error && Contains(found[0].message, "first start") &&
             Contains(found[0].message, "model.onnx_b1_gpu0_int8.engine") &&
             found[0].settings.empty());
+
+  std::puts("-- a link to the model: what is made of it lies beside the model");
+  const std::string runs = dir.path() + "/run42";
+  GPS_CHECK(!gps::os::WriteFileAtomic(runs + "/best.onnx", "onnx"));
+  const std::string latest = dir.path() + "/latest.onnx";
+  GPS_CHECK_EQ(::symlink("run42/best.onnx", latest.c_str()), 0);
+  const std::string linked = dir.path() + "/linked.txt";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      linked,
+      "[property]\nonnx-file=latest.onnx\nnetwork-mode=2\n"
+      "model-engine-file=latest.onnx_b1_gpu0_fp16.engine\n"));
+  p.elements[0].props["config-file-path"] = linked;
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "Every start") &&
+            found[0].settings.size() == 1);
+  p.elements[0].props["model-engine-file"] = found[0].settings.at(0).value;
+  GPS_CHECK(found[0].settings.at(0).value.ends_with(
+      "/run42/best.onnx_b1_gpu0_fp16.engine"));
+  found = CheckDeepStream(p);
+  GPS_CHECK(found.size() == 1 && Contains(found[0].message, "first start"));
+  p.elements[0].props.erase("model-engine-file");
 
   std::puts("-- the model itself, where its settings belong");
   p.elements[0].props["config-file-path"] = onnx;

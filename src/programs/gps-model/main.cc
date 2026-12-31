@@ -12,6 +12,7 @@
 
 #include "detector/fitting/fitting.h"
 #include "detector/nvinfer/nvinfer.h"
+#include "detector/sample/sample.h"
 #include "engine/supervisor/supervisor.h"
 #include "gst/base/init.h"
 #include "os/cli/cli.h"
@@ -36,10 +37,13 @@ the model gives for a video, finds the boxes in them, and writes what nvinfer
 needs into a folder: its settings, the labels, and the C++ function that reads
 the boxes, built. Then it tries them, and shows what the model found.
 
+--sample             DeepStream's own detector instead of one of yours: cars,
+                     people, bicycles and road signs. It is copied into a folder
+                     of yours, where what DeepStream makes of it can be kept
 --video <address>    A video with what the model finds: file:///…, rtsp://…
                      Otherwise a street that comes with DeepStream
 --into <folder>      Where the files go. Otherwise <model>-deepstream, beside
-                     the model
+                     the model, and for --sample the studio's own folder
 --labels <file>      The names of its classes, one in a line, when the .onnx
                      does not say them
 --size <N> or <W>x<H>
@@ -54,13 +58,15 @@ card. It keeps that beside the model.
 The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
 Exit: 0 done, 1 not done, 2 wrong arguments.
 
-Example
+Examples
   gps-model helmet.onnx --video file:///home/me/site.mp4
+  gps-model --sample
 )";
 
 const char* const kUsage =
     "gps-model <model.onnx> [--video <address>] [--into <folder>] [--labels "
-    "<file>] [--size <N>|<W>x<H>] [--prepare <number>]";
+    "<file>] [--size <N>|<W>x<H>] [--prepare <number>] | gps-model --sample "
+    "[--into <folder>]";
 constexpr std::int64_t kForceEndMs = 5000;
 
 std::string Help() {
@@ -86,17 +92,24 @@ std::vector<std::string> LinesOf(const std::string& text) {
   return lines;
 }
 
-wire::ModelReply ReplyTo(
-    const std::variant<detector::Fitted, std::string>& answer) {
+wire::ModelReply Refused(const std::string& why) {
   wire::ModelReply reply;
-  if (const auto* why = std::get_if<std::string>(&answer)) {
-    reply.status = "error";
-    reply.message = *why;
-    return reply;
-  }
-  const auto& fitted = std::get<detector::Fitted>(answer);
+  reply.status = "error";
+  reply.message = why;
+  return reply;
+}
+
+wire::ModelReply Ready(const std::string& settings, const std::string& video) {
+  wire::ModelReply reply;
   reply.status = "ok";
-  reply.settings = fitted.settings;
+  reply.settings = settings;
+  reply.pipeline = detector::PipelineOf(settings, video);
+  return reply;
+}
+
+wire::ModelReply ReplyTo(const detector::Fitted& fitted,
+                         const std::string& video) {
+  wire::ModelReply reply = Ready(fitted.settings, video);
   reply.reads = fitted.reads;
   reply.pictures_seen = fitted.pictures_seen;
   for (const detector::Way& way : fitted.ways) {
@@ -124,8 +137,13 @@ int main(int argc, char** argv) {
   if (!gps::programs::StartGStreamer(&argc, &argv)) return 2;
 
   detector::Request request;
+  bool sample = false;
   for (int i = 1; i < argc; ++i) {
     const std::string word = argv[i];
+    if (word == "--sample") {
+      sample = true;
+      continue;
+    }
     if (word.rfind("--", 0) != 0 && request.onnx.empty()) {
       request.onnx = word;
       continue;
@@ -159,7 +177,18 @@ int main(int argc, char** argv) {
       return Usage(out, kUsage);
     }
   }
-  if (request.onnx.empty()) return Usage(out, kUsage);
+  if (request.onnx.empty() != sample) return Usage(out, kUsage);
+  if (sample) {
+    const auto brought = detector::SampleIn(
+        request.folder.empty() ? os::places().samples : request.folder);
+    const auto* here = std::get_if<detector::Sample>(&brought);
+    out.Line(wire::ToJson(here != nullptr
+                              ? Ready(here->settings, request.video.empty()
+                                                          ? here->video
+                                                          : request.video)
+                              : Refused(std::get<std::string>(brought))));
+    return here != nullptr ? 0 : 1;
+  }
 
   os::CatchStopSignals(kForceEndMs);
   // DeepStream runs a stranger's model: a process of its own can crash alone.
@@ -167,6 +196,9 @@ int main(int argc, char** argv) {
   const auto answer = detector::Fit(
       engine, request, [&out](const std::string& line) { out.Log(line); },
       os::StopRequested);
-  out.Line(wire::ToJson(ReplyTo(answer)));
-  return std::holds_alternative<detector::Fitted>(answer) ? 0 : 1;
+  const auto* fitted = std::get_if<detector::Fitted>(&answer);
+  out.Line(wire::ToJson(fitted != nullptr
+                            ? ReplyTo(*fitted, request.video)
+                            : Refused(std::get<std::string>(answer))));
+  return fitted != nullptr ? 0 : 1;
 }

@@ -27,7 +27,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="gps-model-") as tmp:
         model = os.path.join(tmp, "helmet.onnx")
         for slip in ([], ["--video"], [model, "--size", "wide"], [model, "--size", "640x0"], [model, "--prepare", "9"],
-                     [model, "--labels", os.path.join(tmp, "none.txt")], [model, "another.onnx", "third"]):
+                     [model, "--labels", os.path.join(tmp, "none.txt")], [model, "another.onnx", "third"],
+                     ["--sample", model]):
             code, answer = run(*slip)
             check(code == 2 and answer.get("error"), f"{slip}: {code} {answer}")
 
@@ -38,6 +39,13 @@ def main():
         code, answer = run(model)
         check(code == 1 and "This is no ONNX model" in answer["message"], f"a text: {code} {answer}")
         check_eq(os.listdir(tmp), ["helmet.onnx"], "nothing is written before the file is understood")
+
+        # DeepStream's own; here it may be missing.
+        code, answer = run("--sample", "--into", os.path.join(tmp, "mine"))
+        if os.path.exists("/opt/nvidia/deepstream/deepstream/samples/configs/deepstream-app/config_infer_primary.txt"):
+            check(code == 0 and os.path.exists(answer["settings"]) and answer["settings"] in answer["pipeline"], f"{code} {answer}")
+        else:
+            check(code == 1 and "comes with DeepStream is not here" in answer["message"], f"{code} {answer}")
     return finish("cli_model_test")
 
 

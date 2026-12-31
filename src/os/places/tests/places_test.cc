@@ -29,6 +29,9 @@ int main() {
   GPS_CHECK_EQ(
       p.templates,
       S("/home/someone/.local/share/GstPipeStudio/gstpipestudio/templates"));
+  GPS_CHECK_EQ(
+      p.samples,
+      S("/home/someone/.local/share/GstPipeStudio/gstpipestudio/samples"));
   GPS_CHECK_EQ(p.mcp_audit,
                S("/home/someone/.local/state/GstPipeStudio/gstpipestudio/mcp"));
   GPS_CHECK(p.template_path.empty());

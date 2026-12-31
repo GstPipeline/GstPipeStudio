@@ -18,6 +18,7 @@
 #include "detector/nvinfer/nvinfer.h"
 #include "detector/onnx/onnx.h"
 #include "detector/reading/reading.h"
+#include "detector/sample/sample.h"
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "identifier/identifier.h"
@@ -35,9 +36,6 @@ using Why = std::optional<std::string>;  // none: it went well
 constexpr int kPictures = 30;  // it is tried on so many,
 constexpr int kEvery = 30;     // one of so many of the video: one a second
 constexpr int kShown = 3;
-constexpr const char* kStreet =
-    "file:///opt/nvidia/deepstream/deepstream/samples/streams/"
-    "sample_1080p_h264.mp4";
 constexpr const char* kStopped = "Stopped.";
 
 // What a run says goes wrong. TensorRT's own words are the only ones that say
@@ -193,6 +191,7 @@ std::variant<Known, std::string> KnownOf(const Request& request) {
 Setup SetupOf(const Known& known, int preparation) {
   Setup setup;
   setup.onnx = known.onnx;
+  setup.engine = EngineOf(known.onnx);
   setup.picture = known.picture;
   setup.classes = static_cast<int>(known.names.size());
   setup.preparation = Preparations().at(static_cast<std::size_t>(preparation));
@@ -328,9 +327,10 @@ std::variant<Told, std::string> Ask(const std::string& onnx) {
 }
 
 std::optional<std::string> WhyNotHere() {
-  if (os::Exists(kHeader)) return std::nullopt;
+  const std::string header = std::string(kDeepStream) + kHeader;
+  if (os::Exists(header)) return std::nullopt;
   return "This needs NVIDIA DeepStream, which is not on this computer: " +
-         std::string(kHeader) + " is missing";
+         header + " is missing";
 }
 
 std::string InWords(const std::vector<Way::Found>& found) {
@@ -355,7 +355,7 @@ std::variant<Fitted, std::string> Fit(engine::Runner& engine,
   const Known& known = std::get<Known>(before);
   if (const auto why = WhyNotHere()) return *why;
   const Work work{engine, say, stop,
-                  request.video.empty() ? kStreet : request.video};
+                  request.video.empty() ? StreetOf() : request.video};
   const std::string made = EngineOf(known.onnx);
   if (os::WrittenAt(made) < os::WrittenAt(known.onnx)) {
     // DeepStream would go on using it, and say nothing.
@@ -425,6 +425,9 @@ std::variant<Fitted, std::string> Fit(engine::Runner& engine,
   kept.library = os::NameOf(setup.library);
   if (os::FolderOf(folder) == os::FolderOf(known.onnx)) {
     kept.onnx = "../" + os::NameOf(known.onnx);
+    if (os::FolderOf(made) == os::FolderOf(known.onnx)) {
+      kept.engine = "../" + os::NameOf(made);
+    }
   }
   fitted.settings = folder + "/" + known.name + ".txt";
   const std::vector<int> moments = Moments(things.at(fitted.preparation));
@@ -488,7 +491,7 @@ std::string WithoutModel(const model::Plan& plan) {
 }
 
 std::string PipelineOf(const std::string& settings, const std::string& video) {
-  return "nvurisrcbin uri=" + Quoted(video.empty() ? kStreet : video) +
+  return "nvurisrcbin uri=" + Quoted(video.empty() ? StreetOf() : video) +
          " ! mux.sink_0 nvstreammux name=mux batch-size=1 width=1280 "
          "height=720 ! nvinfer config-file-path=" +
          Quoted(settings) +

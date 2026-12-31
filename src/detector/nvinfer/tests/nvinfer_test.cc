@@ -147,6 +147,7 @@ void HandsBack() {
 void Settings() {
   Setup setup;
   setup.onnx = "../helmet.onnx";
+  setup.engine = "../helmet.onnx_b1_gpu0_fp16.engine";
   setup.labels = "labels.txt";
   setup.library = "libhelmet.so";
   setup.function = FunctionOf("helmet_v2");

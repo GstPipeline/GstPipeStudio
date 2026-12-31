@@ -34,6 +34,8 @@ NOT_RUN = {
     'gps-run examples/webcam.conf': 'it needs a camera; tests/examples plays '
                                     'it with a stand-in for one',
     'gps-run examples/network-camera': 'it needs a camera in the network',
+    'gps-model helmet.onnx': 'it needs a model of the reader; tests/deepstream '
+                             'makes one and takes it through',
 }
 # They play until somebody presses Ctrl+C; that is done here after a while.
 PLAYERS = ('gps-run', 'gps-monitor', 'gst-launch-1.0', 'python3 page.py')

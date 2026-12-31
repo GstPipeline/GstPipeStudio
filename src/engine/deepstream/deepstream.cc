@@ -166,8 +166,7 @@ bool HasLiveUpstream(const model::Plan& plan, const std::string& target) {
 }
 
 constexpr char kDesk[] = "nvmultiurisrcbin";
-constexpr char kTrackers[] =
-    "/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so";
+constexpr char kTrackers[] = "/lib/libnvds_nvmultiobjecttracker.so";  // in it
 constexpr char kThisComputer[] = "127.0.0.1:";
 constexpr int kDeskRoom = 30;  // its max-batch-size, when nothing is set
 
@@ -226,8 +225,7 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
   }
   std::string source;  // what is said of the last that is not there
   std::string model;   // one that is
-  for (const char* key :
-       {"onnx-file", "model-file", "uff-file", "tlt-encoded-model"}) {
+  for (const char* key : detector::kModelKeys) {
     const std::string raw = get(key);
     if (raw.empty()) continue;
     source = std::string(key) + " \"" + raw + "\" was not found.";
@@ -277,7 +275,7 @@ void CheckNvinfer(const model::Plan::Element& e, std::vector<Diagnostic>& out) {
                    false});
     return;
   }
-  if (engine == kept) {
+  if (os::RealPath(engine) == kept) {
     out.push_back({e.name, "",
                    "The first start prepares the model for this graphics card, "
                    "which takes minutes, and keeps it as \"" +
@@ -627,7 +625,8 @@ std::optional<Diagnostic> AsksFor(const model::Plan& plan,
     d.message =
         "It follows the objects with a library, and none is set: set its "
         "ll-lib-file.";
-    d.settings = {{"ll-lib-file", os::Exists(kTrackers) ? kTrackers : ""}};
+    const std::string trackers = std::string(detector::kDeepStream) + kTrackers;
+    d.settings = {{"ll-lib-file", os::Exists(trackers) ? trackers : ""}};
     return d;
   }
   // It names one at a time; whoever has put it in has set none of them.

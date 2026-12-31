@@ -713,6 +713,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
         AskOnly(pipe, plan, known, r);
       } else {
         Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
+        known = KnownOf(plan);  // by now a model may be prepared
       }
       if (r.status == Status::kOk && !r.part) pipe.CheckMissing();
       // What fails when an output did not come fails for want of it.

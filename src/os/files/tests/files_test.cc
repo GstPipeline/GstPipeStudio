@@ -105,9 +105,16 @@ int main() {
     GPS_CHECK(gps::os::FoldersIn(root + "/none").empty());
     GPS_CHECK(gps::os::Exists(root + "/broken") &&
               !gps::os::Exists(root + "/none"));
+    GPS_CHECK_EQ(gps::os::RealPath(root + "/link/f"),
+                 gps::os::RealPath(root) + "/b/f");
+    GPS_CHECK_EQ(gps::os::RealPath(root + "/link/new/f"),
+                 gps::os::RealPath(root) + "/b/new/f");
     GPS_CHECK_EQ(gps::os::AbsolutePath(""), std::string());
     GPS_CHECK_EQ(gps::os::AbsolutePath("/a//b/./c/../"), std::string("/a/b"));
     GPS_CHECK_EQ(gps::os::AbsolutePath("/../x/.."), std::string("/"));
+    GPS_CHECK_EQ(gps::os::RealPath(""), std::string());
+    GPS_CHECK_EQ(gps::os::RealPath("/none/../nor/this"),
+                 std::string("/nor/this"));
     {
       char here[4096];
       GPS_CHECK(getcwd(here, sizeof here) != nullptr);
@@ -159,7 +166,7 @@ int main() {
     }
     GPS_CHECK(gps::os::CopyFile(root + "/none", root + "/i")
                   .value_or("")
-                  .rfind("cannot copy " + root + "/none: ", 0) == 0);
+                  .rfind("cannot copy " + root + "/none to ", 0) == 0);
     gps::os::SetWrittenAt(place + "/f", 1234);
     GPS_CHECK(gps::os::WrittenAt(place + "/f") == 1234 &&
               gps::os::WrittenAt(root + "/none") == 0);

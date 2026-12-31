@@ -12,7 +12,7 @@ Everything the window does can be done in a terminal, on a computer without a sc
 | `gps-ship` | Write it as Python or C++ code, or make it a library |
 | `gps-inspect` | Ask what elements there are, their pads and properties |
 | `gps-element` | Make elements of your own |
-| `gps-model` | Make a detector of yours, an `.onnx`, ready for DeepStream |
+| `gps-model` | Make a detector of yours, an `.onnx`, ready for DeepStream; `--sample` takes the one that comes with it |
 | `gps-project` | Keep the pipelines of one job together |
 | `gps-doctor` | See whether this computer has what it takes |
 | `gps-mcp` | Serve an AI helper; `--activity` lists what it did |

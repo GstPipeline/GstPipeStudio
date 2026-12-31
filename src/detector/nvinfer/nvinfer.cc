@@ -17,6 +17,7 @@
 
 #include "cppliteral/cppliteral.h"
 #include "detector/reading/reading.h"
+#include "os/files/files.h"
 
 namespace gps::detector {
 namespace {
@@ -58,10 +59,6 @@ std::string Line(const char* name, const Place& place, const char* about) {
 
 }  // namespace
 
-const char* const kHeader =
-    "/opt/nvidia/deepstream/deepstream/sources/includes/"
-    "nvdsinfer_custom_impl.h";
-
 const std::vector<Preparation>& Preparations() {
   static const std::vector<Preparation> kAll{
       {"0 to 1, red first", 1 / 255.0, {}, false},
@@ -79,7 +76,7 @@ bool IsLarge(const Preparation& preparation) { return preparation.times >= 1; }
 bool IsModel(const std::string& file) { return file.ends_with(".onnx"); }
 
 std::string EngineOf(const std::string& model, int batch, int gpu, int mode) {
-  return model + "_b" + N(batch) + "_gpu" + N(gpu) +
+  return os::RealPath(model) + "_b" + N(batch) + "_gpu" + N(gpu) +
          (mode == 0   ? "_fp32"
           : mode == 1 ? "_int8"
                       : "_fp16") +
@@ -99,7 +96,7 @@ onnx-file=)" + s.onnx +
 # DeepStream makes this of it at the first start, for this graphics card; that takes minutes. Remove it when the model
 # changes. The name is DeepStream's own: b1 is batch-size, fp16 network-mode 2.
 model-engine-file=)" +
-                     EngineOf(s.onnx) +
+                     s.engine +
                      R"(
 network-mode=2
 batch-size=1

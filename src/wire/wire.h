@@ -104,6 +104,7 @@ std::string ToJson(const ImportReply& reply);
 struct ModelReply {
   std::string status, message;  // "ok" and "", or "error" and why
   std::string settings;         // the file nvinfer reads: its config-file-path
+  std::string pipeline;         // a gst-launch line that shows what it finds
   std::string reads;            // what the model gives, in words
   int pictures_seen = 0;        // it was tried on
   struct Way {                  // of preparing a picture for it
@@ -120,7 +121,7 @@ struct ModelReply {
   int prepare = 0;        // the one that was taken
   bool sure = false;      // that it is the right one; else look at the pictures
 };
-// {"status","message","settings","reads","picturesSeen",
+// {"status","message","settings","pipeline","reads","picturesSeen",
 // "ways":[{"number","words","found":[{"name","times"}],"pictures":[…]}],
 // "prepare","sure"}
 std::string ToJson(const ModelReply& reply);

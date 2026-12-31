@@ -32,6 +32,9 @@ std::string NameOf(const std::string& path);
 // The path from the root, without ".", ".." and a slash at the end; nothing
 // needs to be there. "" stays "".
 std::string AbsolutePath(const std::string& path);
+// AbsolutePath, with the symbolic links on it followed as far as something is
+// there: where another program finds the file, and what is beside it.
+std::string RealPath(const std::string& path);
 bool Exists(
     const std::string& path);  // anything at all, a broken symbolic link too
 bool IsFolder(const std::string& path);
@@ -47,7 +50,7 @@ std::optional<std::string> WhyNotWritable(const std::string& path);
 std::optional<std::string> MakeFolder(const std::string& path);
 // The file's bytes and mode at another path, written as WriteFileAtomic writes:
 // who has the old file open goes on reading it. nullopt when copied, otherwise
-// "cannot copy <from>: <why>".
+// "cannot copy <from> to <to>: <why>".
 std::optional<std::string> CopyFile(const std::string& from,
                                     const std::string& to);
 void Remove(const std::string& path);  // a file, or a folder with everything in

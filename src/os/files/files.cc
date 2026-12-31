@@ -204,6 +204,18 @@ std::string AbsolutePath(const std::string& path) {
   return out.empty() ? "/" : out;
 }
 
+std::string RealPath(const std::string& path) {
+  const std::string full = AbsolutePath(path);
+  if (full.empty() || full == "/") return full;
+  if (char* real = ::realpath(full.c_str(), nullptr)) {
+    std::string found = real;
+    std::free(real);
+    return found;
+  }
+  const std::string folder = RealPath(FolderOf(full));
+  return (folder == "/" ? "" : folder) + "/" + NameOf(full);
+}
+
 bool Exists(const std::string& path) {
   struct stat st{};
   return lstat(path.c_str(), &st) == 0;
@@ -252,7 +264,8 @@ std::optional<std::string> CopyFile(const std::string& from,
   } else {
     why = "it cannot be read";
   }
-  return why ? std::optional<std::string>("cannot copy " + from + ": " + *why)
+  return why ? std::optional<std::string>("cannot copy " + from + " to " + to +
+                                          ": " + *why)
              : std::nullopt;
 }
 

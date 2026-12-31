@@ -57,6 +57,7 @@ Places places() {
                    : AbsolutePath(user) + "/state";
   p.plugins = (user.empty() ? data : AbsolutePath(user)) + "/plugins";
   p.templates = data + "/templates";
+  p.samples = data + "/samples";
   p.mcp_audit = folder("GPS_MCP_AUDIT_DIR", state + "/mcp");
   p.window = state + "/window.sock";
   p.backups = state + "/backups";

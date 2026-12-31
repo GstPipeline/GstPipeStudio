@@ -25,6 +25,7 @@ struct Places {  // full paths
   // XDG's data and state folders.
   std::string plugins;    // custom elements
   std::string templates;  // the template library
+  std::string samples;    // what DeepStream brings to try things with, copied
   std::string mcp_audit;  // GPS_MCP_AUDIT_DIR
   std::string window;     // the socket where other programs meet the open
                           // window; found by HOME alone: an AI client starts
