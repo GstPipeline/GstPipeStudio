@@ -8,6 +8,7 @@
 #include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/blanks.h"
+#include "ship/native/cameras.h"
 #include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
@@ -176,69 +177,6 @@ std::string PictureText(const Picture& p) {
          "        self.element(" +
          Quoted(p.element) + ").emit(\"end-of-stream\")\n";
 }
-
-const char* const kCameras = R"py(    def add_camera(self, name, address):
-        """A camera joins while it plays: add_camera("door", "rtsp://...").
-        @ROOM@"""
-        self._camera("add", name, address)
-
-    def remove_camera(self, name, address):
-        self._camera("remove", name, address)
-
-    def _camera(self, change, name, address):
-        # nvmultiurisrcbin has a small web server of its own for this. It has no
-        # password, so its port says 127.0.0.1: only this computer reaches it.
-        door = self.element(@CAMERAS@).get_property("port")
-        order = {
-            "key": "sensor",
-            "value": {
-                "camera_id": name,
-                "camera_name": name,
-                "camera_url": address,
-                "change": "camera_" + change,
-            },
-        }
-        said = urllib.request.urlopen(
-            urllib.request.Request(
-                f"http://{door}/api/v1/stream/{change}",
-                json.dumps(order).encode(),
-                {"Content-Type": "application/json"},
-            ),
-            timeout=10,
-        ).read()
-        # It answers "200 OK" to an order it refuses too, and says why inside.
-        reason = json.loads(said).get("reason", "")
-        if "SUCCESS" not in reason:
-            raise RuntimeError(f"camera {name}: {reason}")
-
-    def _count(self, cameras):
-        self._cameras += cameras
-
-    def _let_cameras_go(self):
-        # At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
-        # its own. Stopped before the last one has gone, it never comes back.
-        bus, until = self.pipeline.get_bus(), time.monotonic() + 3
-        while self._cameras > 0 and not self._error and time.monotonic() < until:
-            message = bus.timed_pop(100 * Gst.MSECOND)
-            if message:
-                self._hear(message)
-        self._cameras = 0
-)py";
-
-const char* const kFindDoor = R"py(
-    def _find_door(self):
-        # A port nobody has: where another program has it, DeepStream ends this one.
-        with socket.create_server(("127.0.0.1", 0)) as free:
-            port = free.getsockname()[1]
-        self.element(@CAMERAS@).set_property("port", f"127.0.0.1:{port}")
-)py";
-
-const char* const kCountCameras = R"py(
-        # DeepStream's own messages: what is said of each camera that comes and goes.
-        self._cameras = 0
-        self.on_message("stream-add", lambda camera: self._count(1))
-        self.on_message("stream-remove", lambda camera: self._count(-1))
-)py";
 
 const char* const kPicture = R"py(
 
@@ -474,10 +412,12 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
       "    sudo apt install python3-gi gir1.2-gst-plugins-base-1.0\n\"\"\"\n";
   const FoundText found = o.finding ? FoundInPython(*o.finding) : FoundText{};
   if (o.finding) t += "import collections\nimport ctypes\n";
-  const bool finds_door = o.cameras && o.cameras->door == engine::kFreeDoor;
+  const CameraText cameras =
+      o.cameras ? CamerasInPython(*o.cameras, Quoted(o.cameras->element))
+                : CameraText{};
   if (o.cameras) t += "import json\n";
   if (o.own_elements || o.files || o.finding) t += "import os\n";
-  if (finds_door) t += "import socket\n";
+  if (!cameras.at_start.empty()) t += "import socket\n";
   t += "import threading\n";
   if (o.cameras) t += "import time\n";
   t += "import traceback\n";
@@ -503,19 +443,12 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
   for (const Piece& p : o.pieces) t += AddLine(p);
   t += "\n";
   for (const Joint& j : o.joints) t += LinkLine(j);
-  if (o.cameras) t += kCountCameras;
-  t += "\n";
+  t += cameras.when_built + "\n";
   if (!o.settings.empty()) {
     t += "    # ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
   }
-  if (o.cameras) {
-    t += "    # ---- cameras\n\n" +
-         Filled(Filled(kCameras + std::string(finds_door ? kFindDoor : ""),
-                       "@ROOM@", RoomText(*o.cameras)),
-                "@CAMERAS@", Quoted(o.cameras->element)) +
-         "\n";
-  }
+  if (o.cameras) t += "    # ---- cameras\n\n" + cameras.members + "\n";
   if (o.finding) {
     t += "    # ---- what the models found\n\n" + found.member + "\n";
   }
@@ -533,9 +466,8 @@ std::vector<CodeFile> PythonOf(const Outline& o) {
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
   t +=
-      Filled(Filled(Filled(kFace, "@GO@",
-                           o.cameras ? "        self._let_cameras_go()\n" : ""),
-                    "@DOOR@", finds_door ? "        self._find_door()\n" : ""),
+      Filled(Filled(Filled(kFace, "@GO@", cameras.at_stop), "@DOOR@",
+                    cameras.at_start),
              "@CLOSE@",
              takes ? "_close" : "lambda sink: sink.set_state(Gst.State.NULL)") +
       "\n" + kMachinery + (late ? kLate : "") + (takes ? kRead : "") +

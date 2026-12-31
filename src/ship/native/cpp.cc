@@ -9,6 +9,7 @@
 #include "engine/deepstream/deepstream.h"
 #include "model/change/change.h"
 #include "ship/native/blanks.h"
+#include "ship/native/cameras.h"
 #include "ship/native/found.h"
 #include "ship/native/native.h"
 #include "ship/native/outline.h"
@@ -258,84 +259,6 @@ const char* const kLetGo = R"cpp(          if (std::string("appsink") ==
             gst_element_set_state(sink, GST_STATE_READY);
             gst_element_set_state(sink, GST_STATE_NULL);
           }
-)cpp";
-
-const char* const kCameras =
-    R"cpp(  // A camera joins while it plays: add_camera("door", "rtsp://...").
-  // @ROOM@
-  void add_camera(const std::string& name, const std::string& address) {
-    camera("add", name, address);
-  }
-  void remove_camera(const std::string& name, const std::string& address) {
-    camera("remove", name, address);
-  }
-)cpp";
-
-const char* const kCameraMachinery = R"cpp(
-  // nvmultiurisrcbin has a small web server of its own for this.
-  void camera(const std::string& change, const std::string& name,
-              const std::string& address) {
-    // It has no password, so its port says 127.0.0.1: only this computer reaches it.
-    gchar* port = nullptr;
-    g_object_get(element(@CAMERAS@), "port", &port, nullptr);
-    const std::string door = port ? port : "";
-    g_free(port);
-    const std::string order =
-        "{\"key\":\"sensor\",\"value\":{\"camera_id\":\"" + name +
-        "\",\"camera_name\":\"" + name + "\",\"camera_url\":\"" + address +
-        "\",\"change\":\"camera_" + change + "\"}}";
-    const std::string text =
-        "POST /api/v1/stream/" + change + " HTTP/1.1\r\nHost: " + door +
-        "\r\nContent-Type: application/json\r\nConnection: close\r\n"
-        "Content-Length: " + std::to_string(order.size()) + "\r\n\r\n" + order;
-    GSocketClient* client = g_socket_client_new();
-    g_socket_client_set_timeout(client, 10);
-    GSocketConnection* line =
-        g_socket_client_connect_to_host(client, door.c_str(), 9000, nullptr, nullptr);
-    gchar answer[1024] = "";
-    if (line) {
-      GIOStream* both = G_IO_STREAM(line);
-      g_output_stream_write_all(g_io_stream_get_output_stream(both), text.data(),
-                                text.size(), nullptr, nullptr, nullptr);
-      g_input_stream_read_all(g_io_stream_get_input_stream(both), answer,
-                              sizeof answer - 1, nullptr, nullptr, nullptr);
-      g_object_unref(line);
-    }
-    g_object_unref(client);
-    // It answers "200 OK" to an order it refuses too, and says why inside.
-    if (std::string(answer).find("SUCCESS") == std::string::npos) {
-      throw std::runtime_error("camera " + name + ": " + answer);
-    }
-  }
-
-  // At the end nvmultiurisrcbin takes its cameras out by itself, on a thread of
-  // its own. Stopped before the last one has gone, it never comes back.
-  void let_cameras_go() {
-    GstBus* bus = gst_element_get_bus(pipeline_.get());
-    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-    while (cameras_ > 0 && error_.empty() && std::chrono::steady_clock::now() < until) {
-      if (GstMessage* m = gst_bus_timed_pop(bus, 100 * GST_MSECOND)) hear(m);
-    }
-    cameras_ = 0;
-    gst_object_unref(bus);
-  }
-)cpp";
-
-const char* const kFindDoor = R"cpp(
-  // A port nobody has: where another program has it, DeepStream ends this one.
-  void find_door() {
-    GSocketListener* free = g_socket_listener_new();
-    const guint16 port = g_socket_listener_add_any_inet_port(free, nullptr, nullptr);
-    g_object_unref(free);
-    const std::string door = "127.0.0.1:" + std::to_string(port);
-    g_object_set(element(@CAMERAS@), "port", door.c_str(), nullptr);
-  }
-)cpp";
-
-const char* const kCountCameras = R"cpp(
-    // DeepStream's own messages: what is said of each camera that comes and goes.
-    on_message("stream-add", [this](const GstStructure*) { ++cameras_; });
-    on_message("stream-remove", [this](const GstStructure*) { --cameras_; });
 )cpp";
 
 const char* const kBeside = R"cpp(
@@ -590,7 +513,9 @@ std::string HeaderText(const Outline& o) {
       "\n#pragma once\n\n";
   const FoundText found =
       o.finding ? FoundInCpp(*o.finding, o.class_name) : FoundText{};
-  const bool finds_door = o.cameras && o.cameras->door == engine::kFreeDoor;
+  const CameraText cameras =
+      o.cameras ? CamerasInCpp(*o.cameras, CppLiteral(o.cameras->element))
+                : CameraText{};
   if (o.cameras) t += "#include <gio/gio.h>\n";
   t += "#include <gst/gst.h>\n" + found.before + "\n#include <chrono>\n";
   if (o.finding) t += "#include <cmath>\n";
@@ -633,20 +558,17 @@ std::string HeaderText(const Outline& o) {
       t += "    gst_object_unref(" + j.pad_variable + ");\n";
     }
   }
-  if (o.cameras) t += kCountCameras;
+  t += cameras.when_built;
   t += "  }\n\n  ~" + o.class_name +
        "() {\n    end();\n    if (listener_.joinable()) listener_.join();\n" +
-       (o.cameras ? "    let_cameras_go();\n" : "") + "    close();\n  }\n  " +
-       o.class_name + "(const " + o.class_name + "&) = delete;\n  " +
-       o.class_name + "& operator=(const " + o.class_name + "&) = delete;\n\n";
+       cameras.at_stop + "    close();\n  }\n  " + o.class_name + "(const " +
+       o.class_name + "&) = delete;\n  " + o.class_name + "& operator=(const " +
+       o.class_name + "&) = delete;\n\n";
   if (!o.settings.empty()) {
     t += "  // ---- settings\n\n";
     for (const Setting& s : o.settings) t += SettingText(s) + "\n";
   }
-  if (o.cameras) {
-    t += "  // ---- cameras\n\n" +
-         Filled(kCameras, "@ROOM@", RoomText(*o.cameras)) + "\n";
-  }
+  if (o.cameras) t += "  // ---- cameras\n\n" + cameras.members + "\n";
   if (o.finding) {
     t += "  // ---- what the models found\n\n" + found.member + "\n";
   }
@@ -666,13 +588,10 @@ std::string HeaderText(const Outline& o) {
     }
     for (const Picture& p : o.pictures) t += PictureText(p) + "\n";
   }
-  t += Filled(Filled(kFace, "@GO@", o.cameras ? "    let_cameras_go();\n" : ""),
-              "@DOOR@", finds_door ? "    find_door();\n" : "");
+  t += Filled(Filled(kFace, "@GO@", cameras.at_stop), "@DOOR@",
+              cameras.at_start);
   if (late) t += Filled(kLate, "@CLASS@", o.class_name);
-  if (o.cameras) {
-    t += Filled(kCameraMachinery + std::string(finds_door ? kFindDoor : ""),
-                "@CAMERAS@", CppLiteral(o.cameras->element));
-  }
+  t += cameras.machinery;
   if (o.files) t += BesideText(o);
   t += found.reader;
   if (takes) t += Filled(kRead, "@FOUND@", found.on_picture);
