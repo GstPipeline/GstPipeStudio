@@ -4,7 +4,9 @@ Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|c
 Exit: 0 passed, 1 not, 77 skipped: no DeepStream here. The first start of a model takes minutes (TensorRT makes an engine
 for the card); the engine is kept in the cache folder."""
 import base64
+import itertools
 import json
+import math
 import os
 import re
 import shutil
@@ -430,8 +432,9 @@ def model():
     of_ones_own()
 
 
-def onnx(path, names):
-    """A model of 64 x 64 pictures that sees the same two things in each: written byte by byte, for nothing here makes one."""
+def onnx(path, names, from_spots=False):
+    """A model of 64 x 64 pictures that sees the same two things in each: written byte by byte, for nothing here makes one. It tells of
+    every spot of the picture what is near it: in pixels, or as YOLOX does, counted from the spot."""
     def number(n):
         out = b""
         while n > 0x7F:
@@ -454,17 +457,22 @@ def onnx(path, names):
     def node(kind, inputs, output, *more):
         return b"".join(field(1, i) for i in inputs) + field(2, output) + field(4, kind) + b"".join(field(5, m) for m in more)
 
-    cells = 84
-    things = {(0, 10): 16, (1, 10): 30, (2, 10): 16, (3, 10): 20, (4, 10): 0.9,  # middle, width and height, then a number a class
-              (0, 40): 48, (1, 40): 44, (2, 40): 12, (3, 40): 8, (5, 40): 0.8}
-    numbers = [things.get((row, cell), 0.0) for row in range(6) for cell in range(cells)]
+    things = {(8, 2, 3): (16, 30, 16, 20, 0.9, 0), (8, 6, 5): (48, 44, 12, 8, 0, 0.8)}  # middle, width and height, a number a class
+    told = []
+    for size in (8, 16, 32):
+        for row, column in itertools.product(range(64 // size), repeat=2):
+            x, y, wide, high, *sure = things.get((size, column, row), ((column + 0.5) * size, (row + 0.5) * size, size, size, 0, 0))
+            told.append([x / size - column, y / size - row, math.log(wide / size), math.log(high / size), 1, *sure] if from_spots
+                        else [x, y, wide, high, *sure])
+    shape = [1, len(told), len(told[0])] if from_spots else [1, len(told[0]), len(told)]
+    numbers = [n for thing in (told if from_spots else zip(*told)) for n in thing]
     graph = (field(1, node("ReduceMean", ["images"], "mean",
                            field(1, "axes") + field(8, 1) + field(8, 2) + field(8, 3) + field(20, 7)))
              + field(1, node("Mul", ["mean", "none"], "zero")) + field(1, node("Reshape", ["zero", "shape"], "flat"))
              + field(1, node("Add", ["flat", "numbers"], "out")) + field(2, "two_things")
              + field(5, table("none", 1, "f", [0.0], 1)) + field(5, table("shape", 7, "q", [1, 1, 1], 3))
-             + field(5, table("numbers", 1, "f", numbers, 1, 6, cells))
-             + field(11, slot("images", 1, 3, 64, 64)) + field(12, slot("out", 1, 6, cells)))
+             + field(5, table("numbers", 1, "f", numbers, *shape))
+             + field(11, slot("images", 1, 3, 64, 64)) + field(12, slot("out", *shape)))
     with open(path, "wb") as f:
         f.write(field(1, 7) + field(8, field(1, "") + field(2, 11)) + field(7, graph)
                 + field(14, field(1, "names") + field(2, str(dict(enumerate(names))))))
@@ -502,6 +510,13 @@ def of_ones_own():
     check(any("is newer than" in m for m in noted()), f"a model that changed: {noted()}")
     code, answer, said = tool("gps-model", model, "--prepare", "1", timeout=600)
     check(code == 0 and answer["sure"] and os.path.getmtime(engine) > made, f"made again: {answer or said[-900:]}")
+
+    model = os.path.join(TMP, "site", "spots.onnx")
+    onnx(model, ["helmet", "vest"], from_spots=True)
+    code, answer, said = tool("gps-model", model, "--prepare", "1", timeout=600)
+    check(code == 0 and "squares" in answer["reads"], f"told from its spot: {answer or said[-900:]}")
+    path = imported("spots", f'{street} ! nvinfer config-file-path="{answer["settings"]}" ! fakesink sync=false', timeout_s=300)
+    check_eq({(label, count) for _, _, label, count in monitored(path)}, {("helmet", 1), ("vest", 1)}, "in each picture, from its spot")
 
 
 def in_a_window(config):

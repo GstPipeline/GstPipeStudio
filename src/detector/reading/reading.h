@@ -3,11 +3,13 @@
 // its classes and the numbers themselves, never from the name of a model.
 // Every detector gives some number of things, each with four numbers for its
 // box and how sure it is of a class; they differ in where these stand, and in
-// what the four numbers mean.
+// what the four numbers mean, for which one rule helps: a model that looks at
+// every spot of the picture tells of each what is near it.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DETECTOR_READING_READING_H_
 #define GPS_DETECTOR_READING_READING_H_
 
+#include <array>
 #include <optional>
 #include <string>
 #include <variant>
@@ -28,14 +30,20 @@ struct Place {  // number n of thing t: values[first + t * thing + n * number]
   bool operator==(const Place&) const = default;
 };
 
+// Such a model goes through the picture once for each of these, in squares of
+// so many pixels, row by row; a thing for each.
+inline constexpr std::array kSpots{8, 16, 32};
+
 struct Reading {
   int things = 0, classes = 0;
   Place box, scores;             // one score a class, or with which only one
   std::optional<Place> any{};    // how sure it is that there is a thing at all:
                                  // a score counts times this
   std::optional<Place> which{};  // the number of its class
-  bool corners = false;   // left, top, right, bottom; else centre and size
-  bool relative = false;  // parts of the picture's size; else its pixels
+  bool corners = false;    // left, top, right, bottom; else centre and size
+  bool relative = false;   // parts of the picture's size; else its pixels
+  bool from_spot = false;  // counted in squares: the centre from the corner of
+                           // the thing's own, and the logarithm of the size
   bool raw = false;  // scores of any size: the sigmoid makes 0 to 1 of them
   bool repeated = false;  // one thing is given many times over
   bool operator==(const Reading&) const = default;

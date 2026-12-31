@@ -72,7 +72,9 @@ std::vector<NvDsInferLayerInfo> LayersOf(Answer& answer,
 
 const NvDsInferNetworkInfo kNetwork{640, 480, 3};
 
-void ReadsTheSame(const std::string& name, Answer answer) {
+// times: so often does the model give each thing.
+void ReadsTheSame(const std::string& name, Answer answer,
+                  std::size_t times = 1) {
   const auto read = ReadingOf({answer}, kClasses, kPicture);
   GPS_CHECK(std::holds_alternative<Reading>(read));
   const Reading& reading = std::get<Reading>(read);
@@ -91,13 +93,8 @@ void ReadsTheSame(const std::string& name, Answer answer) {
     GPS_CHECK(parse(layers, kNetwork, {{0.25F, least, 0.25F}}, objects));
     std::vector<Thing> expected = ThingsIn(answer, reading, kPicture, 0.25);
     if (least > 0.5F) expected.pop_back();
-    if (reading.repeated) {  // nvinfer keeps one of each: as many times
-      GPS_CHECK_EQ(objects.size(),
-                   expected.size() * static_cast<std::size_t>(reading.things) /
-                       Things().size());
-      continue;
-    }
-    GPS_CHECK_EQ(objects.size(), expected.size());
+    GPS_CHECK_EQ(objects.size(), expected.size() * times);
+    if (times > 1) continue;  // nvinfer keeps one of each
     for (std::size_t i = 0; i < std::min(objects.size(), expected.size());
          ++i) {
       const NvDsInferObjectDetectionInfo& o = objects[i];
@@ -185,10 +182,11 @@ void Settings() {
 int main() {
   Settings();
   HandsBack();
-  ReadsTheSame("numbers_first", NumbersFirst(8400));
+  ReadsTheSame("numbers_first", NumbersFirst(8400), 8400 / 5);
   ReadsTheSame("once", OnceEach());
   ReadsTheSame("two", TwoTables());
   ReadsTheSame("three", ThreeTables());
   ReadsTheSame("any", ThingThenClass());
+  ReadsTheSame("spots", FromSpots());
   return gps::testing::Finish("nvinfer_test");
 }

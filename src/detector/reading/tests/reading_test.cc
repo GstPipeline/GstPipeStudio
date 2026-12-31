@@ -118,6 +118,34 @@ int main() {
     GPS_CHECK((r.any == Place{"out", 4, 8, 1}));
     GPS_CHECK(FindsBoth(answer, r));
   }
+  {  // boxes that are far from where the model looked are told from there
+    const Answer answer = FromSpots();
+    const Reading r = read(answer);
+    GPS_CHECK(r.from_spot && r.any && r.repeated && !r.relative && !r.corners);
+    GPS_CHECK(FindsBoth(answer, r));
+    GPS_CHECK_EQ(InWords(r),
+                 std::string("6300 boxes in output, each with 3 scores and how "
+                             "sure it is of any thing. A box is its centre and "
+                             "its size, in squares of the picture, from the "
+                             "box's own square on"));
+  }
+  for (const bool relative : {false, true}) {  // as many, but near their spots
+    Answer answer = FromSpots();
+    std::vector<float>& v = answer[0].values;
+    for (int i = 0; i < answer[0].dims[0]; ++i) {
+      const int size = i < 4800 ? 8 : i < 6000 ? 16 : 32;
+      const int at = i < 4800 ? i : i < 6000 ? i - 4800 : i - 6000;
+      const auto pixels = [size](int n) {
+        return (static_cast<float>(n) + 0.5F) * static_cast<float>(size);
+      };
+      float* const b = &v[static_cast<std::size_t>(i) * (5 + kClasses)];
+      b[0] = pixels(at % (640 / size)) / (relative ? 640.0F : 1.0F);
+      b[1] = pixels(at / (640 / size)) / (relative ? 480.0F : 1.0F);
+      b[2] = b[3] = relative ? 0.1F : 50.0F;
+    }
+    const Reading r = read(answer);
+    GPS_CHECK(!r.from_spot && r.relative == relative);
+  }
 
   GPS_CHECK_EQ(Why({{"embedding", {1, 512}, std::vector<float>(512)}}, 3),
                std::string("No boxes with 3 classes can be read in what it "

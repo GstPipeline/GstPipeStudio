@@ -101,6 +101,36 @@ inline Answer ThingThenClass() {
   return {t};
 }
 
+// As it leaves a model that looks at every spot of the picture, when nobody
+// counted it into pixels: a thing for each square of 8, 16 and 32, told from
+// the square's corner; then as above. Our two things are where they are.
+inline Answer FromSpots() {
+  Tensor t{"output", {0, 5 + kClasses}, {}};
+  for (const int size : kSpots) {
+    for (int at = 0; at < (640 / size) * (480 / size); ++at) {
+      const int column = at % (640 / size), row = at / (640 / size);
+      const float some = static_cast<float>(t.dims[0]++ % 10) / 10;
+      std::vector<float> numbers{some, 1 - some, 2 * some - 0.5F, some, 0.001F};
+      numbers.resize(5 + kClasses, 0.3F);
+      for (std::size_t i = 0; size == 16 && i < 2; ++i) {
+        const Seen& s = Things()[i];
+        const float x = (s.left + s.width / 2) / 16;
+        const float y = (s.top + s.height / 2) / 16;
+        if (static_cast<int>(x) != column || static_cast<int>(y) != row) {
+          continue;
+        }
+        numbers = {x - static_cast<float>(column), y - static_cast<float>(row),
+                   std::log(s.width / 16), std::log(s.height / 16),
+                   s.score / 0.95F};
+        numbers.resize(5 + kClasses, 0.01F);
+        numbers[5 + static_cast<std::size_t>(s.of_class)] = 0.95F;
+      }
+      t.values.insert(t.values.end(), numbers.begin(), numbers.end());
+    }
+  }
+  return {t};
+}
+
 }  // namespace gps::detector::testing
 
 #endif  // GPS_DETECTOR_READING_TESTS_ANSWERS_H_

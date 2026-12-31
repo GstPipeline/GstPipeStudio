@@ -15,11 +15,12 @@
 namespace gps::detector {
 namespace {
 
-constexpr double kNearlyAll = 0.99, kMost = 0.9;
+constexpr double kNearlyAll = 0.99, kMost = 0.9, kHalf = 0.5;
 constexpr double kParts = 2;       // a part of the picture is hardly more
 constexpr int kOnePerSpot = 1000;  // a model that looks at every spot of the
                                    // picture gives more things than this
 constexpr double kSame = 0.45;     // how much two boxes of one thing share
+constexpr double kNear = 0.25;     // of the picture, from a spot to its thing
 
 // A tensor as things with some numbers each.
 struct Table {
@@ -131,13 +132,44 @@ double Share(const std::vector<Answer>& answers, const Reading& r,
 
 double Sigmoid(double x) { return 1 / (1 + std::exp(-x)); }
 
+struct Spot {
+  int column = 0, row = 0, size = 0;
+};
+
+int SpotsIn(Size picture) {
+  int all = 0;
+  for (const int size : kSpots) {
+    all += (picture.width / size) * (picture.height / size);
+  }
+  return all;
+}
+
+// The one that this thing tells of.
+Spot SpotOf(int thing, Size picture) {
+  for (const int size : kSpots) {
+    const int across = picture.width / size;
+    const int all = across * (picture.height / size);
+    if (thing < all) return {thing % across, thing / across, size};
+    thing -= all;
+  }
+  return {};
+}
+
 // Four numbers as a box in pixels.
-Thing BoxOf(const float* b, const Reading& r, Size picture) {
+Thing BoxOf(const float* b, const Reading& r, int thing, Size picture) {
+  double x = b[0], y = b[1], wide = b[2], high = b[3];
+  if (r.from_spot) {
+    const Spot spot = SpotOf(thing, picture);
+    x = (x + spot.column) * spot.size;
+    y = (y + spot.row) * spot.size;
+    wide = std::exp(wide) * spot.size;
+    high = std::exp(high) * spot.size;
+  }
   Thing t;
-  t.left = r.corners ? b[0] : b[0] - b[2] / 2;
-  t.top = r.corners ? b[1] : b[1] - b[3] / 2;
-  t.width = r.corners ? b[2] - b[0] : b[2];
-  t.height = r.corners ? b[3] - b[1] : b[3];
+  t.left = r.corners ? x : x - wide / 2;
+  t.top = r.corners ? y : y - high / 2;
+  t.width = r.corners ? wide - x : wide;
+  t.height = r.corners ? high - y : high;
   if (r.relative) {
     t.left *= picture.width;
     t.width *= picture.width;
@@ -145,6 +177,21 @@ Thing BoxOf(const float* b, const Reading& r, Size picture) {
     t.height *= picture.height;
   }
   return t;
+}
+
+// How many boxes are near the spot that tells of them, 0 to 1.
+double Near(const std::vector<Answer>& answers, const Reading& r,
+            Size picture) {
+  return Share(answers, r, [&](const Answer&, int thing, const float* b) {
+    const Thing box = BoxOf(b, r, thing, picture);
+    const Spot spot = SpotOf(thing, picture);
+    const double x = (spot.column + 0.5) * spot.size;
+    const double y = (spot.row + 0.5) * spot.size;
+    return box.width > 0 && box.height > 0 && box.width < 2 * picture.width &&
+           box.height < 2 * picture.height &&
+           std::abs(box.left + box.width / 2 - x) < kNear * picture.width &&
+           std::abs(box.top + box.height / 2 - y) < kNear * picture.height;
+  });
 }
 
 // Whether the numbers are what the shapes promised; what they mean is then
@@ -167,13 +214,19 @@ bool Settled(const std::vector<Answer>& answers, Size picture, Reading& r) {
                  return std::all_of(
                      b, b + 4, [](float n) { return std::abs(n) <= kParts; });
                }) >= kNearlyAll;
-  const auto in_picture = [&](const Answer&, int, const float* b) {
-    const Thing box = BoxOf(b, r, picture);
+  const auto in_picture = [&](const Answer&, int thing, const float* b) {
+    const Thing box = BoxOf(b, r, thing, picture);
     const double x = box.left + box.width / 2, y = box.top + box.height / 2;
     return box.width > 0 && box.height > 0 && x >= -picture.width * 0.1 &&
            x <= picture.width * 1.1 && y >= -picture.height * 0.1 &&
            y <= picture.height * 1.1;
   };
+  if (r.things == SpotsIn(picture) && Near(answers, r, picture) < kHalf) {
+    Reading spots = r;
+    spots.corners = spots.relative = false;
+    spots.from_spot = true;
+    if (Near(answers, spots, picture) >= kMost) r = spots;
+  }
   if (Share(answers, r, in_picture) < kMost) return false;
   r.raw = Share(answers, r, [&r](const Answer& answer, int t, const float*) {
             const Tensor* scores = Find(answer, r.scores.tensor);
@@ -244,7 +297,7 @@ std::vector<Thing> ThingsIn(const Answer& answer, const Reading& r,
     if (score < least_score) continue;
     const float b[] = {At(*boxes, r.box, t, 0), At(*boxes, r.box, t, 1),
                        At(*boxes, r.box, t, 2), At(*boxes, r.box, t, 3)};
-    Thing thing = BoxOf(b, r, picture);
+    Thing thing = BoxOf(b, r, t, picture);
     thing.score = score;
     thing.of_class =
         which != nullptr ? static_cast<int>(At(*which, *r.which, t, 0)) : best;
@@ -272,7 +325,9 @@ std::string InWords(const Reading& r) {
   if (r.any) words += " and how sure it is of any thing";
   words += r.corners ? ". A box is its left, top, right and bottom, in "
                      : ". A box is its centre and its size, in ";
-  words += r.relative ? "parts of the picture" : "pixels";
+  words += r.from_spot  ? "squares of the picture, from the box's own square on"
+           : r.relative ? "parts of the picture"
+                        : "pixels";
   if (r.raw) words += "; a score still goes through the sigmoid";
   return words;
 }

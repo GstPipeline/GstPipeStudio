@@ -206,11 +206,38 @@ struct Numbers {
     text +=
         "\nfloat Sigmoid(float x) { return 1.0F / (1.0F + std::exp(-x)); }\n";
   }
+  if (r.from_spot) {
+    std::string sizes;
+    for (const int size : kSpots) {
+      sizes += (sizes.empty() ? "" : ", ") + N(size);
+    }
+    text += R"(
+// The square of the picture that thing t tells of. The model goes through the picture once for each of these sizes, row
+// by row.
+struct Square {
+  int column = 0, row = 0;
+  float size = 0;
+};
+Square SquareOf(int t, const NvDsInferNetworkInfo& network) {
+  for (const int size : {)" +
+            sizes +
+            R"(}) {
+    const int across = static_cast<int>(network.width) / size;
+    const int all = across * (static_cast<int>(network.height) / size);
+    if (t < all) return {t % across, t / across, static_cast<float>(size)};
+    t -= all;
+  }
+  return {};
+}
+)";
+  }
   text +=
       "\n}  // namespace\n\nextern \"C\" bool " + FunctionOf(name) + kSignature;
   text += Line("box", r.box,
-               r.corners ? "left, top, right, bottom"
-                         : "the centre, the width, the height");
+               r.from_spot ? "the centre from its square's corner; the "
+                             "logarithm of the width and the height"
+               : r.corners ? "left, top, right, bottom"
+                           : "the centre, the width, the height");
   text += Line("scores", r.scores,
                r.which ? "how sure it is" : "how sure it is of each class");
   if (r.any) {
@@ -249,7 +276,14 @@ struct Numbers {
 )";
   const std::string w = r.relative ? " * network.width" : "";
   const std::string h = r.relative ? " * network.height" : "";
-  if (r.corners) {
+  if (r.from_spot) {
+    text += R"(    const Square from = SquareOf(t, network);
+    const float half_width = std::exp(box(t, 2)) * from.size / 2, half_height = std::exp(box(t, 3)) * from.size / 2;
+    float left = (box(t, 0) + static_cast<float>(from.column)) * from.size - half_width;
+    float top_side = (box(t, 1) + static_cast<float>(from.row)) * from.size - half_height;
+    float right = left + 2 * half_width, bottom = top_side + 2 * half_height;
+)";
+  } else if (r.corners) {
     text += "    float left = box(t, 0)" + w + ", top_side = box(t, 1)" + h +
             ";\n    float right = box(t, 2)" + w + ", bottom = box(t, 3)" + h +
             ";\n";
