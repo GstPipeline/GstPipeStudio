@@ -38,7 +38,12 @@ struct RemoveLink {
   model::SrcPadKey pad;  // it leaves there
   bool operator==(const RemoveLink&) const = default;
 };
-using Remedy = std::variant<PutBehind, PutEach, SetTo, RemoveLink>;
+struct AskFor {  // the caps that the link of this src pad asks for
+  std::string caps;
+  model::SrcPadKey pad;
+  bool operator==(const AskFor&) const = default;
+};
+using Remedy = std::variant<PutBehind, PutEach, SetTo, RemoveLink, AskFor>;
 
 // nullopt: no single edit is known to help.
 std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic);

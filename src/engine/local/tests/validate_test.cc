@@ -507,6 +507,29 @@ void SlowStart() {
   GPS_CHECK(Contains(r.message, "the model is broken"));
 }
 
+// A recording that this computer opens and a graphics card does not.
+void OddColours() {
+  std::puts("-- recorded with finer colours than NVIDIA's decoder takes");
+  GstElementFactory* const x264 = gst_element_factory_find("x264enc");
+  if (x264 == nullptr) return;  // not installed here
+  gst_object_unref(x264);
+  Plan p;
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "30"}}),
+                El("convert", "videoconvert"), El("enc", "x264enc"),
+                El("end", "fakesink")};
+  p.links = {
+      Ln("v", "src", "convert", "sink", "video/x-raw,format=YUY2,width=320"),
+      Ln("convert", "src", "enc", "sink"), Ln("enc", "src", "end", "sink")};
+  auto r = Validate(p);
+  GPS_CHECK(r.status == Status::kOk && r.diagnostics.size() == 1);
+  if (r.diagnostics.empty()) return;
+  GPS_CHECK(!r.diagnostics[0].is_error && r.diagnostics[0].element == "enc" &&
+            Contains(r.diagnostics[0].message, "4:2:2"));
+  p.links[2].caps = r.diagnostics[0].caps;
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kOk && r.diagnostics.empty());
+}
+
 // A check that waited in vain says for whom.
 void WhoWasSilent() {
   std::puts(
@@ -896,6 +919,7 @@ int main(int argc, char** argv) {
   FormatsThatDoNotMeet();
   ForkOfTwoFormats();
   TimingAndLive();
+  OddColours();
   WhoWasSilent();
   Parts();
   SlowStart();

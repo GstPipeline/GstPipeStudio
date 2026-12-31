@@ -28,6 +28,7 @@ std::optional<Remedy> RemedyOf(const engine::Diagnostic& diagnostic) {
   const auto pad = diagnostic.behind
                        ? diagnostic.behind
                        : model::SrcFromText(diagnostic.element, diagnostic.pad);
+  if (!diagnostic.caps.empty() && pad) return AskFor{diagnostic.caps, *pad};
   if (diagnostic.between.empty() || !pad) return std::nullopt;
   return PutBehind{diagnostic.between.front(), *pad, diagnostic.before_caps};
 }
@@ -81,6 +82,9 @@ std::string WordOf(const Remedy& remedy) {
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
     return "Remove the link from " + model::SpokenName(link->pad);
   }
+  if (const auto* ask = std::get_if<AskFor>(&remedy)) {
+    return "Put " + ask->caps + " behind " + ask->pad.element;
+  }
   return "Set " + engine::Say(std::get<SetTo>(remedy).settings);
 }
 
@@ -89,6 +93,10 @@ std::string WordBeside(const Remedy& remedy, const std::string& element) {
     return "Put a " + each->factory + " in each";
   }
   if (std::holds_alternative<RemoveLink>(remedy)) return "Remove the link";
+  const auto* ask = std::get_if<AskFor>(&remedy);
+  if (ask != nullptr && ask->pad.element == element) {
+    return "Put " + ask->caps + " there";
+  }
   const auto* put = std::get_if<PutBehind>(&remedy);
   return put != nullptr && put->pad.element == element
              ? "Put " + put->factory + " there"
@@ -106,6 +114,7 @@ bool Fits(const Remedy& remedy, const model::Graph& graph) {
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
     return linked(link->pad);
   }
+  if (const auto* ask = std::get_if<AskFor>(&remedy)) return linked(ask->pad);
   if (const auto* each = std::get_if<PutEach>(&remedy)) {
     return std::ranges::all_of(each->pads, linked);
   }
@@ -128,6 +137,10 @@ Why Do(Editor& editor, const Remedy& remedy) {
   }
   if (const auto* link = std::get_if<RemoveLink>(&remedy)) {
     return editor.Disconnect(link->pad.element, model::PadText(link->pad));
+  }
+  if (const auto* ask = std::get_if<AskFor>(&remedy)) {
+    return editor.SetCaps(ask->pad.element, model::PadText(ask->pad),
+                          ask->caps);
   }
   const auto& set = std::get<SetTo>(remedy);
   std::map<std::string, std::optional<std::string>> values;

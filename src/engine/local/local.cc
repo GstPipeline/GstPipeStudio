@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/chroma/chroma.h"
 #include "engine/copies/copies.h"
 #include "engine/deepstream/deepstream.h"
 #include "engine/metadata/metadata.h"
@@ -139,6 +140,18 @@ std::vector<std::string> NamesIn(const model::Plan& plan) {
   std::vector<std::string> names;
   for (const model::Plan::Element& e : plan.elements) names.push_back(e.name);
   return names;
+}
+
+// What the bus holds; of a decoder that does not know why it failed, why.
+std::optional<gst::BusEvent> Next(gst::LivePipeline& pipe, int timeout_ms) {
+  auto event = pipe.PollBus(timeout_ms);
+  if (!event) return event;
+  const std::string why = WhyNotDecoded(event->factory, event->given);
+  if (!why.empty()) {
+    event->text = why;
+    event->message = event->element + ": " + why;
+  }
+  return event;
 }
 
 PadReport ReportOf(const gst::PadState& p);
@@ -313,7 +326,7 @@ class LocalRun : public RunControl {
           observer_->Log(std::string(policy::kFinishSays));
         }
       }
-      const auto event = pipe.PollBus(kBusPollMs);
+      const auto event = Next(pipe, kBusPollMs);
       // What the others say then is only that the screen is gone.
       closed = closed || (event && event->window_closed);
       if (closed && event && event->kind == gst::BusEvent::Kind::kError) {
@@ -610,10 +623,10 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       looked_at = now;
       if (disagree()) return;
     }
-    auto event = pipe.PollBus(late ? 0 : kBusPollMs);
+    auto event = Next(pipe, late ? 0 : kBusPollMs);
     // No event can also be a message that says nothing: look behind it.
     for (int i = 0; late && !event && i < kLateLooks; ++i) {
-      event = pipe.PollBus(0);
+      event = Next(pipe, 0);
     }
     if (!event && late) {
       SetProblem(r, Status::kTimeout, silence(static_cast<double>(wait_ms)));
@@ -767,9 +780,10 @@ Report LocalEngine::Validate(const model::Plan& plan,
         r.error_element.clear();
       }
       if (r.status == Status::kOk) {
-        for (Diagnostic& d : RedundantCopies(plan, r.pads)) {
-          r.diagnostics.push_back(std::move(d));
-        }
+        std::ranges::move(RedundantCopies(plan, r.pads),
+                          std::back_inserter(r.diagnostics));
+        std::ranges::move(Undecodable(plan, r.pads),
+                          std::back_inserter(r.diagnostics));
       }
       for (Diagnostic& d : known) {
         const bool dup = std::ranges::any_of(

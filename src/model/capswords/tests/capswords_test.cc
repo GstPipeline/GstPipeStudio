@@ -89,6 +89,8 @@ int main() {
   GPS_CHECK_EQ(gps::model::WordsOf("application/x-rtp, payload=(int)96").piece,
                std::string("packet"));
 
+  GPS_CHECK_EQ(gps::model::FieldOf(gpu, "format"), "NV12");
+  GPS_CHECK_EQ(gps::model::FieldOf(gpu, "form"), "");
   GPS_CHECK_EQ(gps::model::FrameRateOf(gpu), 30.0);
   GPS_CHECK_EQ(gps::model::FrameRateOf("video/x-raw, framerate=0/1"), 0.0);
   GPS_CHECK_EQ(gps::model::FrameRateOf("audio/x-raw, rate=(int)44100"), 0.0);

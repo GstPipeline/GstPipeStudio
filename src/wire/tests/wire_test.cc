@@ -238,6 +238,7 @@ int main() {
                    {"mux", "", "no size", true}};
   r.diagnostics[1].settings = {{"width", "1920"}, {"config", ""}};
   r.diagnostics[1].behind = {"dm", "video_%u", 0};
+  r.diagnostics[1].caps = "video/x-h264";
   GPS_CHECK_EQ(
       wire::ToJson(r),
       std::string(
@@ -263,7 +264,8 @@ int main() {
           "\"between\":[],\"beforeCaps\":false,\"settings\":[{"
           "\"property\":\"width\",\"value\":\"1920\"},{"
           "\"property\":\"config\",\"value\":\"\"}],"
-          "\"behind\":\"dm.video_%u#0\"}],\"part\":false,"
+          "\"behind\":\"dm.video_%u#0\",\"caps\":\"video/x-h264\"}],"
+          "\"part\":false,"
           "\"complete\":false}"));
   {  // the short form: a link that works is one line, an open pad says what it
      // could be

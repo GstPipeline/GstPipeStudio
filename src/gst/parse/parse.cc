@@ -248,7 +248,7 @@ class Built {
     for (const std::size_t i : order) {
       place[i] = out.plan.elements.size();
       GstElement* e = all_[i].element.get();
-      const std::string factory = NameOf(gst_element_get_factory(e));
+      const std::string factory = FactoryOf(e);
       out.plan.elements.push_back(
           {new_names.Kept(GivenName(e), factory), factory, values_[e], {}});
       for (const auto& pad : SinkPads(e)) {
@@ -346,7 +346,7 @@ class Built {
     std::map<std::string, std::size_t> seen;  // of each factory, without a name
     for (auto& e : elements) {
       std::optional<std::size_t> text;
-      const std::string factory = NameOf(gst_element_get_factory(e.get()));
+      const std::string factory = FactoryOf(e.get());
       if (const auto named = by_name.find(NameOf(e.get()));
           named != by_name.end()) {
         text = named->second;

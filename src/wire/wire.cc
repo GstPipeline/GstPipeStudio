@@ -239,6 +239,7 @@ void Fields(V& v, engine::Diagnostic& d) {
   v("beforeCaps", d.before_caps);
   v.Unless(d.settings.empty(), "settings", d.settings);
   v.Unless(!d.behind, "behind", d.behind);
+  v.Unless(d.caps.empty(), "caps", d.caps);
 }
 template <class V, class Pads>
 void Fields(V& v, Report& r, Pads& pads) {

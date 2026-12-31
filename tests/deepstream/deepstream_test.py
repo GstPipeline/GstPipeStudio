@@ -3,6 +3,7 @@ and played; a model finds cars in DeepStream's sample video, and an element writ
 Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|cameras|model <samples folder>
 Exit: 0 passed, 1 not, 77 skipped: no DeepStream here. The first start of a model takes minutes (TensorRT makes an engine
 for the card); the engine is kept in the cache folder."""
+import base64
 import json
 import os
 import re
@@ -554,12 +555,40 @@ def on_the_card(video, sound):
     check(len(before) == len(after) and 0.01 < changed < 0.6, f"changed: {changed}")
 
 
+# Four black pictures as x264enc makes them of a webcam's 4:2:2 when nobody asks for a profile.
+FINER = """
+AAAAAQkQAAAAAWd6AAq82UQmwFqDAwMgAAADACAAAAeR4kSywAAAAAFo6+yyLAAAAAEGBf//7NxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjMgcjMwNjAg
+NWRiNmFhNiAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjEgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBv
+cHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgxMTMgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEsMDA6MCwwMCBt
+aXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9t
+YV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJs
+dXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0x
+IG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0zMDAga2V5aW50X21pbj0zMCBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJj
+PWNiciBtYnRyZWU9MSBiaXRyYXRlPTUwIHJhdGV0b2w9MSwwIHFjb21wPTAsNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCB2YnZfbWF4cmF0ZT01MCB2YnZf
+YnVmc2l6ZT0zMCBuYWxfaHJkPW5vbmUgZmlsbGVyPTAgaXBfcmF0aW89MSw0MCBhcT0xOjEsMDAAgAAAAAFliIQAX/7lReZZHWggmESk/HQmJ2lwqNxVeffhAAAA
+AQkwAAAAAUGaI2xCf/pbtgAAAAEJUAAAAAFBnkF4hP8ZEQAAAAEJUAAAAAEBnmJqR/8fUA==
+"""
+
+
+def finer():
+    print("-- a recording with finer colours than the card's decoder takes: DeepStream says it lacks memory, we say what it is")
+    file = os.path.join(TMP, "webcam.h264")
+    with open(file, "wb") as f:
+        f.write(base64.b64decode(FINER))
+    for name, line in (("alone", f"filesrc location={file} ! h264parse ! nvv4l2decoder ! fakesink"),
+                       ("inside", f"nvurisrcbin uri=file://{file} ! fakesink")):
+        path = imported(name, line)
+        for program in ("gps-check", "gps-run"):
+            _, reply, said = tool(program, path)
+            check(reply.get("status") == "error" and "H.264 with 4:2:2 colours" in reply["message"], f"{program} {name}: {reply or said[-500:]}")
+
+
 def main():
     code, answer, _ = tool("gps-inspect", "element", "nvstreammux")
     if code != 0 or "padTemplates" not in answer:
         print("skipped: there is no nvstreammux here")
         return SKIPPED
-    for part in {"elements": (elements,), "cameras": (cameras, recorded, apart), "model": (model,)}[GROUP]:
+    for part in {"elements": (elements, finer), "cameras": (cameras, recorded, apart), "model": (model,)}[GROUP]:
         part()
     return finish("deepstream_test " + GROUP)
 

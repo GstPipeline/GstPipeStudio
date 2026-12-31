@@ -119,6 +119,19 @@ Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
           taker.empty()};
 }
 
+// The caps of what comes to an element with one sink pad; "": it has none yet,
+// or another number of pads.
+std::string GivenTo(GstElement* element) {
+  std::string given;
+  const std::vector<GstPad*> pads = PadsOf(element, &GstElement::sinkpads);
+  GstCaps* const caps =
+      pads.size() == 1 ? gst_pad_get_current_caps(pads.front()) : nullptr;
+  if (caps != nullptr) given = Take(gst_caps_to_string(caps));
+  if (caps != nullptr) gst_caps_unref(caps);
+  for (GstPad* pad : pads) gst_object_unref(pad);
+  return given;
+}
+
 bool Comes(GstPadPresence how, GstElement* element,
            const std::string& template_name) {
   GstPadTemplate* t =
@@ -1116,6 +1129,11 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
                                           GST_RESOURCE_ERROR_NOT_FOUND) &&
                           std::string_view(error->message) == kWindowClosed;
     event.of_setting = is_error && IsOfSetting(error);
+    if (is_error && GST_IS_ELEMENT(GST_MESSAGE_SRC(msg))) {
+      auto* speaker = GST_ELEMENT(GST_MESSAGE_SRC(msg));
+      event.factory = FactoryOf(speaker);
+      event.given = GivenTo(speaker);
+    }
     if (event.disagreement) {
       impl_->Say("formats: " + event.disagreement->message);
     }

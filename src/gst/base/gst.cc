@@ -69,6 +69,11 @@ void CloseSinks(GstElement* pipeline) {
   gst_iterator_free(all);
 }
 
+std::string FactoryOf(GstElement* element) {
+  GstElementFactory* const factory = gst_element_get_factory(element);
+  return factory != nullptr ? GST_OBJECT_NAME(factory) : "";
+}
+
 GstPad* RequestPad(GstElement* element, const std::string& name) {
 #if GST_CHECK_VERSION(1, 20, 0)
   return gst_element_request_pad_simple(element, name.c_str());

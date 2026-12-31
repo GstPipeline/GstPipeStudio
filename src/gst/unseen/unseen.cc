@@ -14,6 +14,8 @@
 #include <gst/gst.h>
 #include <gst/video/videooverlay.h>
 
+#include "gst/base/gst.h"
+
 namespace gps::gst {
 namespace {
 
@@ -46,9 +48,7 @@ struct Xlib {
 bool DrawsWithX(GstObject* sink) {
   for (GstObject* o = sink; o != nullptr; o = GST_OBJECT_PARENT(o)) {
     if (!GST_IS_ELEMENT(o)) continue;
-    GstElementFactory* factory = gst_element_get_factory(GST_ELEMENT(o));
-    if (factory == nullptr) continue;
-    const std::string name = GST_OBJECT_NAME(factory);
+    const std::string name = FactoryOf(GST_ELEMENT(o));
     if (name == "waylandsink" || name == "gtkwaylandsink") return false;
     if (name.rfind("glimagesink", 0) == 0) {  // it takes Wayland when it can
       const char* chosen = std::getenv("GST_GL_WINDOW");

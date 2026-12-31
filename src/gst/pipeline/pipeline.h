@@ -130,6 +130,9 @@ struct BusEvent {
                                // window the video was shown in
   bool of_setting = false;  // by its kind, the error is about a file, a place
                             // or a value the element was given, or was not
+  // Of an error: the factory of who spoke, perhaps a child inside the plan's
+  // element, and the caps of what came to it on its one sink pad.
+  std::string factory{}, given{};
 };
 
 // An element that does not start.

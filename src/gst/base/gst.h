@@ -17,6 +17,8 @@ std::string Take(gchar* text);
 // "Resource not found." plus the last line of the debug text ("No such file or
 // directory").
 std::string ErrorText(const GError* error, const gchar* debug);
+// The name of the factory it was made by; "": by none.
+std::string FactoryOf(GstElement* element);
 // A new Request pad by its exact name or its template name.
 GstPad* RequestPad(GstElement* element, const std::string& name);
 // The element's pads of one direction now, in the order they were made; each is

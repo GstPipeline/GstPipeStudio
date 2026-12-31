@@ -43,6 +43,10 @@ std::string MediaWords(const std::string& type);
 // memory feature), or "" for compressed/container/empty caps.
 std::string MemoryOf(const std::string& caps);
 
+// What the caps' first structure says of one field: "high" for "profile"; ""
+// when it says nothing.
+std::string FieldOf(const std::string& caps, const std::string& name);
+
 // The pictures a second the caps' first structure promises; 0: it says none.
 double FrameRateOf(const std::string& caps);
 

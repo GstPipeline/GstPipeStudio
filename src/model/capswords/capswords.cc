@@ -260,14 +260,17 @@ std::string MemoryOf(const std::string& caps) {
   return "";
 }
 
-double FrameRateOf(const std::string& caps) {
-  constexpr std::string_view kName = "framerate=";
+std::string FieldOf(const std::string& caps, const std::string& name) {
   for (const std::string& part : Parts(caps)) {
-    if (part.starts_with(kName)) {
-      return Quotient(Value(part.substr(kName.size())));
+    if (part.starts_with(name + "=")) {
+      return Value(part.substr(name.size() + 1));
     }
   }
-  return 0;
+  return "";
+}
+
+double FrameRateOf(const std::string& caps) {
+  return Quotient(FieldOf(caps, "framerate"));
 }
 
 }  // namespace gps::model

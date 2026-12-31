@@ -195,9 +195,7 @@ void OnCamera(GstBus*, GstMessage* message, gpointer data) {
 }
 
 bool HoldsCameras(GstElement* element) {
-  GstElementFactory* factory = gst_element_get_factory(element);
-  return factory &&
-         std::string_view(GST_OBJECT_NAME(factory)) == "nvmultiurisrcbin";
+  return FactoryOf(element) == "nvmultiurisrcbin";
 }
 
 // These are for gst_iterator_foreach: one element, at any depth. Not only a

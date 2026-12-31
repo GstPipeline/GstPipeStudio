@@ -9,6 +9,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -277,6 +278,25 @@ int main(int argc, char** argv) {
     if (r.rfind("error: d: ", 0) != 0) {
       std::printf("   nested: %s\n", r.c_str());
     }
+  }
+
+  // who_failed: the factory of who spoke, and what had come to it
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc"),
+                  El("i", "identity", {{"error-after", "3"}}),
+                  El("k", "fakesink")};
+    p.links = {Ln("v", "src", "i", "sink", "video/x-raw,format=GRAY8"),
+               Ln("i", "src", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && pipe->Play());
+    std::optional<gst::BusEvent> said;
+    for (int i = 0; pipe && i < 100; ++i) {
+      said = pipe->PollBus(50);
+      if (said && said->kind == gst::BusEvent::Kind::kError) break;
+    }
+    GPS_CHECK(said && said->element == "i" && said->factory == "identity" &&
+              Contains(said->given, "GRAY8"));
   }
 
   // live_detection_and_async_eos_guard: no EOS into a pipeline that never

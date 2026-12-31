@@ -429,6 +429,13 @@ void Write(json::Writer& w, const Remedy& remedy) {
     w.Key("srcPad").String(model::PadText(link->pad)).End();
     return;
   }
+  if (const auto* ask = std::get_if<AskFor>(&remedy)) {
+    w.BeginObject().Key("op").String("set_caps");
+    w.Key("src").String(ask->pad.element);
+    w.Key("srcPad").String(model::PadText(ask->pad));
+    w.Key("caps").String(ask->caps).End();
+    return;
+  }
   const auto put = [&w](const std::string& factory, const model::SrcPadKey& pad,
                         bool before_caps) {
     w.BeginObject().Key("op").String("add_after");

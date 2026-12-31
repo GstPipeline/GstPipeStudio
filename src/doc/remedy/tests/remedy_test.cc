@@ -47,6 +47,19 @@ int main() {
   GPS_CHECK(g.links().size() == 2 && g.links()[0].src.element == "identity_0" &&
             g.links()[0].caps == "video/x-raw" && g.links()[1].caps.empty());
 
+  std::puts("-- what a link is to ask for");
+  gps::engine::Diagnostic ask{"queue", "src", "It writes …", false};
+  ask.caps = "video/x-h264,profile=high";
+  const std::optional<Remedy> asks = RemedyOf(ask);
+  GPS_CHECK(asks == Remedy(gps::doc::AskFor{ask.caps, {"queue", "src", -1}}));
+  GPS_CHECK_EQ(WordOf(*asks), "Put video/x-h264,profile=high behind queue");
+  GPS_CHECK_EQ(WordBeside(*asks, "queue"),
+               "Put video/x-h264,profile=high there");
+  GPS_CHECK(!Fits(*asks, g));  // nothing is behind it
+  const Remedy linked = gps::doc::AskFor{ask.caps, {"v1", "src", -1}};
+  GPS_CHECK(Fits(linked, g) && !Do(editor, linked) &&
+            g.links()[1].caps == ask.caps);
+
   std::puts("-- several outputs of one element: one of them behind each");
   Graph f;
   for (const char* name : {"v1", "v2", "queue"}) {

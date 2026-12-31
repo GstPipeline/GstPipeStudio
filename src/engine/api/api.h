@@ -127,6 +127,7 @@ struct Diagnostic {
   bool before_caps = false;
   std::vector<Setting> settings{};  // of the element, that get rid of it
   std::optional<model::SrcPadKey> behind{};  // between goes there, not at pad
+  std::string caps{};  // that the link of this pad is to ask for, against it
   bool operator==(const Diagnostic&) const = default;
 };
 
