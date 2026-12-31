@@ -80,6 +80,22 @@ DeepStream 6.4 crashes when the pipeline stops, and your program with it. Check 
 **Leave `src-crop` of `nvvideoconvert` alone unless you cut.** Set to `0:0:0:0`, its own default, it loses the place of everything
 `nvinfer` found (DeepStream 6.4): labels stay, boxes do not.
 
+## When a camera goes
+
+One network camera that goes ends the pipeline, and with it all the others. Set `rtsp-reconnect-interval=5` on `nvmultiurisrcbin`, or on each
+`nvurisrcbin`: the others play on, DeepStream asks the lost one again until it answers, and it comes back to its own place. Check says so,
+with a button. Your program hears of both:
+
+```python
+wall.on_camera(lambda camera, plays: print(camera, "is back" if plays else "is gone"))
+```
+
+**Has each camera an end of its own**, behind `nvstreamdemux`? Then set `async=false` on every one of them. GStreamer plays nothing until each
+end has its first picture, so one camera that is off when you start would keep the others dark.
+
+**In a program written by hand** DeepStream asks nobody again unless `GLib.MainLoop().run()` runs, or `g_main_loop_run()` in C++. The class,
+**Run** and `gps-run` see to that themselves.
+
 ## See what was found
 
 Press **Run**. The box of the model says what it finds now, such as `3 × person, 1 × bag`, and **Live** says it for each camera. *nothing now*

@@ -26,6 +26,9 @@ class Class:
     def element(self, name):
         return name
 
+    def on_camera(self, call):
+        played["camera"] = call
+
 
 Picture = collections.namedtuple("Picture", "camera time width height objects")
 played = {}
@@ -158,6 +161,9 @@ def director():
     check_eq(wall.shown, 0, "it does not jump at once")
     show(person(1, 100, height=300), camera=2, time=5 + program.STAYS + 0.1)
     check_eq(wall.shown, 2, "the nearer one")
+    played["camera"](2, False)
+    show(person(1, 100, height=100), camera=0, time=12)
+    check_eq(wall.shown, 0, "the camera that was shown is gone")
     show(camera=0, time=20)
     show(camera=2, time=30)
     check_eq(wall.shown, program.ALL, "nobody: all of them")

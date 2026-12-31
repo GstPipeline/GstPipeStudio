@@ -45,6 +45,8 @@ class C_0015569221689972024407 {
 +Start() : void
 -State() const : commands::State
 -Studios() const : std::vector<ElementStudio *>
++Take(const std::vector<std::string> & files) : void
+-TakeGiven() : void
 -Target() : ui::Document &
 -Use(const std::string & id) : void
 +action(commands::Command command) const : QAction *
@@ -83,6 +85,7 @@ __
 -explorer_ : ui::Explorer *
 -finder_ : ui::Finder *
 -folders_ : ui::Window::Folders
+-given_ : std::vector<std::string>
 -got_keyboard_ : QPointer<QWidget>
 -guest_ : std::unique_ptr<AiGuest>
 -had_keyboard_ : QPointer<QWidget>

@@ -73,6 +73,7 @@ pipeline = PeopleCounter()
 pipeline.on_line_crossed(lambda camera, line, total: print(line, total))
 pipeline.on_area_count(lambda camera, area, people: door.set_open(people < 6))
 pipeline.on_objects(lambda picture: robot.look_at(picture.objects))  # every person: where, and which number
+pipeline.on_camera(lambda camera, plays: lamp[camera].set(plays))  # one is gone, the others play on; it is back
 
 pipeline.start()
 

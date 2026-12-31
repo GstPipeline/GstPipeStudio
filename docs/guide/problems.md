@@ -25,6 +25,7 @@ camera or a connection. From then on it is checked like your own.
 | *Cannot identify device '/dev/video0'* | There is no camera with this name. | `ls /dev/video*` lists those there are; set `device`. |
 | *Could not open … Permission denied* | It is there, but you may not use it. | For a file, its permissions. For a camera, `sudo usermod -aG video $USER`, then log in again. |
 | *… Failed to connect* | Nobody answers at this address: the camera or server is off, or the address or port is wrong. | [What a network camera says](cameras.md#a-network-camera) |
+| *The camera … is gone* | It went off, or the network did, and with it all the others. | The button beside it: DeepStream asks it again, and the others play on. [When a camera goes](deepstream.md#when-a-camera-goes) |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |
 | *A queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |
 | *It writes H.264 with 4:2:2 colours* | A webcam or a screen gives finer colours than most videos have, and `x264enc` keeps them. A player opens such a recording. The decoder of most NVIDIA cards does not, and DeepStream then speaks of *not enough memory or failing driver*. | The button beside it asks for `profile=high`. For a recording you already have: `ffmpeg -i video.mp4 -pix_fmt yuv420p copy.mp4` |

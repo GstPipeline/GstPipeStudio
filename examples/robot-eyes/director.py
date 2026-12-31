@@ -27,4 +27,10 @@ def look(picture):
         print("all cameras" if shown == ALL else f"camera {shown}", flush=True)
 
 
+def heard(camera, plays):
+    print(f"camera {camera} is {'back' if plays else 'gone'}", flush=True)
+    nearest[camera] = 0  # the others play on
+
+
+wall.on_camera(heard)
 play(wall, look)

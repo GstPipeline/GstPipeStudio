@@ -10,11 +10,14 @@ import math
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 from clitest import check, check_eq, finish
 
@@ -397,6 +400,179 @@ def apart():
     checked("apart", path, {"nvvideoconvert2.src": ["BGRx", "!NVMM"], "videoconvert.src": ["I420"]})
 
 
+# A network camera that plays a file: <port> <file>.
+CAMERA = """
+import sys
+import gi
+gi.require_version("Gst", "1.0")
+gi.require_version("GstRtspServer", "1.0")
+from gi.repository import GLib, Gst, GstRtspServer
+Gst.init(None)
+server, factory = GstRtspServer.RTSPServer(service=sys.argv[1]), GstRtspServer.RTSPMediaFactory()
+factory.set_launch(f"( filesrc location={sys.argv[2]} ! qtdemux ! h264parse config-interval=1 ! rtph264pay name=pay0 pt=96 )")
+server.get_mount_points().add_factory("/live", factory)
+server.attach(None)
+GLib.MainLoop().run()
+"""
+# Both say what they hear of a camera, how much of each was shown when they are asked, and how long the stop took.
+PYTHON_YARD = """
+import sys, time
+from yard import Yard
+yard = Yard()
+yard.element("film").set_property("location", "film.mp4")
+yard.on_camera(lambda number, plays: print("camera", number, "plays" if plays else "gone", flush=True))
+yard.start()
+print("started", flush=True)
+for _ in sys.stdin:
+    print("shown", *[yard.element(f"shown{i}").get_property("stats").get_value("rendered") for i in range(2)], flush=True)
+before = time.monotonic()
+yard.stop()
+print("stopped", time.monotonic() - before, flush=True)
+"""
+CPP_YARD = """
+#include <chrono>
+#include <iostream>
+#include <string>
+#include "yard.hpp"
+int main() {
+  Yard yard;
+  g_object_set(yard.element("film"), "location", "film.mp4", nullptr);
+  yard.on_camera([](int number, bool plays) { std::cout << "camera " << number << (plays ? " plays" : " gone") << std::endl; });
+  yard.start();
+  std::cout << "started" << std::endl;
+  for (std::string line; std::getline(std::cin, line);) {
+    std::cout << "shown";
+    for (const char* name : {"shown0", "shown1"}) {
+      GstStructure* stats = nullptr;
+      guint64 rendered = 0;
+      g_object_get(yard.element(name), "stats", &stats, nullptr);
+      gst_structure_get_uint64(stats, "rendered", &rendered);
+      gst_structure_free(stats);
+      std::cout << " " << rendered;
+    }
+    std::cout << std::endl;
+  }
+  const auto before = std::chrono::steady_clock::now();
+  yard.stop();
+  std::cout << "stopped " << std::chrono::duration<double>(std::chrono::steady_clock::now() - before).count() << std::endl;
+}
+"""
+
+
+class Heard:
+    """A program whose lines are waited for, for a minute and a half at most."""
+
+    def __init__(self, *command, cwd):
+        self.said = []
+        self.program = subprocess.Popen(command, cwd=cwd, env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, errors="replace")
+        self.limit = threading.Timer(90, self.program.kill)
+        self.limit.daemon = True
+        self.limit.start()
+
+    def next(self, begins):
+        """The words behind the next line's beginning; none when the program ended before it."""
+        for line in self.program.stdout:
+            self.said.append(line)
+            if line.startswith(begins):
+                return line[len(begins):].split()
+        return []
+
+    def shown(self):
+        self.program.stdin.write("how many\n")
+        self.program.stdin.flush()
+        return [int(n) for n in self.next("shown")] or [0, 0]
+
+    def stop(self):
+        """The seconds its stop took."""
+        self.program.stdin.close()
+        took = float((self.next("stopped") or ["99"])[0])
+        self.limit.cancel()
+        check_eq(self.program.wait(), 0, "it ends well: " + "".join(self.said)[-1500:])
+        return took
+
+
+def opens(film):
+    p = subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={film}", "!", "qtdemux", "!", "fakesink"],
+                       capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and "ERROR" not in p.stderr, f"{film} does not open: {p.stderr[-500:]}")
+
+
+def comes_back():
+    """A network camera goes: the program is told which, the other plays on, it is shown again in its place, and what was
+    recorded of it all can be opened. (DeepStream asks it again only while somebody turns GLib's main loop.)"""
+    print("-- one of two network cameras goes and comes back")
+    if subprocess.run([sys.executable, "-c", CAMERA.split("from gi")[0]], capture_output=True).returncode != 0:
+        return print("   skipped: no camera can be made here (gir1.2-gst-rtsp-server-1.0)")
+    doors = [socket.create_server(("127.0.0.1", 0)) for _ in range(2)]
+    ports = [str(door.getsockname()[1]) for door in doors]
+    for door in doors:
+        door.close()
+
+    def camera(number):
+        return subprocess.Popen([sys.executable, "-c", CAMERA, ports[number], f"{SAMPLES}/streams/sample_720p.mp4"])
+
+    cameras, programs = [camera(0), camera(1)], {}
+    folder, address = os.path.join(TMP, "yard"), ",".join(f"rtsp://127.0.0.1:{port}/live" for port in ports)
+    line = (f"nvmultiurisrcbin name=cameras uri-list={address} max-batch-size=2 width=640 height=360 port=127.0.0.1:0 ! tee name=t "
+            "t. ! queue ! nvstreamdemux name=d d.src_0 ! queue ! fakesink name=shown0 d.src_1 ! queue ! fakesink name=shown1 "
+            "t. ! queue ! nvmultistreamtiler columns=2 rows=1 width=1280 height=360 ! videorate ! nvv4l2h264enc ! h264parse ! "
+            f"mp4mux ! filesink name=film location={TMP}/engine.mp4")
+    try:
+        path = imported("yard", line)
+        said_before = []  # one camera that goes ends all, and one that is off keeps all dark
+        while len(said_before) < 9:
+            code, answer, said = tool("gps-check", path)
+            told = [(d["element"], s["property"], s["value"]) for d in answer["diagnostics"] for s in d.get("settings", [])]
+            if not told:
+                break
+            said_before += told
+            code, _, said = tool("gps-edit", "edit", path, json.dumps(
+                [{"op": "set_property", "element": element, "property": name, "value": value} for element, name, value in told]))
+            check_eq(code, 0, f"set: {said[-500:]}")
+        check_eq(sorted(said_before), [("cameras", "rtsp-reconnect-interval", "5"), ("shown0", "async", "false"),
+                                       ("shown1", "async", "false")], "said before it plays")
+        for language in ("python", "cpp"):
+            code, _, said = tool("gps-ship", path, "yard", os.path.join(folder, language), "--code", language)
+            check_eq(code, 0, f"the class in {language}: {said[-500:]}")
+        with open(os.path.join(folder, "cpp", "main.cpp"), "w") as f:
+            f.write(CPP_YARD)
+        says("cmake", "-S", "cpp", "-B", "build", cwd=folder)
+        says("cmake", "--build", "build", cwd=folder)
+        programs = {"python": Heard(sys.executable, "-c", PYTHON_YARD, cwd=os.path.join(folder, "python")),
+                    "cpp": Heard("./yard", cwd=os.path.join(folder, "build"))}
+        engine = subprocess.Popen([os.path.join(BIN, "gps-run"), path], env=ENV, stdout=subprocess.PIPE, text=True, errors="replace")
+        for program in programs.values():
+            program.next("started")
+        time.sleep(7)  # a start is given 5 s
+        cameras[1].kill()
+        time.sleep(1)
+        before = {name: program.shown() for name, program in programs.items()}
+        time.sleep(2)
+        for name, program in programs.items():
+            other, lost = (now - then for now, then in zip(program.shown(), before[name]))
+            check(other > 30 and lost < 5, f"{name}: while one is gone {other} pictures of the other, {lost} of its own")
+        cameras[1] = camera(1)
+        for name, program in programs.items():
+            check_eq((program.next("camera"), program.next("camera")), (["1", "gone"], ["1", "plays"]), f"{name}: told of the camera")
+        before = {name: program.shown() for name, program in programs.items()}
+        time.sleep(1)
+        for name, program in programs.items():
+            other, back = (now - then for now, then in zip(program.shown(), before[name]))
+            check(other > 10 and back > 10, f"{name}: once it is back {back} pictures of it, {other} of the other")
+        engine.send_signal(signal.SIGINT)
+        for name, program in programs.items():
+            took = program.stop()
+            print(f"   {name}: stopped in {took:.1f} s")
+            check(took < 5, f"{name}: the stop took {took} s")
+        check_eq(json.loads(engine.communicate(timeout=30)[0].strip().split("\n")[-1])["status"], "interrupted", "the engine's end")
+        for film in (f"{folder}/python/film.mp4", f"{folder}/build/film.mp4", f"{TMP}/engine.mp4"):
+            opens(film)
+    finally:
+        for one in [*cameras, *(program.program for program in programs.values())]:
+            one.kill()
+
+
 def recorded():
     """An mp4 behind the cameras: named when it is checked, and whole with what the button puts there."""
     print("-- an mp4 of the cameras can be opened")
@@ -410,9 +586,7 @@ def recorded():
     code, answer, said = tool("gps-check", path, "--timeout-ms", "30000")
     check("The recording of" not in said, f"named although it is whole: {said[-800:]}")
     played("whole", path, timeout_s=300)
-    p = subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={film}", "!", "qtdemux", "!", "fakesink"],
-                       capture_output=True, text=True, timeout=60)
-    check(p.returncode == 0 and "ERROR" not in p.stderr, f"it does not open: {p.stderr[-500:]}")
+    opens(film)
 
 
 def model():
@@ -677,7 +851,7 @@ def main():
     if code != 0 or "padTemplates" not in answer:
         print("skipped: there is no nvstreammux here")
         return SKIPPED
-    for part in {"elements": (elements, finer), "cameras": (cameras, recorded, apart, off_the_card), "model": (model,)}[GROUP]:
+    for part in {"elements": (elements, finer), "cameras": (cameras, comes_back, recorded, apart, off_the_card), "model": (model,)}[GROUP]:
         part()
     return finish("deepstream_test " + GROUP)
 
