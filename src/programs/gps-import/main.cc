@@ -42,26 +42,28 @@ namespace wire = gps::wire;
 using gps::programs::Usage;
 
 const char* const kHelp =
-    R"(Usage: gps-import --output <pipeline.conf> [--probe-ms <N>] <description>
+    R"help(Usage: gps-import --output <pipeline.conf> [--probe-ms <N>] <description>
 
 Writes a gst-launch-1.0 command's pipeline as a file of the studio. The
-description may also be a link to a pipeline (gps-edit share).
+description may also be the Python or C++ code that holds the pipeline as a
+string, or a link to a pipeline (gps-edit share).
 
 --output <pipeline.conf>   The file to write; one that is there is kept among its
                            earlier versions
---probe-ms <N>             Plays it this long first, to find the pads that come
-                           only when it plays (decodebin)
+--probe-ms <N>             Starts its sources this long at most, to find the
+                           pads that come only while they play (decodebin)
 
 An element that is not installed or a link that GStreamer refuses is no
 obstacle: the pipeline is written as the command says it, and the answer names
 what is wrong. gps-check then says what helps, and gps-edit fix does it.
 
-Example
+Examples
   gps-import --output test.conf "videotestsrc ! videoconvert ! autovideosink"
+  gps-import --output road.conf "$(cat road.py)"
 
 The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
 Exit: 0 written, 1 not, 2 wrong arguments.
-)";
+)help";
 
 const char* const kUsage =
     "gps-import --output <pipeline.conf> [--probe-ms N] "

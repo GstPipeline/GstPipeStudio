@@ -31,8 +31,8 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
       "Every pipeline begins with a source, changes what the source gives "
       "from element to element, and ends in a sink that shows or saves it.\n\n"
       "Double-click an element in the list on the left and go on with the + "
-      "beside it. Or drop a video, a model or a pipeline here, or paste a "
-      "gst\u2011launch command: Ctrl+V.");
+      "beside it. Or drop a video, a model, a pipeline or your Python or C++ "
+      "file here, or paste code or a gst\u2011launch command: Ctrl+V.");
   how->setObjectName("Hint");
   how->setWordWrap(true);
   for (QLabel* l : {title, how}) l->setAlignment(Qt::AlignCenter);
