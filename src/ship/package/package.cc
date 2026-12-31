@@ -240,7 +240,7 @@ std::optional<std::string> WriteSources(const std::string& folder,
   }
   return os::WriteFileAtomic(
       folder + "/CMakeLists.txt",
-      "cmake_minimum_required(VERSION 3.16)\n"
+      "cmake_minimum_required(VERSION 3.13)\n"
       "project(" +
           m.name +
           " LANGUAGES CXX)\n"

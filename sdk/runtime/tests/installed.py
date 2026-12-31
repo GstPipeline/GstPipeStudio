@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as folder:
     prefix = root / "install"
     subprocess.run([cmake, "--install", build, "--prefix", prefix], check=True)
     (root / "CMakeLists.txt").write_text("""
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 project(consumer LANGUAGES CXX)
 find_package(GpsRuntimeSdk CONFIG REQUIRED)
 if(NOT TARGET GpsRuntimeSdk::gps_runtime_sdk)

@@ -631,7 +631,7 @@ std::string MainText(const Outline& o) {
 
 std::string BuildText(const Outline& o) {
   return "# cmake -S . -B build && cmake --build build && ./build/" + o.name +
-         "\ncmake_minimum_required(VERSION 3.16)\nproject(" + o.name +
+         "\ncmake_minimum_required(VERSION 3.13)\nproject(" + o.name +
          " LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD "
          "17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nfind_package(PkgConfig "
          "REQUIRED)\nfind_package(Threads "

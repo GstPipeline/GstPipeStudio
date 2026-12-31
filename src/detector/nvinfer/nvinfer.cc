@@ -351,13 +351,14 @@ std::optional<std::vector<Answer>> AnswersIn(std::string_view bytes) {
 std::string ProjectText(const std::string& name) {
   return "# lib" + name +
          ".so, beside this file: cmake -S . -B build && cmake "
-         "--build build\ncmake_minimum_required(VERSION 3.10)\nproject(" +
+         "--build build\ncmake_minimum_required(VERSION 3.13)\nproject(" +
          name + R"( CXX)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 set(CMAKE_CXX_STANDARD 17)
-set(DEEPSTREAM /opt/nvidia/deepstream/deepstream CACHE PATH "Where NVIDIA DeepStream is")
+set(DEEPSTREAM )" +
+         kDeepStream + R"( CACHE PATH "Where NVIDIA DeepStream is")
 # nvinfer's header takes TensorRT's, and that one CUDA's.
 file(GLOB cuda /usr/local/cuda/include /usr/local/cuda-*/include)
 add_library()" +

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 project(visionevents LANGUAGES CXX)
 find_package(GpsElementSdk CONFIG REQUIRED)
 add_library(custom_plugin MODULE visionevents.cpp)

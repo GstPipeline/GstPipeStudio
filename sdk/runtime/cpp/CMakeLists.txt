@@ -1,5 +1,5 @@
 # In an export, use add_subdirectory(path/to/export/cpp) from a host project.
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 project(GpsPipelineHost LANGUAGES CXX)
 if(NOT TARGET GpsRuntimeSdk::Runtime)
     find_package(Threads REQUIRED)

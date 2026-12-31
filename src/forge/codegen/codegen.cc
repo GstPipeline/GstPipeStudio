@@ -358,7 +358,7 @@ std::optional<std::string> RenewParts(const Spec& spec, std::string& source) {
 }
 
 std::string CmakeOf(const Spec& spec) {
-  return "cmake_minimum_required(VERSION 3.16)\n"
+  return "cmake_minimum_required(VERSION 3.13)\n"
          "project(" +
          spec.id +
          " LANGUAGES CXX)\n"

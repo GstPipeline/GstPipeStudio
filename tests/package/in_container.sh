@@ -91,7 +91,7 @@ as_user "GST_PLUGIN_PATH=~/shipped gst-inspect-1.0 testpipe >/dev/null" || bad "
 
 step "the installed C++ SDK loads an export without using its bundled sources"
 as_user "mkdir consumer && cat > consumer/CMakeLists.txt" <<'CMAKE'
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 project(consumer LANGUAGES CXX)
 find_package(GpsRuntimeSdk CONFIG REQUIRED)
 if(NOT GpsRuntimeSdk_VERSION)
