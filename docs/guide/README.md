@@ -18,7 +18,7 @@ From the camera to the program that acts on what was seen. Read the first two pa
 **Also**
 
 - [Watch and record cameras](cameras.md), without a model
-- [Bring a gst-launch command](from-gst-launch.md) and see it as a picture
+- [Bring a gst-launch command, or your code](from-gst-launch.md) and see it as a picture
 - [Let an AI work with you](ai.md)
 
 **Look something up**

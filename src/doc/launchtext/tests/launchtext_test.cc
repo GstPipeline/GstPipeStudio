@@ -108,7 +108,15 @@ int main() {
   GPS_CHECK_EQ(
       NormalizeLaunch("gst-launch-1.0 souphttpsrc location=http://a/b?c=1&d=2"),
       std::string("souphttpsrc location=http://a/b?c=1&d=2"));
+  // In a program's code, for GStreamer's parser or for a shell.
+  GPS_CHECK_EQ(NormalizeLaunch("p = Gst.parse_launch(\"" + plain + "\")"),
+               plain);
+  GPS_CHECK_EQ(NormalizeLaunch("run(\"gst-launch-1.0 -e " + plain + "\")"),
+               plain);
+  GPS_CHECK_EQ(NormalizeLaunch("TEXT='a ! b' gst-launch-1.0 " + plain), plain);
 
+  GPS_CHECK(LooksLikeLaunch("# a camera\nPIPELINE = \"\"\"\n" + plain +
+                            "\n\"\"\"\n"));
   GPS_CHECK(
       LooksLikeLaunch("GST_DEBUG=3 gst-launch-1.0 -e videotestsrc ! fakesink"));
   GPS_CHECK(LooksLikeLaunch("videotestsrc ! queue ! autovideosink"));

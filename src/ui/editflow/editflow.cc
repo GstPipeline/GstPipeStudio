@@ -147,8 +147,8 @@ void EditFlow::Paste() {
   if (!part) {
     if (!hooks_.pasted(text)) {
       hooks_.say(
-          "Nothing to paste: copy elements, a gst-launch command or a link to "
-          "a pipeline first");
+          "Nothing to paste: copy elements, a gst-launch command, code that "
+          "holds a pipeline or a link to one first");
     }
     return;
   }

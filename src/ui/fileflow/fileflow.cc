@@ -78,8 +78,9 @@ bool FileFlow::Import() {
 
 bool FileFlow::Ask(const std::string& suggested, const std::string& why) {
   const auto text = prompt_.AskLines(
-      "New from gst-launch",
-      why.empty() ? "Paste a gst-launch-1.0 command, or a link to a pipeline."
+      "New from gst-launch or Code",
+      why.empty() ? "Paste a gst-launch-1.0 command, Python or C++ code that "
+                    "holds a pipeline as a string, or a link to a pipeline."
                   : why,
       suggested);
   return text && ImportText(*text);

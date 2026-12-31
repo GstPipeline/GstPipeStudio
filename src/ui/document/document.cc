@@ -24,6 +24,7 @@
 #include "detector/sample/sample.h"
 #include "doc/arrangement/arrangement.h"
 #include "doc/backups/backups.h"
+#include "doc/codetext/codetext.h"
 #include "doc/diagram/diagram.h"
 #include "doc/editrules/editrules.h"
 #include "doc/hotexit/hotexit.h"
@@ -363,11 +364,24 @@ void Document::TakeFiles(const std::vector<std::string>& files,
   for (const std::string& file : files) {
     if (doc::NamesPipeline(file)) {
       emit OpenWanted(file);
+    } else if (doc::IsCode(file)) {
+      TakeCode(file);
     } else {
       others.push_back(file);
     }
   }
   if (!others.empty()) edits_.DropFiles(others, on, at);
+}
+
+void Document::TakeCode(const std::string& file) {
+  const std::string code = os::ReadFile(file).value_or("");
+  if (doc::PipelineInCode(code).empty()) {
+    prompt_.ShowError(file +
+                      " holds no pipeline as a string. One that is put "
+                      "together element by element cannot be read from code.");
+    return;
+  }
+  emit Pasted(code);
 }
 
 void Document::BringModel(const std::string& onnx, std::string box) {

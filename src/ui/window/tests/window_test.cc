@@ -786,7 +786,8 @@ void Drop(QWidget& on, QPoint at, const std::vector<std::string>& files) {
   GPS_CHECK(enter.isAccepted() && drop.isAccepted());
 }
 
-void DropsFiles(Window& w, Written& prompt) {
+void DropsFiles(Window& w, gps::testing::FakeEngine& engine, Written& prompt,
+                const std::string& folder) {
   std::puts("-- files from the desktop: a source, a setting, a pipeline");
   w.action(Command::kNew)->trigger();
   GPS_CHECK(Settled(w));
@@ -814,6 +815,48 @@ void DropsFiles(Window& w, Written& prompt) {
   prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
+
+  std::puts("-- a program: the pipeline that its code holds, in its own tab");
+  const std::string app = folder + "/app.py";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      app, "# a camera\nrun(\"videotestsrc ! fakesink\")\n"));
+  const auto import = engine.on_import;
+  std::string imported;
+  engine.on_import = [&imported](const std::string& text)
+      -> std::variant<model::Imported, std::string> {
+    imported = text;
+    return "not now";
+  };
+  for (int i = 0; i < 2; ++i) {  // two tabs behind the one it is dropped on
+    w.action(Command::kNew)->trigger();
+    GPS_CHECK(Settled(w));
+    Edits(w).AddFactory("fakesink");
+    GPS_CHECK(Settled(w));
+  }
+  const int tabs = w.tabs().count();
+  w.tabs().setCurrentIndex(0);
+  GPS_CHECK(!Doc(w).elements().empty());
+  prompt.lines = {Written::kCancel};
+  Drop(w, {5, 5}, {app});
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Contains(imported, "videotestsrc ! fakesink"));
+  GPS_CHECK_EQ(w.tabs().count(), tabs);
+  GPS_CHECK_EQ(w.tabs().currentIndex(), 0);  // back where it was dropped
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      app, "Gst.ElementFactory.make(\"videotestsrc\")\n"));
+  imported.clear();
+  Drop(w, {5, 5}, {app});
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(imported.empty() && prompt.errors.size() == 1 &&
+            Contains(prompt.errors[0], "app.py holds no pipeline"));
+  prompt.errors.clear();
+  engine.on_import = import;
+  for (int i = 0; i < 2; ++i) {
+    w.tabs().setCurrentIndex(w.tabs().count() - 1);
+    prompt.saves.push_back(SaveAnswer::kDontSave);
+    w.action(Command::kCloseTab)->trigger();
+    GPS_CHECK(Settled(w));
+  }
 }
 
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
@@ -1788,7 +1831,7 @@ int main(int argc, char** argv) {
   Newcomer(w, engine, prompt);
   LongValidation(w, engine);
   ChoosesAFile(w, engine, prompt);
-  DropsFiles(w, prompt);
+  DropsFiles(w, engine, prompt, folder.path());
   GoesOn(w, prompt);
   ByHand(w, prompt);
 

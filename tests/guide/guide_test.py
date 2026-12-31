@@ -244,6 +244,9 @@ def run_page(page):
       definition = json.loads((place / 'plugin.json').read_text())
       definition.update(json.loads('{' + block + '}'))
       (place / 'plugin.json').write_text(json.dumps(definition))
+    shown_as = re.search(r'\$\(cat (\w+\.py)\)', text)
+    if kind == 'python' and shown_as:  # the file that a command below reads
+      (place / shown_as[1]).write_text(block)
     if kind == 'python' and 'import gi' in block:
       if has_gi():
         (place / 'page.py').write_text(block)

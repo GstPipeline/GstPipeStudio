@@ -46,5 +46,5 @@ gps-run grey.conf
 ## Next
 
 - The **+** at a free output lists only the elements that fit there. It is the quickest way to go on.
-- [Bring a gst-launch command](from-gst-launch.md) you already have.
+- [Bring a gst-launch command, or the code](from-gst-launch.md) you already have.
 - **Help > Open an Example** has pipelines for cameras, recording and the network.

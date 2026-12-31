@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include "doc/codetext/codetext.h"
+
 namespace gps::doc {
 namespace {
 
@@ -176,6 +178,10 @@ std::string NormalizeLaunch(const std::string& text) {
   const std::vector<Word> words = ShellWords(typed);
   const Begin begin = BeginOf(words);
   if (begin.word >= words.size()) return "";
+  if (!begin.command) {
+    const std::string held = PipelineInCode(text);
+    if (!held.empty()) return NormalizeLaunch(held);
+  }
   if (begin.command || ForShell(typed, words)) {
     return Description(words, begin.word);
   }
@@ -184,12 +190,14 @@ std::string NormalizeLaunch(const std::string& text) {
 
 bool LooksLikeLaunch(const std::string& text) {
   const std::string typed = Trimmed(Unfolded(text));
-  if (typed.empty() || typed[0] == '[' || typed[0] == '#') return false;
+  if (typed.empty() || typed[0] == '[') return false;
   for (const std::string key : {"element ", "format="}) {  // an old .conf
     if (typed.starts_with(key) || typed.find("\n" + key) != std::string::npos) {
       return false;
     }
   }
+  if (!PipelineInCode(text).empty()) return true;
+  if (typed[0] == '#') return false;  // a .conf file may begin with a comment
   const std::vector<Word> words = ShellWords(typed);
   const Begin begin = BeginOf(words);
   return begin.command || HasLink(words, begin.word);

@@ -34,6 +34,8 @@ Tabs::Tabs(QWidget* parent) : QTabWidget(parent), more_(new QToolButton(this)) {
   tabBar()->setObjectName("DocumentTabs");
   tabBar()->setDrawBase(false);
   tabBar()->installEventFilter(this);
+  // Whoever closes one goes on where they were, not in the tab beside it.
+  tabBar()->setSelectionBehaviorOnRemove(QTabBar::SelectPreviousTab);
   more_->setObjectName("FieldButton");
   more_->setIcon(qtui::IconOf(qtui::Icon::kPlus, qtui::Ink::kMuted));
   more_->setFixedSize(kMore, kMore);

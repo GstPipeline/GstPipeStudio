@@ -184,6 +184,7 @@ class Document : public QWidget {
   // one that has none yet, or a pipeline of its own.
   void BringModel(const std::string& onnx, std::string box);
   void BringStreet();  // DeepStream's own detector at work, to go on from
+  void TakeCode(const std::string& file);  // the pipeline that it holds
   void Take(const ModelFlow::Use& use);
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);

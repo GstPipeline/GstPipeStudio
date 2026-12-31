@@ -14,10 +14,11 @@ namespace gps::doc {
 
 // The pipeline description alone, as GStreamer's parser takes it; "" when
 // nothing is left. Text without the command's name is a description already,
-// unless its quotes are a shell's ('video/x-raw,width=640', \( ).
+// unless its quotes are a shell's ('video/x-raw,width=640', \( ), or it is the
+// code of a program that holds one (doc.codetext).
 std::string NormalizeLaunch(const std::string& text);
-// True for a gst-launch command or a pipeline description, false for a .conf
-// file or any other text.
+// True for a gst-launch command, a pipeline description and code that holds
+// one, false for a .conf file or any other text.
 bool LooksLikeLaunch(const std::string& text);
 
 }  // namespace gps::doc

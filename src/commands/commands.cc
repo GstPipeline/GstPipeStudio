@@ -113,8 +113,9 @@ CommandText TextOf(Command command) {
       return {"&AI Activity", "",
               "What AI helpers did on this computer, the newest first"};
     case Command::kImport:
-      return {"New from &gst-launch…", "Ctrl+Shift+I",
-              "Draws the pipeline of a gst-launch-1.0 command"};
+      return {"New from &gst-launch or Code…", "Ctrl+Shift+I",
+              "Draws the pipeline of a gst-launch-1.0 command, or the one your "
+              "Python or C++ code holds"};
     case Command::kExport:
       return {"&Export to Your Program…", "Ctrl+E",
               "Writes the pipeline as Python or C++, or makes a library"};
@@ -155,8 +156,8 @@ CommandText TextOf(Command command) {
               "or in another tab"};
     case Command::kPaste:
       return {"&Paste", "Ctrl+V",
-              "Copied elements, or a gst-launch command or a link: that opens "
-              "in a tab of its own"};
+              "Copied elements; or a gst-launch command, code or a link: that "
+              "opens in a tab of its own"};
     case Command::kDuplicate:
       return {"D&uplicate", "Ctrl+D",
               "The same once more, not linked to the rest"};

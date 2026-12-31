@@ -50,7 +50,8 @@ class FileFlow {
   bool Open(const std::string& path);  // false: it could not be, and is told
   void OpenCopy(const std::string& path);  // as one that is in no file
   bool Import();  // false: nothing was asked for (cancelled)
-  // What Import takes, without the question: a gst-launch command or a link.
+  // What Import takes, without the question: a gst-launch command, code that
+  // holds a pipeline, or a link.
   static bool Takes(const std::string& text);
   // Text it cannot take is shown again with the reason, to be mended.
   bool ImportText(const std::string& text);

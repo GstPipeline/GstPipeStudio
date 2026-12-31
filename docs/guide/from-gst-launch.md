@@ -1,4 +1,4 @@
-# Bring a gst-launch command
+# Bring a gst-launch command, or your code
 
 Most pipelines on the web are written as a `gst-launch-1.0` command, like this one. Paste it, and you see it as boxes.
 
@@ -6,7 +6,7 @@ Most pipelines on the web are written as a `gst-launch-1.0` command, like this o
 gst-launch-1.0 v4l2src ! videoconvert ! autovideosink
 ```
 
-Copy it and press **Ctrl+V** in the window, or use **File > New from gst-launch**. The whole command may be copied,
+Copy it and press **Ctrl+V** in the window, or use **File > New from gst-launch or Code**. The whole command may be copied,
 with its `\` at the line ends and the name in front.
 
 In a terminal:
@@ -17,6 +17,23 @@ gps-import --output webcam.conf "v4l2src ! videoconvert ! autovideosink"
 
 No GStreamer at hand? The [viewer](https://gstpipeline.github.io/GstPipeStudio/view/) on the website draws a command in
 your browser. What you type stays there.
+
+## Your Python or C++ code
+
+A program that hands its pipeline to `parse_launch` holds it as a string. Copy those lines, or the whole file, and press **Ctrl+V**; or drop
+the file on the window. The string is put together as your program does it, over several lines and with the comments left out.
+
+```python
+PIPELINE = """
+    nvurisrcbin uri=file:///videos/road.mp4
+    ! mux.sink_0 nvstreammux name=mux batch-size=1 width=1280 height=720
+    ! nvinfer config-file-path=detector.txt ! nvdsosd ! nvvideoconvert ! ximagesink
+"""
+```
+
+Where your program puts a value in while it runs, its name stays: `location={path}` or `sensor-id=%d`. Write a value there. In a terminal:
+`gps-import --output road.conf "$(cat road.py)"`. A pipeline that is put together element by element, with `ElementFactory.make`, cannot
+be read from code.
 
 A file and no command? Drop the file on the window. A video becomes an element that opens it, a pipeline opens in its tab, and on a box the
 file becomes the one its setting names.
@@ -42,8 +59,8 @@ also gives the line GStreamer needs to find [elements of your own](own-element.m
 ## Show it to someone
 
 **File > Copy a Link to It** makes a web address that draws the pipeline in any browser. The pipeline is in the address itself: nothing is
-sent, and passwords are left out. Whoever has GstPipeStudio opens it with **File > New from gst-launch**, pasting the link in place of a
-command. **File > Save as Picture** draws it into a file. In a terminal: `gps-edit share webcam.conf` and `gps-edit picture webcam.conf webcam.svg`.
+sent, and passwords are left out. Whoever has GstPipeStudio opens it with **File > New from gst-launch or Code**, pasting the link in
+place of a command. **File > Save as Picture** draws it into a file. In a terminal: `gps-edit share webcam.conf` and `gps-edit picture webcam.conf webcam.svg`.
 
 ## Reading a command
 
