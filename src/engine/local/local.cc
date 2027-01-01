@@ -27,6 +27,7 @@
 #include "engine/metadata/metadata.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
+#include "engine/shape/shape.h"
 #include "engine/silence/silence.h"
 #include "engine/unset/unset.h"
 #include "engine/verdict/verdict.h"
@@ -838,6 +839,8 @@ Report LocalEngine::Validate(const model::Plan& plan,
         std::ranges::move(Undecodable(plan, r.pads),
                           std::back_inserter(r.diagnostics));
         std::ranges::move(OutOfReach(plan, r.pads),
+                          std::back_inserter(r.diagnostics));
+        std::ranges::move(OutOfShape(plan, r.pads),
                           std::back_inserter(r.diagnostics));
       } else if (auto why = WhyItFailed(plan, r.error_element, r.pads)) {
         r.diagnostics.push_back(*std::move(why));  // with what mends it

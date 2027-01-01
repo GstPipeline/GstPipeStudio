@@ -146,6 +146,27 @@ def elements():
     check(code == 0 and any(m.startswith("Put nvstreammux behind ") for m in made), f"not mended: {said[-500:]}")
     check(not any(m.startswith("Set batch-size") for m in made), f"put in without what it needs: {made}")
 
+    print("-- an upright picture, pulled wide without a word: told, and one setting puts black beside it instead")
+    raw = os.path.join(TMP, "upright.raw")
+    path = imported("upright", "videotestsrc num-buffers=3 pattern=white ! video/x-raw,format=I420,width=360,height=640 ! nvvideoconvert ! "
+                    f"{MUX} batch-size=1 ! nvvideoconvert ! video/x-raw,format=I420 ! filesink location={raw}")
+
+    def edges():
+        """How bright the left edge and the middle of the first picture are."""
+        played("upright", path)
+        with open(raw, "rb") as f:
+            row = f.read(640 * 241)[-640:]
+        return row[4] > 200, row[320] > 200
+    _, answer, said = tool("gps-check", path)
+    told = [(d["element"], s["property"], s["value"]) for d in answer["diagnostics"] for s in d.get("settings", [])]
+    check("360×640 pictures to 640×480" in said, f"not told: {answer['diagnostics']}")
+    check_eq(edges(), (True, True), "nvstreammux fills its picture")
+    code, answer, _ = tool("gps-edit", "edit", path, json.dumps(
+        [{"op": "set_property", "element": element, "property": name, "value": value} for element, name, value in told]))
+    check_eq((code, len(told)), (0, 1), f"what is said can be set: {answer}")
+    check("pictures to 640×480" not in tool("gps-check", path)[2], "told once more")
+    check_eq(edges(), (False, True), "enable-padding keeps the shape")
+
     print("-- a model whose file is not there: named, by a check and by a run, where DeepStream says NVDSINFER_CONFIG_FAILED")
     config = os.path.join(TMP, "detector.txt")
     with open(config, "w") as f:
