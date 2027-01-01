@@ -11,6 +11,8 @@
 #ifndef GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 #define GPS_ENGINE_DEEPSTREAM_DEEPSTREAM_H_
 
+#include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -71,6 +73,11 @@ std::optional<CameraDesk> CameraDeskOf(const model::Plan& plan);
 // play on. They do that in GLib's main loop, and what is behind them does not
 // hear of an end that is sent to them. (Measured with 6.4.)
 std::vector<std::string> AskingAgain(const model::Plan& plan);
+
+// The network cameras in an element, by their numbers there: the address of
+// each as others may read it, without who one is to the camera.
+std::map<std::int64_t, std::string> NetworkCamerasOf(
+    const model::Plan::Element& element);
 
 // The plan to look at while the program that plays it runs, and has its port.
 model::Plan WithFreeDoor(model::Plan plan);

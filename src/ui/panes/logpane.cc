@@ -84,11 +84,13 @@ void LogPane::Append(const std::string& line) {
 void LogPane::Finished(const engine::RunResult& result) {
   char seconds[32];
   std::snprintf(seconds, sizeof seconds, " after %.1f s", result.ms / 1000);
-  std::string line = "— " + EndText(result.end) + seconds;
+  std::string line = EndText(result.end) + seconds;
   if (!result.element.empty()) line += " · " + result.element;
   if (!result.message.empty()) line += ": " + result.message;
-  Append(line);
+  Say(line);
 }
+
+void LogPane::Say(const std::string& sentence) { Append("— " + sentence); }
 
 std::string LogPane::text() const { return text_->toPlainText().toStdString(); }
 

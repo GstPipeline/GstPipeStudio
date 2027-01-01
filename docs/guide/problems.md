@@ -14,7 +14,7 @@ camera or a connection. From then on it is checked like your own.
 |---|---|---|
 | *… is not installed* | The element is in a package this computer does not have. | The message names the package; **Copy the Command** gives the line for the terminal. |
 | *… gives I420, but … takes only RGB* | The two sides of a link have no format in common. | The button beside it puts in what is missing, `gps-edit fix pipeline.conf` does the same in a terminal: `videoconvert` for colours, `videoscale` for sizes, `audioconvert ! audioresample` for sound. |
-| *Nothing came from …* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. |
+| *Nothing came from …*, and while it plays *Nothing has come from … for 6 seconds* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. A network camera can [come back to its place](deepstream.md#when-a-camera-goes). |
 | *… took pictures in but let none out* | An element keeps everything it gets: a closed `valve`, a model that never answers. | Look at its properties, then at the log. |
 | *It failed, and does not say why* | The element that broke the stream gave no reason. GStreamer alone would say *Internal data stream error*, and blame the source. | Look at what came to it, which the message tells, then at the log. |
 | *… cannot take a batch off the graphics card* | DeepStream moves the pictures of all cameras together, and the way out of the card takes one. | The button beside it puts `nvmultistreamtiler` there, for one picture of all. `nvstreamdemux` gives each camera its own. |

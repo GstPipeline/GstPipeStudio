@@ -17,6 +17,7 @@
 #include "doc/answer/answer.h"
 #include "doc/planning/planning.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "gst/base/init.h"
@@ -86,15 +87,26 @@ int ExitCode(const engine::RunResult& result) {
 }
 
 struct Logged : engine::RunObserver {
-  explicit Logged(os::JsonOut& out) : out(out) {}
+  Logged(os::JsonOut& out, model::Plan plan)
+      : out(out), explainer(std::move(plan)) {}
   os::JsonOut& out;
+  engine::Explainer explainer;
   bool told = false;
   void Log(const std::string& line) override {
     os::StillEnding();
     out.Log(line);
   }
-  // A person who waits for a picture that never comes hears why, once.
+  // Which camera is gone, and that it is back; and a person who waits for a
+  // picture that never comes hears why, once.
   void Sample(const engine::MetricsSample& sample) override {
+    explainer.Add(sample);
+    for (const std::string& news : explainer.News()) {
+      if (out.ForPerson()) {
+        out.Line(news);
+      } else {
+        out.Log(news);
+      }
+    }
     if (told || !out.ForPerson() || sample.silence.message.empty()) return;
     told = true;
     out.Line(sample.silence.message);
@@ -150,7 +162,8 @@ int main(int argc, char** argv) {
     out.Line("Running " + path + ". Ctrl+C ends it.");
   }
   engine::RunHandle handle =
-      engine.Run(plan, values, options, std::make_shared<Logged>(out));
+      engine.Run(plan, values, options,
+                 std::make_shared<Logged>(out, model::With(plan, values)));
   bool told = !out.ForPerson();
   const engine::RunResult result = handle.WaitUntil(
       [&] {

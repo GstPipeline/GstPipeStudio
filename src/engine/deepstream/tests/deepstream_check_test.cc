@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MIT
 #include <unistd.h>
 
+#include <cstdint>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -417,6 +419,18 @@ int main() {
   found = CheckDeepStream(wrong);
   GPS_CHECK(found.size() == 1 && found[0].is_error &&
             Contains(found[0].message, "was not found"));
+
+  std::puts("-- a network camera by its number, without who one is there");
+  const Plan::Element listed{
+      "cams",
+      "nvmultiurisrcbin",
+      {{"uri-list", "file:///a.mp4,rtsp://ana:geheim@lobby/live,rtsp://door"}},
+      {}};
+  const std::map<std::int64_t, std::string> named{{1, "rtsp://lobby/live"},
+                                                  {2, "rtsp://door"}};
+  GPS_CHECK(gps::engine::NetworkCamerasOf(listed) == named);
+  const Plan::Element other{"r", "rtspsrc", {{"location", "rtsp://a"}}, {}};
+  GPS_CHECK(gps::engine::NetworkCamerasOf(other).empty());
 
   std::puts("-- a batch of cameras changed as it is crashes at the end");
   Plan ends;

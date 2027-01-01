@@ -105,7 +105,7 @@ class RunFlow : public QObject {
   void Tell(const std::optional<engine::Explanation>& explanation);
   void ShowNumbers();
   void Finished(const engine::RunResult& result);
-  void MarkBoxes();  // the slowest, those with a problem
+  void MarkBoxes();  // the one explained, those with a problem
 
   doc::Session& session_;
   engine::Engine& engine_;

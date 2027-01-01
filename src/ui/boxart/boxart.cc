@@ -79,11 +79,14 @@ int RowsOf(const BoxFace& face) {
       srcs, static_cast<std::ptrdiff_t>(face.pads.size()) - srcs));
 }
 
+QColor ColorOf(const Mark& mark) {
+  return mark.is_error ? qtui::Current().error : qtui::Current().warning;
+}
+
 QColor EdgeOf(const BoxFace& face) {
   const qtui::Colors& c = qtui::Current();
   if (face.chosen) return c.accent;
-  if (face.mark == Mark::kSlowest) return c.warning;
-  return face.mark == Mark::kProblem ? c.error : c.outline;
+  return face.mark.words.empty() ? c.outline : ColorOf(face.mark);
 }
 
 void Write(QPainter& p, const QFont& font, const QColor& color, QPointF left,
@@ -157,8 +160,8 @@ void DrawPace(QPainter& p, const BoxFace& face, const QRectF& line) {
   const qtui::Colors& c = qtui::Current();
   const QFont font = SmallFont();
   const double y = line.top() + 12.5;
-  const bool slow = face.mark == Mark::kSlowest;
-  Write(p, font, slow ? c.warning : c.text, QPointF(line.left() + kSide, y),
+  const bool warns = !face.mark.words.empty() && !face.mark.is_error;
+  Write(p, font, warns ? c.warning : c.text, QPointF(line.left() + kSide, y),
         Q(face.pace->works));
   Write(p, font, c.muted,
         QPointF(line.right() - kSide - Wide(font, face.pace->rate), y),
@@ -170,7 +173,7 @@ void DrawPace(QPainter& p, const BoxFace& face, const QRectF& line) {
   p.drawRoundedRect(bar, kBar / 2, kBar / 2);
   if (face.pace->share < 0) return;
   bar.setWidth(std::max(bar.width() * std::min(face.pace->share, 1.0), kBar));
-  p.setBrush(slow ? c.warning : c.live);
+  p.setBrush(warns ? c.warning : c.live);
   p.drawRoundedRect(bar, kBar / 2, kBar / 2);
 }
 
@@ -182,13 +185,8 @@ void DrawFound(QPainter& p, const BoxFace& face, const QRectF& line) {
                                        line.width() - (2 * kSide)));
 }
 
-QString WordOf(Mark mark) {
-  return mark == Mark::kSlowest ? "slowest" : "problem";
-}
-
-QRectF PillOf(Mark mark, const QFont& font) {
-  const double wide = QFontMetricsF(font).horizontalAdvance(WordOf(mark));
-  return {kSide, -kPill * 0.6, wide + 16, kPill};
+QRectF PillOf(const Mark& mark, const QFont& font) {
+  return {kSide, -kPill * 0.6, Wide(font, mark.words) + 16, kPill};
 }
 
 QFont PillFont() {
@@ -197,15 +195,15 @@ QFont PillFont() {
   return font;
 }
 
-void DrawPill(QPainter& p, Mark mark) {
-  const qtui::Colors& c = qtui::Current();
+void DrawPill(QPainter& p, const Mark& mark) {
   const QRectF pill = PillOf(mark, PillFont());
   p.setPen(Qt::NoPen);
-  p.setBrush(mark == Mark::kSlowest ? c.warning : c.error);
+  p.setBrush(ColorOf(mark));
   p.drawRoundedRect(pill, kPill / 2, kPill / 2);
   p.setFont(PillFont());
-  p.setPen(c.panel);  // the ground of the box: read on both, in both schemes
-  p.drawText(pill, Qt::AlignCenter, WordOf(mark));
+  // The ground of the box: read on both, in both schemes.
+  p.setPen(qtui::Current().panel);
+  p.drawText(pill, Qt::AlignCenter, Q(mark.words));
 }
 
 }  // namespace
@@ -257,7 +255,7 @@ BoxShape ShapeOf(const BoxFace& face) {
   // The dots, the edge's own width and the shadow; a "+"; a word on the edge.
   shape.reach = QRectF(QPointF(0, 0), shape.size)
                     .adjusted(-7, -3, plus ? kPlusAway + kPlus + 2 : 7, 5);
-  if (face.mark != Mark::kNone) {
+  if (!face.mark.words.empty()) {
     shape.reach |= PillOf(face.mark, PillFont()).adjusted(-1, -1, 1, 1);
   }
   return shape;
@@ -274,7 +272,7 @@ void DrawBox(QPainter& p, const BoxFace& face, const BoxShape& shape) {
   p.setBrush(QColor(0, 0, 0, qtui::IsDark() ? kShadowDark : kShadowLight));
   p.drawRoundedRect(box.adjusted(0, 1, 0, 2), kRound, kRound);
 
-  const bool strong = face.chosen || face.mark != Mark::kNone;
+  const bool strong = face.chosen || !face.mark.words.empty();
   const double half = strong ? 1 : 0.5;  // the line lies inside the box
   p.setPen(QPen(EdgeOf(face), 2 * half));
   p.setBrush(c.panel);
@@ -293,7 +291,7 @@ void DrawBox(QPainter& p, const BoxFace& face, const BoxShape& shape) {
   if (face.pace) DrawPace(p, face, shape.pace);
   if (!shape.found.isEmpty()) DrawFound(p, face, shape.found);
   DrawPads(p, face, shape);
-  if (face.mark != Mark::kNone) DrawPill(p, face.mark);
+  if (!face.mark.words.empty()) DrawPill(p, face.mark);
 }
 
 }  // namespace gps::ui

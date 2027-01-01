@@ -1,7 +1,7 @@
 // boxart.h – how a box of a pipeline looks.
 // Secret: its measures (as wide as its words, in steps, so that boxes below one
 // another often have one width), what is written where, and how it says that it
-// is chosen, how fast it works, that it is the slowest or has a problem.
+// is chosen, how fast it works, or what is the matter with it.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_BOXART_BOXART_H_
 #define GPS_UI_BOXART_BOXART_H_
@@ -32,7 +32,12 @@ struct PadFace {
   bool plus = false;  // a "+" beside it: choose what comes next
 };
 
-enum class Mark { kNone, kSlowest, kProblem };
+// A word or two on its edge, which has the same colour.
+struct Mark {
+  std::string words;  // empty: none
+  bool is_error = false;
+  bool operator==(const Mark&) const = default;
+};
 
 struct BoxFace {
   std::string name;
@@ -41,7 +46,7 @@ struct BoxFace {
   bool nvidia = false;
   std::vector<PadFace> pads = {};
   std::optional<doc::Pace> pace = {};  // a line more, while it runs
-  Mark mark = Mark::kNone;
+  Mark mark = {};
   bool chosen = false;
 };
 

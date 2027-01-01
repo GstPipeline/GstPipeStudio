@@ -41,7 +41,6 @@
 #include "qtui/theme/tests/shoot.h"
 #include "qtui/theme/theme.h"
 #include "testing/check.h"
-#include "ui/boxart/boxart.h"
 #include "ui/drawing/drawing.h"
 
 namespace model = gps::model;
@@ -436,8 +435,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(HeightOf(canvas, "v") > high &&
             HeightOf(canvas, "k") == HeightOf(canvas, "v") &&
             canvas.selection() == Selection("q"));
-  canvas.ShowMarks(
-      {{"t", gps::ui::Mark::kSlowest}, {"k", gps::ui::Mark::kProblem}});
+  canvas.ShowMarks({{"t", {"camera gone", false}}, {"k", {"problem", true}}});
   canvas.Flow(true);
   Shoot(canvas, "canvas-running");
   canvas.Flow(false);

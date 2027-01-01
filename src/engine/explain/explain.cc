@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/deepstream/deepstream.h"
 #include "engine/policy/policy.h"
 #include "model/capswords/capswords.h"
 #include "model/meter/meter.h"
@@ -90,8 +91,19 @@ std::string Figure(double value) {
   return tenths % 10 ? whole + "." + std::to_string(tenths % 10) : whole;
 }
 
-std::string Seconds(double ms) {
-  return std::to_string(std::llround(ms / 1000)) + " seconds";
+// "6 seconds", "4 minutes", "3 hours"
+std::string Lasting(double ms) {
+  constexpr double kMinute = 60'000, kHour = 60 * kMinute;
+  const auto in = [ms](double unit) {
+    return std::to_string(std::llround(ms / unit));
+  };
+  return ms < 2 * kMinute ? in(1000) + " seconds"
+         : ms < 2 * kHour ? in(kMinute) + " minutes"
+                          : in(kHour) + " hours";
+}
+
+std::string NothingFrom(const std::string& who, double ms) {
+  return "Nothing has come from " + who + " for " + Lasting(ms);
 }
 
 std::string Percent(double part) {
@@ -427,6 +439,7 @@ Explanation Limited(const model::Plan& plan, const Look& look,
 
   Explanation said;
   said.element = slowest;
+  said.mark = "slowest";
   const std::string queue = look.QueueBefore(load.elements.front());
   const bool loses = !queue.empty() && Look::Loses(look.of(queue));
   const std::string late = look.LateAt();
@@ -482,9 +495,80 @@ bool IsSource(const model::Plan& plan, const std::string& element) {
       plan.links, [&](const auto& l) { return l.sink.element == element; });
 }
 
+// Whether a picture of the source's camera came since the sample before. A
+// source that tells them not apart has one, or cannot be read: then no camera
+// of it is said to be gone.
+bool Gave(const MetricsSample& sample, const std::string& source,
+          std::int64_t camera) {
+  const auto m =
+      std::ranges::find(sample.elements, source, &ElementMetrics::element);
+  if (m == sample.elements.end()) return false;
+  if (m->cameras.empty()) return m->output_buffers > 0;
+  return std::ranges::any_of(m->cameras, [&](const model::FromCamera& from) {
+    return from.camera == camera && from.pictures > 0;
+  });
+}
+
 }  // namespace
 
-Explainer::Explainer(model::Plan plan) : plan_(std::move(plan)) {}
+Explainer::Explainer(model::Plan plan) : plan_(std::move(plan)) {
+  for (const model::Plan::Element& e : plan_.elements) {
+    for (const auto& [number, address] : NetworkCamerasOf(e)) {
+      cameras_.push_back({e.name, number, address, {}});
+    }
+  }
+}
+
+bool Explainer::HoldsCameras(const std::string& element) const {
+  return std::ranges::find(cameras_, element, &Camera::element) !=
+         cameras_.end();
+}
+
+void Explainer::Hear(Giver& giver, bool gave, const std::string& element,
+                     const std::string& who) {
+  const double now = last_sample_ms_;
+  double& since = giver.silent_since_ms;
+  if (!gave) {
+    if (giver.last_ms >= 0 && since < 0 && now - giver.last_ms >= kSilentMs) {
+      since = giver.last_ms;
+    }
+    return;
+  }
+  if (since >= 0) {
+    const double gap = now - since;
+    incidents_.push_back(
+        {element, since, gap, true,
+         who + " gave nothing for " + Lasting(gap) +
+             (giver.gave ? " and came back." : " and then came.")});
+    since = -1;
+  }
+  giver.last_ms = now;
+  giver.gave = true;
+}
+
+void Explainer::HearCameras(const MetricsSample& sample) {
+  const auto gave = [&](const Camera& c) {
+    return Gave(sample, c.element, c.number);
+  };
+  // Before the first picture of any of them a model may still be loading.
+  if (std::ranges::none_of(cameras_, [&](const Camera& c) {
+        return c.giver.last_ms >= 0 || gave(c);
+      })) {
+    return;
+  }
+  for (Camera& c : cameras_) {
+    if (c.giver.last_ms < 0) c.giver.last_ms = sample.elapsed_ms;
+    const bool was_silent = c.giver.silent_since_ms >= 0;
+    Hear(c.giver, gave(c), c.element, c.address);
+    const double since = c.giver.silent_since_ms;
+    if (was_silent && since < 0) news_.push_back(incidents_.back().what);
+    if (!was_silent && since >= 0) {
+      news_.push_back(NothingFrom(c.address, sample.elapsed_ms - since) + ".");
+    }
+  }
+}
+
+std::vector<std::string> Explainer::News() { return std::exchange(news_, {}); }
 
 void Explainer::Add(const MetricsSample& sample) {
   last_sample_ms_ = sample.elapsed_ms;
@@ -496,22 +580,14 @@ void Explainer::Add(const MetricsSample& sample) {
     if (m.input_buffers && seen.first_in_ms < 0) {
       seen.first_in_ms = sample.elapsed_ms;
     }
-    if (m.output_buffers) {
-      if (seen.silent_since_ms >= 0) {
-        const double gap = sample.elapsed_ms - seen.silent_since_ms;
-        incidents_.push_back({m.element, seen.silent_since_ms, gap, true,
-                              m.element + " gave nothing for " + Seconds(gap) +
-                                  " and came back."});
-        seen.silent_since_ms = -1;
-      }
-      seen.last_out_ms = sample.elapsed_ms;
-    } else if (live_seen_ && IsSource(plan_, m.element) &&
-               seen.last_out_ms >= 0 && seen.silent_since_ms < 0 &&
-               sample.elapsed_ms - seen.last_out_ms >= kSilentMs) {
-      seen.silent_since_ms = seen.last_out_ms;
+    const bool gave = m.output_buffers > 0;
+    if (gave || (live_seen_ && IsSource(plan_, m.element) &&
+                 !HoldsCameras(m.element))) {
+      Hear(seen.out, gave, m.element, m.element);
     }
-    if (m.input_buffers || m.output_buffers) moved_ms_ = sample.elapsed_ms;
+    if (m.input_buffers || gave) moved_ms_ = sample.elapsed_ms;
   }
+  HearCameras(sample);
   kept_.push_back(sample);
   while (kept_.size() > 1 &&
          kept_.back().elapsed_ms - kept_.front().elapsed_ms >= kWindowMs) {
@@ -520,26 +596,65 @@ void Explainer::Add(const MetricsSample& sample) {
   }
 }
 
+std::optional<Explanation> Explainer::GoneCameras() const {
+  constexpr std::size_t kNamed = 3;
+  Explanation said;
+  said.kind = Explanation::Kind::kTrouble;
+  std::size_t gone = 0;
+  std::size_t here = 0;  // of one element
+  for (const Camera& c : cameras_) {
+    if (c.giver.silent_since_ms < 0) continue;
+    if (gone == 0 || c.element == said.element) ++here;
+    if (++gone > kNamed) continue;
+    const double ms = last_sample_ms_ - c.giver.silent_since_ms;
+    if (gone == 1) {
+      said.element = c.element;
+      said.what = NothingFrom(c.address, ms);
+    } else {
+      said.what += ", from " + c.address + " for " + Lasting(ms);
+    }
+  }
+  if (gone == 0) return std::nullopt;
+  if (gone > kNamed) {
+    said.what += ", nor from " + std::to_string(gone - kNamed) + " more";
+  }
+  said.what += ".";
+  said.mark =
+      here == 1 ? "camera gone" : std::to_string(here) + " cameras gone";
+  const std::size_t others = cameras_.size() - gone;
+  if (others == 1) said.what += " The other camera plays on.";
+  if (others > 1) {
+    said.what += " The other " + std::to_string(others) + " cameras play on.";
+  }
+  const std::vector<std::string> asking = AskingAgain(plan_);
+  if (std::ranges::find(asking, said.element) != asking.end()) {
+    said.help = "DeepStream asks it again, about once a minute.";
+  }
+  return said;
+}
+
 std::vector<Explanation> Explainer::AllNow() const {
   if (kept_.empty()) return {};
   const double now = kept_.back().elapsed_ms;
   const Look look(plan_, kept_, std::max(now - begin_ms_, 1.0));
   const auto trouble = [](const std::string& element, std::string what,
-                          std::string help) {
+                          std::string help, std::string mark) {
     return Explanation{Explanation::Kind::kTrouble,
                        element,
                        std::move(what),
                        std::move(help),
-                       {}};
+                       {},
+                       std::move(mark)};
   };
+  constexpr const char* kNothing = "gives nothing";
 
   // Nothing came since the run began, as a check would say it.
   if (const Silence& silence = kept_.back().silence; !silence.message.empty()) {
-    return {trouble(silence.element, silence.message, "")};
+    return {trouble(silence.element, silence.message, "", kNothing)};
   }
   // Nothing comes yet, or no longer.
   bool flows = false;
-  std::vector<Explanation> silent_sources;
+  std::vector<Explanation> findings;
   for (const std::string& name : look.Order()) {
     const auto it = seen_.find(name);
     if (it == seen_.end()) continue;
@@ -554,28 +669,28 @@ std::vector<Explanation> Explainer::AllNow() const {
       continue;
     }
     const bool source = !leads(false);
-    if (seen.last_out_ms < 0) {
+    if (seen.out.last_ms < 0) {
       const double since = source ? 0 : seen.first_in_ms;
       if (since >= 0 && now - since < kSilentMs) return {};
-    } else if (source && look.live() && now - seen.last_out_ms >= kSilentMs) {
-      silent_sources.push_back(
-          trouble(name,
-                  "Nothing has come from " + name + " for " +
-                      Seconds(now - seen.last_out_ms) + ".",
-                  ""));
+    } else if (const double ms = now - seen.out.last_ms;
+               source && look.live() && ms >= kSilentMs &&
+               !HoldsCameras(name)) {
+      findings.push_back(
+          trouble(name, NothingFrom(name, ms) + ".", "", kNothing));
     }
   }
-  if (!silent_sources.empty()) return silent_sources;
-  if (flows && now - moved_ms_ >= kSilentMs) {
+  const bool silent = !findings.empty();
+  if (auto gone = GoneCameras()) findings.push_back(*std::move(gone));
+  if (silent) return findings;
+  if (findings.empty() && flows && now - moved_ms_ >= kSilentMs) {
     return {trouble("",
-                    "Nothing has moved for " + Seconds(now - moved_ms_) + ".",
-                    "The log may say what it waits for.")};
+                    "Nothing has moved for " + Lasting(now - moved_ms_) + ".",
+                    "The log may say what it waits for.", "")};
   }
   if (!flows || now - begin_ms_ < kSureMs || now - moved_ms_ >= kStillMs) {
-    return {};
+    return findings;
   }
 
-  std::vector<Explanation> findings;
   std::set<std::string> explained_queues;
   bool explained_late = false;
   const std::vector<Load> loads = look.Loads();
@@ -597,7 +712,8 @@ std::vector<Explanation> Explainer::AllNow() const {
                     " of " + Figure(look.PerSecond(s.in)) +
                     " a second: what comes after it takes too few.",
                 "When that happens only at times, a longer queue helps: "
-                "raise its max-size-buffers."));
+                "raise its max-size-buffers.",
+                "throws some away"));
   }
   if (!explained_late) {
     std::vector<std::pair<double, std::string>> late_sinks;
@@ -613,7 +729,8 @@ std::vector<Explanation> Explainer::AllNow() const {
                   late + " leaves out " + Percent(part) +
                       " of the pictures: they come too late to be shown.",
                   "When every picture matters more than the right moment, set "
-                  "its sync to false.");
+                  "its sync to false.",
+                  "too late");
       said.remedy = SetProperty{late, "sync", "false"};
       findings.push_back(std::move(said));
     }
@@ -629,15 +746,19 @@ std::optional<Explanation> Explainer::Now() const {
 
 std::vector<Incident> Explainer::Incidents() const {
   std::vector<Incident> out = incidents_;
+  const auto still = [&](const Giver& giver, const std::string& element,
+                         const std::string& who) {
+    const double since = giver.silent_since_ms;
+    if (since < 0) return;
+    const double gap = last_sample_ms_ - since;
+    out.push_back({element, since, gap, false, NothingFrom(who, gap) + "."});
+  };
   for (const std::string& name : model::FlowOrder(plan_)) {
     if (!IsSource(plan_, name)) continue;
     const auto it = seen_.find(name);
-    if (it == seen_.end() || it->second.silent_since_ms < 0) continue;
-    const double gap = last_sample_ms_ - it->second.silent_since_ms;
-    out.push_back(
-        {name, it->second.silent_since_ms, gap, false,
-         "Nothing has come from " + name + " for " + Seconds(gap) + "."});
+    if (it != seen_.end()) still(it->second.out, name, name);
   }
+  for (const Camera& c : cameras_) still(c.giver, c.element, c.address);
   return out;
 }
 

@@ -209,13 +209,11 @@ void RunFlow::MarkBoxes() {
   const auto mark = [&](const std::string& element, Mark as) {
     if (element.empty()) return;
     const auto owner = owners.find(element);
-    marks[owner == owners.end() ? element : owner->second] = as;
+    marks[owner == owners.end() ? element : owner->second] = std::move(as);
   };
-  if (explanation_ && explanation_->kind != engine::Explanation::Kind::kFine) {
-    mark(explanation_->element, Mark::kSlowest);
-  }
+  if (explanation_) mark(explanation_->element, {explanation_->mark});
   for (const doc::Problem& problem : problems_) {
-    if (problem.is_error) mark(problem.element, Mark::kProblem);
+    if (problem.is_error) mark(problem.element, {"problem", true});
   }
   views_.canvas.ShowMarks(marks);
 }
@@ -396,7 +394,10 @@ void RunFlow::EndNow() {
 
 void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
-  if (explainer_) explainer_->Add(sample);
+  if (explainer_) {
+    explainer_->Add(sample);
+    for (const std::string& news : explainer_->News()) views_.log.Say(news);
+  }
   // Numbers that change more often cannot be read.
   if (shown_ms_ && sample.elapsed_ms - *shown_ms_ < kReadMs) return;
   shown_ms_ = sample.elapsed_ms;

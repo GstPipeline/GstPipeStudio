@@ -541,7 +541,10 @@ def comes_back():
         says("cmake", "--build", "build", cwd=folder)
         programs = {"python": Heard(sys.executable, "-c", PYTHON_YARD, cwd=os.path.join(folder, "python")),
                     "cpp": Heard("./yard", cwd=os.path.join(folder, "build"))}
-        engine = subprocess.Popen([os.path.join(BIN, "gps-run"), path], env=ENV, stdout=subprocess.PIPE, text=True, errors="replace")
+        log = os.path.join(TMP, "engine.txt")
+        with open(log, "w") as said:
+            engine = subprocess.Popen([os.path.join(BIN, "gps-run"), path], env=ENV, stdout=subprocess.PIPE, stderr=said, text=True,
+                                      errors="replace")
         for program in programs.values():
             program.next("started")
         time.sleep(7)  # a start is given 5 s
@@ -553,7 +556,7 @@ def comes_back():
         check(took < 2, f"it was told {took:.1f} s after the camera went")
         time.sleep(1)
         before = {name: program.shown() for name, program in programs.items()}
-        time.sleep(2)
+        time.sleep(2)  # back before DeepStream asks it the first time, 5 s after the last picture: it asks again much later
         for name, program in programs.items():
             other, lost = (now - then for now, then in zip(program.shown(), before[name]))
             check(other > 30 and lost < 5, f"{name}: while one is gone {other} pictures of the other, {lost} of its own")
@@ -571,6 +574,11 @@ def comes_back():
             print(f"   {name}: stopped in {took:.1f} s")
             check(took < 5, f"{name}: the stop took {took} s")
         check_eq(json.loads(engine.communicate(timeout=30)[0].strip().split("\n")[-1])["status"], "interrupted", "the engine's end")
+        with open(log, errors="replace") as said:
+            told = [line.strip() for line in said if "nothing" in line.lower()]
+        gone = f"rtsp://127.0.0.1:{ports[1]}/live"
+        check(len(told) == 2 and told[0] == f"Nothing has come from {gone} for 5 seconds." and
+              re.fullmatch(f"{re.escape(gone)} gave nothing for \\d+ seconds and came back.", told[1]), f"gps-run named the camera: {told}")
         for film in (f"{folder}/python/film.mp4", f"{folder}/build/film.mp4", f"{TMP}/engine.mp4"):
             opens(film)
     finally:

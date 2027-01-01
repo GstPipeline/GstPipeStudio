@@ -26,6 +26,7 @@ class LogPane : public QWidget {
 
   void Clear();  // a run starts
   void Append(const std::string& line);
+  void Say(const std::string& sentence);  // of ours, among GStreamer's lines
   void Finished(const engine::RunResult& result);
   std::string text() const;
 

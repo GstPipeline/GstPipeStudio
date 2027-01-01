@@ -84,7 +84,13 @@ DeepStream 6.4 crashes when the pipeline stops, and your program with it. Check 
 
 One network camera that goes ends the pipeline, and with it all the others. Set `rtsp-reconnect-interval=5` on `nvmultiurisrcbin`, or on each
 `nvurisrcbin`: the others play on, DeepStream asks the lost one again until it answers, and it comes back to its own place. Check says so,
-with a button. Your program hears of both:
+with a button.
+
+On the screen its last picture may stay, as if it still played. **Live**, `gps-run` and `gps-monitor` tell you which camera it is:
+
+> Nothing has come from rtsp://lobby/live for 6 seconds. The other 3 cameras play on.
+
+Your program hears of both, that it is gone and that it is back:
 
 ```python
 wall.on_camera(lambda camera, plays: print(camera, "is back" if plays else "is gone"))

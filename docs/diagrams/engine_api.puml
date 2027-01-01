@@ -52,6 +52,7 @@ class "engine::ElementMetrics" as C_0000586631436881922049
 class C_0000586631436881922049 {
 __
 +age_ms : double
++cameras : std::vector<model::FromCamera>
 +drop_rate_percent : double
 +element : std::string
 +found : std::vector<model::Tally>

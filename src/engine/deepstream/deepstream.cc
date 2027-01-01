@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "detector/nvinfer/nvinfer.h"
+#include "doc/privacy/privacy.h"
 #include "engine/api/api.h"
 #include "engine/metadata/metadata.h"
 #include "model/capswords/capswords.h"
@@ -182,20 +183,9 @@ bool AsksAgain(const model::Plan::Element& e) {
   return PositiveInt(Prop(e, kAsksAgain)) > 0;
 }
 
-int NetworkCamerasOf(const model::Plan::Element& e) {
-  if (e.factory != kDesk && e.factory != "nvurisrcbin") return 0;
-  int cameras = 0;
-  for (const char* key : {"uri", "uri-list"}) {
-    cameras += static_cast<int>(std::ranges::count_if(
-        UrisOf(e, key),
-        [](const std::string& uri) { return uri.starts_with("rtsp"); }));
-  }
-  return cameras;
-}
-
-int NetworkCamerasIn(const model::Plan& plan) {
-  int cameras = 0;
-  for (const auto& e : plan.elements) cameras += NetworkCamerasOf(e);
+std::size_t NetworkCamerasIn(const model::Plan& plan) {
+  std::size_t cameras = 0;
+  for (const auto& e : plan.elements) cameras += NetworkCamerasOf(e).size();
   return cameras;
 }
 
@@ -496,7 +486,8 @@ void CheckDoor(const model::Plan& plan, const model::Plan::Element& e,
 
 void CheckGoing(const model::Plan& plan, const model::Plan::Element& e,
                 std::vector<Diagnostic>& out) {
-  if (NetworkCamerasOf(e) == 0 || AsksAgain(e) || NetworkCamerasIn(plan) < 2) {
+  if (NetworkCamerasOf(e).empty() || AsksAgain(e) ||
+      NetworkCamerasIn(plan) < 2) {
     return;
   }
   Diagnostic d;
@@ -525,11 +516,11 @@ bool WaitsForItsFirst(const model::Plan::Element& e) {
 void CheckFirstPicture(const model::Plan& plan, const model::Plan::Element& e,
                        std::vector<Diagnostic>& out) {
   const auto way = Before(plan, e.name);
-  int shown = 0;
+  std::size_t shown = 0;
   for (const model::Plan::Element* before : way) {
-    shown += NetworkCamerasOf(*before);
+    shown += NetworkCamerasOf(*before).size();
   }
-  const int cameras = NetworkCamerasIn(plan);
+  const std::size_t cameras = NetworkCamerasIn(plan);
   const bool apart =
       std::ranges::find(way, std::string_view("nvstreamdemux"),
                         &model::Plan::Element::factory) != way.end();
@@ -709,6 +700,20 @@ std::vector<std::string> AskingAgain(const model::Plan& plan) {
   return names;
 }
 
+std::map<std::int64_t, std::string> NetworkCamerasOf(
+    const model::Plan::Element& element) {
+  std::map<std::int64_t, std::string> cameras;
+  if (element.factory != kDesk && element.factory != "nvurisrcbin") return {};
+  std::int64_t number = 0;
+  for (const char* key : {"uri", "uri-list"}) {
+    for (const std::string& uri : UrisOf(element, key)) {
+      if (uri.starts_with("rtsp")) cameras[number] = doc::WithoutSecrets(uri);
+      ++number;
+    }
+  }
+  return cameras;
+}
+
 model::Plan WithFreeDoor(model::Plan plan) {
   for (model::Plan::Element& e : plan.elements) {
     if (e.factory == kDesk) e.props["port"] = kFreeDoor;
@@ -825,7 +830,7 @@ std::optional<Diagnostic> WhyItFailed(const model::Plan& plan,
                                       const std::vector<PadReport>& pads,
                                       const std::string& address) {
   const model::Plan::Element* e = plan.Find(element);
-  if (e && address.starts_with("rtsp") && NetworkCamerasOf(*e) > 0) {
+  if (e && address.starts_with("rtsp") && !NetworkCamerasOf(*e).empty()) {
     Diagnostic gone{element, "",
                     "The camera " + address + " is gone. With " + kAsksAgain +
                         " " + kAskedAfter +

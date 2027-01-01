@@ -1429,6 +1429,65 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   engine.on_run = run;
 }
 
+// One of two network cameras goes while the other plays on: it is named, its
+// box is marked, and the log keeps it when it is back.
+void CameraGoes(gps::testing::FakeEngine& engine,
+                const Window::Folders& folders,
+                const std::function<gps::doc::Readiness()>& check,
+                Written& prompt) {
+  std::puts("-- a network camera goes: which one, and that it is back");
+  const auto run = engine.on_run;
+  engine.Knows("nvmultiurisrcbin", "<src", {"uri-list"});
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  Edits(w).AddFactory("nvmultiurisrcbin");
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).elements().size() == 1; }));
+  Edits(w).SetProperty("uri-list", "rtsp://hall/live,rtsp://lobby/live");
+  const std::string cams = Doc(w).elements().front().name;
+  GPS_CHECK(Settled(w));
+  double ms = 0;
+  std::shared_ptr<engine::RunObserver> watching;
+  const auto play = [&](double until, std::uint64_t lobby) {
+    engine::ElementMetrics src;
+    src.element = cams;
+    src.output_buffers = 8;
+    src.cameras = {{0, 8}, {1, lobby}};
+    for (; ms < until; ms += 250) {
+      watching->Sample(engine::MetricsSample{ms, {src}});
+    }
+  };
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    watching = observer;
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    return engine::RunHandle(std::move(control));
+  };
+  w.action(Command::kRun)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return watching != nullptr; }));
+  play(3000, 8);
+  play(9000, 0);
+  GPS_CHECK(QTest::qWaitFor([&] {
+    return std::ranges::any_of(w.findChildren<QLabel*>(), [](const QLabel* l) {
+      return l->text() ==
+             "Nothing has come from rtsp://lobby/live for 5 "
+             "seconds. The other camera plays on.";
+    });
+  }));
+  Shoot(w, "window-camera-gone");
+  play(12000, 8);
+  GPS_CHECK(QTest::qWaitFor([&] {
+    return Contains(w.document().log().text(),
+                    "— rtsp://lobby/live gave nothing for 6 seconds and came "
+                    "back.");
+  }));
+  w.action(Command::kStop)->trigger();
+  GPS_CHECK(Settled(w));
+  engine.on_run = run;
+}
+
 // The outputs a check saw are the ones shown, and a link from one that never
 // came can be taken away where that is said.
 void OutputsThatCome(gps::testing::FakeEngine& engine,
@@ -1983,6 +2042,7 @@ int main(int argc, char** argv) {
 
   RunMeanwhile(engine, {{library}, {}, elements, ""}, check, prompt);
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
+  CameraGoes(engine, {{library}, {}, elements, ""}, check, prompt);
   OutputsThatCome(engine, {{library}, {}, elements, ""}, check, prompt);
 
   NothingLost(engine, {{library}, {folder.path() + "/lost", ""}, elements, ""},

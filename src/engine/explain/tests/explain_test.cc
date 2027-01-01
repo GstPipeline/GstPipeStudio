@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/explain/explain.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -90,6 +91,26 @@ std::optional<Explanation> After(const Plan& plan, double seconds,
   return explainer.Now();
 }
 
+// Network cameras that play until `ms`, each with its pictures in a quarter of
+// a second.
+struct Cameras {
+  explicit Cameras(const Plan& plan) : explainer(plan) {}
+  void Until(double ms, const std::vector<std::uint64_t>& each) {
+    ElementMetrics cams = Source("cams", 0, true);
+    for (const std::uint64_t n : each) {
+      cams.cameras.push_back(
+          {static_cast<std::int64_t>(cams.cameras.size()), n});
+      cams.output_buffers = std::max(cams.output_buffers, n);
+    }
+    while (now < ms) {
+      now += 250;
+      explainer.Add({now, {cams, Sink("out", cams.output_buffers)}});
+    }
+  }
+  Explainer explainer;
+  double now = 0;
+};
+
 void Show(const std::optional<Explanation>& said) {
   std::printf("   %s | %s\n", said ? said->what.c_str() : "(nothing yet)",
               said ? said->help.c_str() : "");
@@ -99,7 +120,8 @@ bool Says(const std::optional<Explanation>& said, Kind kind,
           const std::string& element, const std::string& what) {
   Show(said);
   return said && said->kind == kind && said->element == element &&
-         said->what.find(what) != std::string::npos;
+         said->what.find(what) != std::string::npos &&
+         said->mark.empty() == element.empty();
 }
 
 }  // namespace
@@ -124,6 +146,7 @@ int main() {
                 Sink("out", 5)});
   GPS_CHECK(
       Says(said, Kind::kPace, "enc", "enc sets the pace: it needs 47 ms"));
+  GPS_CHECK_EQ(said->mark, std::string("slowest"));
   GPS_CHECK(said->what.find("so 21 a second") != std::string::npos);
   GPS_CHECK(said->remedy == gps::engine::Remedy(SetProperty{
                                 "enc", "speed-preset", "ultrafast"}));
@@ -259,6 +282,7 @@ int main() {
                {Source("src", 8, true), Queue("q", 8, 4, 0.5),
                 Works("infer", 1, 4, 2), Sink("out", 4)});
   GPS_CHECK(Says(said, Kind::kTrouble, "q", "q throws away 16 of 32 a second"));
+  GPS_CHECK_EQ(said->mark, std::string("throws some away"));
   ElementMetrics late = Sink("out", 8);
   late.qos_dropped = 2;
   late.qos_processed = 6;
@@ -266,6 +290,7 @@ int main() {
       After(encode, 5,
             {Source("src", 8), Works("conv", 2, 8), Works("enc", 3, 8), late});
   GPS_CHECK(Says(said, Kind::kTrouble, "out", "out leaves out 25 %"));
+  GPS_CHECK_EQ(said->mark, std::string("too late"));
   GPS_CHECK(said->remedy ==
             gps::engine::Remedy(SetProperty{"out", "sync", "false"}));
 
@@ -282,6 +307,7 @@ int main() {
   Explainer silent(camera);
   silent.Add({5250, nothing, {"cam", "Nothing came from cam in 5 s."}});
   GPS_CHECK(Says(silent.Now(), Kind::kTrouble, "cam", "Nothing came from cam"));
+  GPS_CHECK_EQ(silent.Now()->mark, std::string("gives nothing"));
 
   std::puts("-- it came and comes no longer");
   Explainer gone(camera);
@@ -392,6 +418,110 @@ int main() {
         incidents[0].element == "cam3" && incidents[0].recovered &&
         incidents[0].from_ms == 4000 && incidents[0].duration_ms == 6500 &&
         incidents[0].what == "cam3 gave nothing for 7 seconds and came back.");
+  }
+
+  std::puts("-- one network camera of several goes, and comes back");
+  {
+    using News = std::vector<std::string>;
+    Plan wall = Chain({"cams=nvmultiurisrcbin", "out=fakesink"});
+    wall.elements[0].props = {
+        {"uri-list",
+         "rtsp://hall/live,rtsp://ana:geheim@lobby/live,rtsp://door/live"},
+        {"rtsp-reconnect-interval", "5"}};
+    Cameras three(wall);
+    three.Until(20000, {0, 0, 0});  // a model is loading
+    GPS_CHECK(three.explainer.News().empty());
+    three.Until(23000, {8, 8, 8});
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kFine, "", "It keeps up."));
+    three.Until(27750, {8, 0, 8});
+    GPS_CHECK(three.explainer.News().empty());
+    three.Until(29000, {8, 0, 8});
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kTrouble, "cams",
+                   "Nothing has come from rtsp://lobby/live for 6 seconds. "
+                   "The other 2 cameras play on."));
+    GPS_CHECK_EQ(three.explainer.Now()->mark, std::string("camera gone"));
+    GPS_CHECK(three.explainer.Now()->help.find("asks it again") !=
+              std::string::npos);
+    GPS_CHECK(three.explainer.News() ==
+              News{"Nothing has come from rtsp://lobby/live for 5 seconds."});
+    GPS_CHECK(three.explainer.News().empty());  // told once
+    three.Until(33000, {8, 0, 0});
+    three.Until(200000, {8, 0, 0});
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kTrouble, "cams",
+                   "Nothing has come from rtsp://lobby/live for 3 minutes, "
+                   "from rtsp://door/live for 3 minutes. The other camera "
+                   "plays on."));
+    GPS_CHECK_EQ(three.explainer.Now()->mark, std::string("2 cameras gone"));
+    three.Until(201000, {8, 8, 8});
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kFine, "", "It keeps up."));
+    GPS_CHECK(
+        three.explainer.News() ==
+        (News{"Nothing has come from rtsp://door/live for 5 seconds.",
+              "rtsp://lobby/live gave nothing for 3 minutes and came back.",
+              "rtsp://door/live gave nothing for 3 minutes and came back."}));
+    const auto incidents = three.explainer.Incidents();
+    GPS_CHECK(incidents.size() == 2 && incidents[0].recovered &&
+              incidents[0].element == "cams" && incidents[0].from_ms == 23000);
+    three.Until(210000, {0, 0, 0});  // all of them: nothing plays on
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kTrouble, "cams",
+                   "from rtsp://hall/live for 9 seconds, from "
+                   "rtsp://lobby/live for 9 seconds, from rtsp://door/live "
+                   "for 9 seconds."));
+    GPS_CHECK_EQ(three.explainer.AllNow().size(), size_t(1));
+  }
+
+  std::puts("-- one is off from the start; a file that ends is not gone");
+  {
+    Plan mixed = Chain({"cams=nvmultiurisrcbin", "out=fakesink"});
+    mixed.elements[0].props = {
+        {"uri-list", "file:///a.mp4,rtsp://hall/live,rtsp://lobby/live"}};
+    Cameras three(mixed);
+    three.Until(3000, {8, 8});
+    three.Until(9000, {0, 8});
+    GPS_CHECK(Says(three.explainer.Now(), Kind::kTrouble, "cams",
+                   "Nothing has come from rtsp://lobby/live for 9 seconds. "
+                   "The other camera plays on."));
+    GPS_CHECK(three.explainer.Now()->help.empty());  // nobody asks it again
+    three.Until(10000, {0, 8, 8});
+    GPS_CHECK_EQ(three.explainer.News().back(),
+                 std::string("rtsp://lobby/live gave nothing for 9 seconds "
+                             "and then came."));
+  }
+
+  std::puts("-- a box for each camera; many at once; numbers nobody can read");
+  {
+    Plan boxes = Chain({"hall=nvurisrcbin", "mux=nvstreammux", "out=fakesink"});
+    boxes.elements.push_back(
+        {"lobby", "nvurisrcbin", {{"uri", "rtsp://lobby/live"}}, {}});
+    boxes.elements[0].props = {{"uri", "rtsp://hall/live"}};
+    boxes.links.push_back({{"lobby", "src", -1}, {"mux", "sink_1"}, "", {}});
+    Explainer two(boxes);
+    for (double ms = 250; ms <= 12000; ms += 250) {
+      two.Add({ms,
+               {Source("hall", 8, true), Source("lobby", ms < 3000 ? 8 : 0),
+                Works("mux", 1, 8), Sink("out", 8)}});
+    }
+    GPS_CHECK(Says(two.Now(), Kind::kTrouble, "lobby",
+                   "Nothing has come from rtsp://lobby/live for 9 seconds. "
+                   "The other camera plays on."));
+    GPS_CHECK_EQ(two.Incidents().size(), size_t(1));
+
+    Plan many = Chain({"cams=nvmultiurisrcbin", "out=fakesink"});
+    std::string& list = many.elements[0].props["uri-list"];
+    for (int i = 0; i < 9; ++i) {
+      list += "rtsp://10.0.0." + std::to_string(i) + ",";
+    }
+    Cameras nine(many);
+    nine.Until(3000, {8, 8, 8, 8, 8, 8, 8, 8, 8});
+    nine.Until(9000, {8, 8, 8, 8, 0, 0, 0, 0, 0});
+    GPS_CHECK(Says(nine.explainer.Now(), Kind::kTrouble, "cams",
+                   "from rtsp://10.0.0.6 for 6 seconds, nor from 2 more. The "
+                   "other 4 cameras play on."));
+    Explainer untold(many);
+    for (double ms = 250; ms <= 9000; ms += 250) {
+      untold.Add({ms, {Source("cams", 8, true), Sink("out", 8)}});
+    }
+    GPS_CHECK(Says(untold.Now(), Kind::kFine, "", "It keeps up."));
   }
   return gps::testing::Finish("explain_test");
 }

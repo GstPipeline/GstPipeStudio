@@ -388,7 +388,7 @@ void Drawing::ShowMarks(const Marks& marks) {
   for (Box* box : boxes_) {
     const auto it = marks.find(box->Name());
     BoxFace face = box->Face();
-    face.mark = it == marks.end() ? Mark::kNone : it->second;
+    face.mark = it == marks.end() ? Mark{} : it->second;
     if (face.mark != box->Face().mark) box->Become(face);
   }
 }
