@@ -44,11 +44,16 @@ docker info >/dev/null 2>&1 || stop 'Docker is not running, or this user may not
 IMAGE="gstpipestudio-$VARIANT"
 compgen -G "$DIR/build-deb/*.deb" >/dev/null ||
     stop 'There is no package in build-deb/. Make one with scripts/make_deb.sh, or put the one of the release there.'
-QUIET=(--quiet)
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "Making the image $IMAGE. This is needed once and takes some minutes." >&2; QUIET=()
+make_image() { docker build "$@" --build-arg BASE="$BASE" --tag "$IMAGE" --file "$DIR/docker/Dockerfile.runtime" "$DIR" >&2; }
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    (sleep 3 >/dev/null 2>&1; echo "Putting the new package into the image $IMAGE." >&2) & SAYS=$!
+    MADE=0; make_image --quiet || MADE=$?
+    kill "$SAYS" 2>/dev/null || true
+    [[ $MADE == 0 ]] || exit "$MADE"
+else
+    echo "Making the image $IMAGE. This is needed once and takes some minutes." >&2
+    make_image
 fi
-docker build "${QUIET[@]}" --build-arg BASE="$BASE" --tag "$IMAGE" --file "$DIR/docker/Dockerfile.runtime" "$DIR" >&2
 
 if [[ "$VARIANT" == deepstream ]] && ! docker run --rm "${GPU[@]}" --entrypoint true "$IMAGE" 2>/dev/null; then
     stop 'Docker cannot use the graphics card. Install the NVIDIA Container Toolkit:' \

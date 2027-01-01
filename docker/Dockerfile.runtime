@@ -1,6 +1,15 @@
 # GstPipeStudio, installed from the .deb in build-deb/ and ready to start (docker/run.sh makes this image and uses it).
 #   BASE=ubuntu:22.04 (default), ubuntu:24.04, or nvcr.io/nvidia/deepstream:<tag>
 ARG BASE=ubuntu:22.04
+
+# The package, and apart from it the names of what it asks for: another package that asks for the same needs no download.
+FROM ${BASE} AS package
+COPY build-deb/*.deb /packages/
+RUN DEB="/packages/GstPipeStudio-$(uname -m).deb" && \
+    { [ -f "$DEB" ] || { echo "Put this computer's package, ${DEB##*/}, into build-deb/." >&2; exit 1; }; } && \
+    mv "$DEB" /studio.deb && \
+    echo "$(dpkg-deb -f /studio.deb Depends), $(dpkg-deb -f /studio.deb Recommends)" | sed 's/([^)]*)//g; s/,/ /g' > /needs
+
 FROM ${BASE}
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -10,15 +19,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN ADD=/opt/nvidia/deepstream/deepstream/user_additional_install.sh; \
     if [ -f "$ADD" ]; then bash "$ADD" && rm -rf /var/lib/apt/lists/*; fi
 
-COPY build-deb/*.deb /packages/
-RUN DEB="/packages/GstPipeStudio-$(uname -m).deb" && \
-    { [ -f "$DEB" ] || { echo "Put this computer's package, ${DEB##*/}, into build-deb/." >&2; exit 1; }; } && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends "$DEB" ca-certificates \
-        gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav \
-        gstreamer1.0-tools gstreamer1.0-x gstreamer1.0-gl \
+# Besides, what a program of yours in Python needs, and what an address with https does.
+COPY --from=package /needs /packages/
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends $(cat /packages/needs) ca-certificates \
         python3-gi gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 && \
-    rm -rf /var/lib/apt/lists/* /packages
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=package /studio.deb /packages/
+RUN dpkg -i /packages/studio.deb && rm -rf /packages
 
 WORKDIR /work
 ENTRYPOINT ["gstpipestudio"]
