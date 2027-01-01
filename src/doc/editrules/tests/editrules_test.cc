@@ -333,6 +333,21 @@ void Behind() {
   Refused(behind("videotestsrc", "compositor", ""), "has no sink pad");
   Refused(behind("nosuch", "v1", ""), "nosuch");
   Refused(behind("queue", "none", ""), "no element named none");
+
+  std::puts("-- behind a pad that comes with the stream: in between, always");
+  Graph camera = With({"camera", "v1", "compositor", "fakesink"});
+  Editor of_camera(camera, g_engine);
+  Ok(of_camera.Connect({"camera", "", "compositor", ""}, ""));
+  GPS_CHECK(std::holds_alternative<Editor::Added>(
+      of_camera.AddAfter("identity", {}, "camera", "")));
+  GPS_CHECK_EQ(Links(camera), std::string("identity_0.src>compositor.sink_%u "
+                                          "camera.video_%u#0>identity_0.sink"));
+  Graph any = With({"decodebin", "compositor"});
+  Editor of_any(any, g_engine);
+  Ok(of_any.Connect({"decodebin", "", "compositor", ""}, ""));
+  GPS_CHECK(std::holds_alternative<Editor::Added>(
+      of_any.AddAfter("identity", {}, "decodebin", "")));
+  GPS_CHECK(testing::Contains(Links(any), "decodebin.src_%u#1>identity_0"));
 }
 
 void Removing() {
@@ -558,6 +573,9 @@ int main() {
   g_engine.Knows("tee", "sink|<src_%u?");
   g_engine.Knows("decodebin", "sink|<src_%u~");
   g_engine.Knows("wavparse", "sink|<src~");
+  g_engine.Knows("camera", "<video_%u~");
+  g_engine.known["camera"].pad_templates[0].structures = {
+      {"video/x-raw", {}, {}}};
   g_engine.Knows("demux", "sink|<audio_%u~|<video_%u~");
   g_engine.Knows("multi", "sink");
   g_engine.Knows("compositor", "sink_%u?|<src");

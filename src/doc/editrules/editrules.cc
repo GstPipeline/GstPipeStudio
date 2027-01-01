@@ -413,14 +413,36 @@ std::variant<Editor::Added, std::string> Editor::AddAfter(
     if (auto why = PutBetween(name, *named, before_caps)) return *why;
     return added;
   }
+  const auto only = LinkedSrc(graph_, element, "");
+  const bool one = pad.empty() && std::holds_alternative<SrcPadKey>(only);
+  if (one && IsWhatComesNext(std::get<SrcPadKey>(only), name)) {
+    if (auto why = PutBetween(name, std::get<SrcPadKey>(only), before_caps)) {
+      return *why;
+    }
+    return added;
+  }
   const Why why = Connect({element, pad, name, ""}, "");
   if (!why) return added;
-  const auto only = LinkedSrc(graph_, element, "");
-  if (!pad.empty() || !std::holds_alternative<SrcPadKey>(only)) return *why;
+  if (!one) return *why;
   if (auto between = PutBetween(name, std::get<SrcPadKey>(only), before_caps)) {
     return *between;
   }
   return added;
+}
+
+// A Sometimes pad comes when the stream holds one; nobody can ask for a second.
+// An element put behind it therefore goes into its link, not to a next pad that
+// may never be there. One that gives anything (decodebin's) is another matter:
+// its next pad may be the sound.
+bool Editor::IsWhatComesNext(const SrcPadKey& linked, const std::string& name) {
+  const Pads same = PadsOf(linked.element, true, linked.template_name);
+  if (same.empty() || same[0].presence != PadPresence::kSometimes ||
+      same[0].structures.empty()) {
+    return false;
+  }
+  const auto next = FreeSrc(linked.element, "", PadsOf(name, false, ""));
+  const auto* end = std::get_if<SrcEnd>(&next);
+  return end != nullptr && end->key.template_name == linked.template_name;
 }
 
 // The link out keeps the old one's place in the document: Request sink pads are

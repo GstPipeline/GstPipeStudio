@@ -121,6 +121,9 @@ class Editor {
   std::variant<model::SinkPadKey, std::string> FreeSink(
       const std::string& element, const std::string& pad, const Pads& others);
 
+  // Whether the element would go to a pad that only comes when the stream holds
+  // one more of what is linked already.
+  bool IsWhatComesNext(const model::SrcPadKey& linked, const std::string& name);
   Why PutBetween(const std::string& name, const model::SrcPadKey& behind,
                  bool before_caps);
 
