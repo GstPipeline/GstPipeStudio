@@ -51,21 +51,31 @@ EXAMPLES = [
 # The films of the first page: their address on YouTube, how long they are, and
 # what is seen. media/film-<name>.mp4 is a silent part, which plays by itself.
 FILMS = {
-    'cameras': ('', '0:51', 'Four cameras of one place. One of them is switched '
-                'off and all four pictures stop. GstPipeStudio says so before '
-                'it happens; after one click the other three play on.'),
-    'photos': ('', '0:58', 'Trucks on a motorway. Beside the picture a folder '
-               'fills with one photo of each truck, taken by a Python program '
-               'of fourteen lines.'),
-    'count': ('', '0:59', 'Cars cross a line on a motorway and the counter '
-              'stays at 0. In GstPipeStudio one click puts the missing tracker '
-              'in, and the same script counts one, two, three.'),
-    'hide': ('', '0:47', 'People on a crossing. Seven lines are typed in '
-             'GstPipeStudio, compiled and put behind the detector: everybody '
-             'it finds is a black box now.'),
-    'ai': ('', '0:40', 'A camera that hangs upside down, and a detector that '
-           'finds nobody. Claude Code looks at the picture, says what is '
-           'wrong, adds one element, and people and cars are found.'),
+    'cameras': (
+        'lczhXf8fwtM', '0:51',
+        'Four cameras of one place. One of them is switched off and all '
+        'four pictures stop. GstPipeStudio says so before it happens; '
+        'after one click the other three play on.'),
+    'photos': (
+        'n04Z9ibAQ9Q', '0:58',
+        'Trucks on a motorway. Beside the picture a folder fills with one '
+        'photo of each truck, taken by a Python program of fourteen '
+        'lines.'),
+    'count': (
+        'J_K3nzieYMQ', '0:59',
+        'Cars cross a line on a motorway and the counter stays at 0. In '
+        'GstPipeStudio one click puts the missing tracker in, and the '
+        'same script counts one, two, three.'),
+    'hide': (
+        '61lMRDwzuAw', '0:47',
+        'People on a crossing. Seven lines are typed in GstPipeStudio, '
+        'compiled and put behind the detector: everybody it finds is a '
+        'black box now.'),
+    'ai': (
+        '9aSesSr4RYA', '0:40',
+        'A camera that hangs upside down, and a detector that finds '
+        'nobody. Claude Code looks at the picture and adds one element, '
+        'and people and cars are found.'),
 }
 
 
