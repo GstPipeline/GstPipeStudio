@@ -73,19 +73,22 @@ int main() {
   GPS_CHECK_EQ(f.culprit, "bad");
   GPS_CHECK(!f.or_behind);
 
-  std::puts("-- behind a queue: the queue is heard");
+  // Who is heard is GStreamer's race: the queue, once it has all the camera
+  // gives, and the camera while it still gives. The culprit is the same.
+  const auto either = [&f] { return f.told == "q" || f.told == "camera"; };
+  std::puts("-- behind a queue: the queue is heard, or the source");
   f = Play(
-      "fakesrc num-buffers=9 ! queue name=q ! identity ! identity name=bad ! "
-      "fakesink sync=false");
-  GPS_CHECK_EQ(f.told, "q");
+      "fakesrc name=camera num-buffers=9 ! queue name=q ! identity ! identity "
+      "name=bad ! fakesink sync=false");
+  GPS_CHECK(either());
   GPS_CHECK_EQ(f.culprit, "bad");
 
   std::puts("-- in one branch, while another holds on to what it got");
   f = Play(
-      "fakesrc num-buffers=9 ! tee name=t t. ! queue ! valve drop=true ! "
-      "fakesink sync=false async=false t. ! queue name=q ! identity name=bad ! "
-      "fakesink sync=false");
-  GPS_CHECK_EQ(f.told, "q");
+      "fakesrc name=camera num-buffers=9 ! tee name=t t. ! queue ! valve "
+      "drop=true ! fakesink sync=false async=false t. ! queue name=q ! "
+      "identity name=bad ! fakesink sync=false");
+  GPS_CHECK(either());
   GPS_CHECK_EQ(f.culprit, "bad");
 
   std::puts("-- inside a bin, and behind one");

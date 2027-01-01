@@ -425,7 +425,13 @@ void NothingIsSent() {
   for (const auto& c : cases) {
     if (!Installed(c.sink)) continue;
     std::printf("   %s\n", c.sink);
-    const Played checked = Play(c.text);
+    Played checked = Play(c.text);
+    // On a busy computer GStreamer 1.20's rtpsink comes to no end in 4 of 100
+    // runs, as often without a stand-in: it may try again.
+    for (int more = 3; checked.end == "no end" && more > 0; --more) {
+      if (std::string(c.sink) != "rtpsink") break;
+      checked = Play(c.text);
+    }
     GPS_CHECK_EQ(checked.end, "eos");
     GPS_CHECK_EQ(checked.problems.size(), size_t{0});
     GPS_CHECK(!tcp.Heard() && !udp.Heard());
