@@ -35,8 +35,8 @@ constexpr std::int64_t kQueryTimeoutMs =
 enum class Asked { kGoOn, kEnd, kCutOff };  // of a worker, while it works
 
 struct Answer {
-  std::optional<wire::Frame>
-      frame;  // the result or error line; empty when the worker gave none
+  // The result or error line; empty when the worker gave none.
+  std::optional<wire::Frame> frame{};
   std::string failure;   // why there is no frame
   bool stopped = false;  // SIGTERM was sent, or it said its last words: this
                          // worker is ending, never ask it again
