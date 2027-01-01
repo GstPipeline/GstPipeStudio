@@ -40,6 +40,33 @@ def with_stand_ins(text):
     return re.sub(r"\n\[expose:camera\]\ntarget=[^\n]*\n", "\n", text)
 
 
+def films(t, folder):
+    """What the films use: every pipeline is read with nothing left hanging, and the page shows the element of the README."""
+    found = 0
+    for file in sorted(glob.glob(os.path.join(folder, "*"))):
+        name = os.path.basename(file)
+        with open(file) as f:
+            text = f.read()
+        if name.endswith(".conf"):
+            code, shown, _ = t.json("gps-edit", "show", file)
+        elif name.endswith(".gst") or "PIPELINE" in text:
+            out = t.path(name + ".conf")
+            t.json("gps-import", "--output", out, text)
+            code, shown, _ = t.json("gps-edit", "show", out)
+        else:
+            continue
+        found += 1
+        check_eq(code, 0, f"{name}: can be read")
+        graph = shown["graph"]
+        linked = {l[end] for l in graph["links"] for end in ("srcElement", "sinkElement")}
+        check_eq(linked, {e["name"] for e in graph["elements"]}, f"{name}: elements that are linked")
+    check_eq(found, 5, "pipelines of the films")
+    with open(os.path.join(folder, "README.md")) as f:
+        element = re.search(r"```python\n(.*?)```", f.read(), re.S)[1]
+    with open(os.path.join(folder, "../../site/parts/hide-people.txt")) as f:
+        check_eq(f.read(), element, "the element on the first page")
+
+
 def main():
     t = Tools(sys.argv[1], sys.argv[2])
     files = sorted(glob.glob(os.path.join(sys.argv[3], "*.conf")))
@@ -80,6 +107,7 @@ def main():
             _, checked, _ = t.json("gps-check", copy)
         os.chdir(here)
         check_eq((checked["status"], checked["message"], checked["complete"]), ("ok", "", True), f"{name}: checked")
+    films(t, os.path.join(sys.argv[3], "films"))
     check(len(files) - len(skipped) >= 5, "too few were checked: what this computer has plays more of them")
     print("not checked: " + ("; ".join(skipped) or "none"))
     return finish("examples_test")

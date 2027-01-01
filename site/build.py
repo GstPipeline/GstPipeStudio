@@ -4,10 +4,13 @@
 Usage: site/build.py <viewer.wasm> [<output folder>]    (build-site/ otherwise)
 GPS_RELEASED=v0.3.1 is the newest release: the pages say so where it is older
 than what they are about.
+GPS_FILMS=<folder> plays the films out of it (<name>.mp4) where YouTube does not
+have them yet; without it such a film is only its silent part.
 
 viewer/build.sh makes viewer.wasm, which draws the pictures here too. Needs
 Python's markdown package and node; no GStreamer and nothing of the program
-built. No page loads anything from another server.
+built. No page loads anything from another server; a film with its sound comes
+from YouTube once somebody starts it.
 """
 # SPDX-License-Identifier: MIT
 
@@ -44,6 +47,26 @@ EXAMPLES = [
     'send-over-the-network', 'receive-from-the-network', 'live-on-a-web-page',
     'record-the-microphone', 'find-the-slow-one',
 ]
+
+# The films of the first page: their address on YouTube, how long they are, and
+# what is seen. media/film-<name>.mp4 is a silent part, which plays by itself.
+FILMS = {
+    'cameras': ('', '0:51', 'Four cameras of one place. One of them is switched '
+                'off and all four pictures stop. GstPipeStudio says so before '
+                'it happens; after one click the other three play on.'),
+    'photos': ('', '0:57', 'Trucks on a motorway. Beside the picture a folder '
+               'fills with one photo of each truck, taken by a Python program '
+               'of fourteen lines.'),
+    'count': ('', '0:59', 'Cars cross a line on a motorway and the counter '
+              'stays at 0. In GstPipeStudio one click puts the missing tracker '
+              'in, and the same script counts one, two, three.'),
+    'hide': ('', '0:45', 'People on a crossing. Seven lines are typed in '
+             'GstPipeStudio, compiled and put behind the detector: everybody '
+             'it finds is a black box now.'),
+    'ai': ('', '0:41', 'A camera that hangs upside down, and a detector that '
+           'finds nobody. Claude Code looks at the picture, says what is '
+           'wrong, adds one element, and people and cars are found.'),
+}
 
 
 class Example:
@@ -157,18 +180,20 @@ class Site:
     for place in ('guide', 'examples', 'view'):
       here = path.startswith(place + '/')
       values[f'at-{place}'] = ' aria-current="page"' if here else ''
-    values['content'] = fill(content, {**values, **self.made()})
+    values['content'] = fill(content, {**values, **self.made(root)})
     file = self.out / path if lost else self.out / path / 'index.html'
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(fill(self.layout, values))
     if not lost:
       self.pages.append(path)
 
-  def made(self):
+  def made(self, root):
     values = {'flow': flow(PROJECT, 1128, 'wide') + flow(
-        [('cameras', 'five rooms', 104), ('nvinfer', 'finds people', 118),
+        [('cameras', 'four of them', 112), ('nvinfer', 'finds people', 118),
          ('your program', 'acts on it', 126)], 420, 'small'),
               'not-yet': self.not_yet}
+    for name in FILMS:
+      values[f'film:{name}'] = film(name, root)
     for file in (HERE / 'parts').glob('*'):
       language = {'.cpp': 'cpp', '.py': 'python'}.get(file.suffix, 'script')
       text = html.escape(file.read_text().rstrip())
@@ -311,6 +336,9 @@ class Site:
       for file in (REPO / 'docs/media').glob('*.*'):
         if file.suffix in ('.png', '.webp', '.mp4', '.svg'):
           shutil.copy(file, media)
+    for name, (address, *_) in FILMS.items():
+      if PREVIEW and not address:
+        shutil.copy(pathlib.Path(PREVIEW) / f'{name}.mp4', media)
     shutil.copy(self.wasm, self.out / 'viewer.wasm')
     ex_json = {n: {'title': e.title, 'text': e.text, 'launch': e.launch}
                for n, e in self.examples.items()}
@@ -370,12 +398,35 @@ def not_yet():
           f'{html.escape(newest)}: it lacks some of what they show.</p>')
 
 
+PREVIEW = os.environ.get('GPS_FILMS', '')
+
+
+def film(name, root):
+  """A film: its silent part, and over it the way to the whole."""
+  address, long, seen = FILMS[name]
+  part = (f'<video src="{root}media/film-{name}.mp4" '
+          f'poster="{root}media/film-{name}.webp" width="1280" '
+          'height="720" muted loop playsinline preload="none" '
+          f'aria-label="{html.escape(seen)}"></video>')
+  if address:
+    to = f'https://www.youtube.com/watch?v={address}'
+  elif PREVIEW:
+    to = f'{root}media/{name}.mp4'
+  elif os.environ.get('GPS_RELEASED'):
+    raise SystemExit(f'the film "{name}" is not on YouTube: see FILMS')
+  else:
+    return part
+  return (f'<a class="watch" href="{to}">{part}<span><svg viewBox="0 0 24 24" '
+          'aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><i>Watch with sound</i> '
+          f'<small>{long}</small></span></a>')
+
+
 # The project of the first page: its elements, what each one does, how wide it is
 # drawn. intro.js has the same pipeline in its background, and brings it here.
 PROJECT = [('nvmultiurisrcbin', 'your cameras', 178),
            ('nvinfer', 'finds people', 132),
            ('nvtracker', 'follows them', 132),
-           ('nvdsanalytics', 'counts them', 150),
+           ('nvdsosd', 'draws them', 132),
            ('your program', 'acts on it', 148)]
 
 

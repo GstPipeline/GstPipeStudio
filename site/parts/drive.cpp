@@ -1,17 +1,18 @@
-#include "people_counter.hpp"  // GstPipeStudio wrote this class
+#include "street.hpp"  // GstPipeStudio wrote this class
 
-PeopleCounter pipeline;
+Street street;
 
-// The pipeline tells you what it sees.
-pipeline.on_area_count([&](const GstStructure* seen) {
-  int people = 0;
-  gst_structure_get_int(seen, "count", &people);
-  door.set_open(people < 6);
-});
+// It tells you what it sees, and what happens.
+street.on_objects([&](const auto& picture) { robot.look_at(picture.objects); });
+street.on_camera([&](int camera, bool plays) { if (!plays) call_for_help(camera); });
 
-pipeline.start();
+street.start();
 
 // You tell it what to do, while it plays.
-pipeline.add_camera("yard", "rtsp://192.168.1.12/stream");
-pipeline.set_settle(3);
-g_object_set(pipeline.element("wall"), "show-source", 2, nullptr);
+street.add_camera("yard", "rtsp://192.168.1.12/stream");
+street.set_large(2);  // camera 2 fills the picture
+
+// And you take its pictures.
+while (auto picture = street.read_eye()) {
+  robot.show(*picture);
+}

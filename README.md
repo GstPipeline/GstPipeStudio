@@ -16,10 +16,11 @@ and take home a Python or C++ class that your product talks to while it plays.</
 <a href="https://github.com/GstPipeline/GstPipeStudio/releases/latest">Download</a>
 </p>
 
-<p align="center"><img src="docs/media/people-film.webp" width="880" alt="Five rooms, each seen by a camera. People are followed with coloured boxes. In the sixth place a program writes what it hears: one inside, someone went out, the corridor's camera joined."></p>
+<p align="center"><a href="https://gstpipeline.github.io/GstPipeStudio/"><img src="docs/media/film-cameras-moving.webp" width="880" alt="Four cameras of one place. One is switched off and all four pictures stop. GstPipeStudio says so before it happens; after one click the other three play on, and the program hears that the lobby is gone."></a></p>
 
-*DeepStream follows people on real recordings of an office. The sixth tile is a small Python program: it hears every count, and adds the
-fifth camera while the other four play. [The whole project](examples/people-counter/README.md) is yours to take.*
+*One camera dies, and DeepStream stops all four. The studio says so while you draw. One click later the other three play on, and your program
+hears which one is gone. [The films with sound](https://gstpipeline.github.io/GstPipeStudio/), and [what they use](examples/films/README.md).
+Recordings: MEVA, Kitware and IARPA, CC BY 4.0.*
 
 ## What it does for you
 
@@ -27,7 +28,8 @@ fifth camera while the other four play. [The whole project](examples/people-coun
 asks, while it plays. Below its names are GStreamer's own signals, messages and settings, so whatever C++ could reach, you reach.
 
 **You see the limits while you draw, not after you ship.** Beside the code stands what a program can do: which setting changes while it
-plays, which one needs a new start, and how many more cameras there is room for. It changes when you change the pipeline.
+plays, which one needs a new start, and how many more cameras there is room for. A camera that would take the others with it, a counter that
+would stay at 0: **Check** says so, before you run anything.
 
 **It marks the link that does not fit.** GStreamer reports many errors far from where they began. GstPipeStudio asks both ends of every
 link what they accept: *"nvv4l2decoder_3 gives data in NVIDIA's memory, but ximagesink_4 takes only data in the computer's own memory. Put
@@ -62,25 +64,26 @@ Each package is installed and used on a clean system before it is released. No a
 
 ## In Python and C++
 
-Open **Code** under the canvas, or write the class in a terminal: `gps-ship people-counter.conf people_counter . --code python` (or `cpp`).
+Open **Code** under the canvas, or write the class in a terminal: `gps-ship street.conf street . --code python` (or `cpp`).
 
 ```python
-from people_counter import PeopleCounter  # GstPipeStudio wrote this class
+from street import Street  # GstPipeStudio wrote this class
 
-pipeline = PeopleCounter()
+street = Street()
 
-# The pipeline tells you what it sees.
-pipeline.on_line_crossed(lambda camera, line, total: print(line, total))
-pipeline.on_area_count(lambda camera, area, people: door.set_open(people < 6))
-pipeline.on_objects(lambda picture: robot.look_at(picture.objects))  # every person: where, and which number
-pipeline.on_camera(lambda camera, plays: lamp[camera].set(plays))  # one is gone, the others play on; it is back
+# It tells you what it sees, and what happens.
+street.on_objects(lambda picture: robot.look_at(picture.objects))
+street.on_camera(lambda camera, plays: plays or call_for_help(camera))
 
-pipeline.start()
+street.start()
 
 # You tell it what to do, while it plays.
-pipeline.add_camera("yard", "rtsp://192.168.1.12/stream")
-pipeline.settle = 3
-pipeline.element("wall").set_property("show-source", 2)  # one camera, large
+street.add_camera("yard", "rtsp://192.168.1.12/stream")
+street.large = 2  # camera 2 fills the picture
+
+# And you take its pictures, as numpy arrays.
+while picture := street.read_eye():
+    robot.show(picture.array())
 ```
 
 The class calls GStreamer and nothing of ours. It can also be a [GStreamer element or a shared library](docs/guide/use-it.md).
@@ -88,6 +91,7 @@ The class calls GStreamer and nothing of ours. It can also be a [GStreamer eleme
 ## Where to begin
 
 - [Your first pipeline](docs/guide/first-pipeline.md): five minutes, on any computer.
+- [What the films use](examples/films/README.md): five scripts and pipelines that go wrong, to mend as the films do.
 - [Eyes for a robot](examples/robot-eyes/README.md): six short programs with DeepStream that find someone, follow them and turn to them.
 - [All of the guide](docs/guide/README.md)
 

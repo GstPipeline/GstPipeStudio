@@ -39,6 +39,7 @@ Each file begins with what it does and which parameters it takes. The website sh
 
 | A whole project | |
 |---|---|
+| [films](films/README.md) | What the films of the first page use: a camera that dies, a counter that stays at 0, a photo of every truck, and more. Each begins with what does not work |
 | [robot-eyes](robot-eyes/README.md) | Find, follow, turn towards, click to go with someone, change modes, choose a camera: six short Python programs over NVIDIA DeepStream |
 | [people-counter](people-counter/README.md) | People on several cameras, counted, with NVIDIA DeepStream and a Python program around it |
 

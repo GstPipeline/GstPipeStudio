@@ -29,6 +29,15 @@
 .art::before { content: ""; position: absolute; inset: -22px 0; background: radial-gradient(circle, var(--strong) .85px, transparent 1px) center / 17px 17px; opacity: .34; mask-image: radial-gradient(ellipse, #000 25%, transparent 75%); }
 .opening .film { margin: 20px 0 0; }
 .film video { display: block; width: 100%; height: auto; border-radius: 12px; background: #17181c; }
+.watch { display: block; position: relative; color: #fff; text-decoration: none; }
+.watch span { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 11px 16px 11px 12px; border-radius: 8px; background: rgb(18 20 23 / .86); font: 500 15px/1 var(--sans); }
+.watch span svg { width: 20px; fill: var(--run); }
+.watch i { font-style: normal; }
+@media (max-width: 600px) { .watch i { position: absolute; clip-path: inset(50%); } .watch span { right: 10px; bottom: 10px; padding: 8px 12px 8px 8px; } }
+.watch small { font-size: inherit; opacity: .7; }
+.watch:hover span, .watch:focus-visible span { background: #121417; box-shadow: 0 0 0 2px var(--run); }
+.whole { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 12px; background: #000; }
+.exhibit .whole, .exhibit.film video { border-radius: 0; }
 .opening .film video { border: 1px solid var(--edge); }
 .opening .film figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; max-width: 62em; }
 .opening .film b { color: var(--text); font-weight: 600; }
@@ -48,19 +57,12 @@
 /* as intro.js asks */
 @media (max-aspect-ratio: 93/100) { .flow.wide { display: none; } .flow.small { display: block; } }
 
+.step > .credits { font-size: 14px; }
+
 /* the problems, one under the other */
 .step { padding: clamp(56px, 6vw, 88px) 0 0; }
 .step::before, .step h2::before { display: none; }
 .step h2 { max-width: 40ch; font-size: clamp(26px, 3vw, 36px); }
-.screens { margin-top: 32px; }
-.screens .window { width: 100%; height: auto; border: 1px solid var(--edge); border-radius: 12px; display: block; }
-.screens .dark, :root[data-theme="light"] .screens .dark { display: none; }
-:root[data-theme="dark"] .screens .dark { display: block; }
-:root[data-theme="dark"] .screens .light { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .screens .light { display: none; }
-  :root:not([data-theme="light"]) .screens .dark { display: block; }
-}
 
 /* Several texts in one place, as high as the highest: nothing moves when another one is chosen. */
 .stack { display: grid; }
@@ -76,7 +78,6 @@
 .doors dt { font-weight: 600; }
 .doors dd { margin: 0; color: var(--muted); font-size: .96875rem; line-height: 1.5; }
 
-.eyes img { display: block; width: 100%; height: auto; }
 
 .way { margin: 30px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px 34px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .way li { counter-increment: step; border-top: 2px solid var(--run); padding-top: 12px; }

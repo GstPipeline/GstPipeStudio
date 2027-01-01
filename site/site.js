@@ -97,3 +97,24 @@ for (const film of document.querySelectorAll("video[loop]")) {
   film.addEventListener("pause", () => { if (seen.has(film) && !document.hidden) sight.unobserve(film); });
   sight.observe(film);
 }
+
+// The whole film takes the place of its silent part once it is asked for.
+for (const watch of document.querySelectorAll(".watch")) {
+  watch.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;  // a tab of its own
+    e.preventDefault();
+    const id = new URL(watch.href).searchParams.get("v");
+    const film = document.createElement(id ? "iframe" : "video");
+    film.className = "whole";
+    film.title = watch.querySelector("video").getAttribute("aria-label");
+    if (id) {
+      film.allow = "autoplay; fullscreen; picture-in-picture";
+      film.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+    } else {
+      film.controls = film.autoplay = true;
+      film.src = watch.href;
+    }
+    watch.replaceWith(film);
+    film.focus();
+  });
+}

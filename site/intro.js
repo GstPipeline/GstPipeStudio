@@ -115,7 +115,7 @@
       const whole=branch.querySelectorAll('g').length===5;
       const y=whole?[212,150,230,142,220]:[240,318,226];
       const x=whole?[240,474,684,920,1172]:[140,392,626];
-      const names=whole?['nvmultiurisrcbin','nvinfer','nvtracker','nvdsanalytics','your program']:['cameras','nvinfer','your program'];
+      const names=whole?['nvmultiurisrcbin','nvinfer','nvtracker','nvdsosd','your program']:['cameras','nvinfer','your program'];
       const [first,...others]=names.map((label,i)=>[label,i===0?'source':label[0]==='n'?'ai':'sink',x[i],y[i]]);
       stay(input(first[0],first[2],first[3]),...others);
       if(whole)node('autoaudiosink','sink',1660,150,input('audiotestsrc',1425,206));

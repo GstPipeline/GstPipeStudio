@@ -8,9 +8,7 @@
 #        scripts/make_film.sh cut <folder>            out of it, into docs/media
 #
 # The recording is one that may be published, 4:3, with something that moves.
-# people.mp4 and limits.mp4 are not made here. The first shows
-# examples/people-counter; the second is a check of DeepStream's own detector
-# (gps-model --sample) with nvdsanalytics behind it and no nvtracker between.
+# The films with sound (film-*.mp4 are their silent parts) are not made here.
 #
 # Where it clicks is counted in pixels of a 1280x800 window. When the window
 # has changed, look at the film before you commit it.
@@ -44,8 +42,7 @@ shoot() {
     # shellcheck disable=SC2086 # a command and what it is about
     gps-element $task >/dev/null
   done
-  pictures light
-  pictures dark
+  picture
 }
 
 started=()
@@ -146,8 +143,8 @@ film() {
 }
 
 # What a program can do with a pipeline, beside its class.
-pictures() {  # <light|dark>
-  window "$1" "$size" "$root/examples/people-counter/people-counter.conf"
+picture() {
+  window light "$size" "$root/examples/people-counter/people-counter.conf"
   sleep 3
   click 24 74       # the elements' list goes
   click 215 882     # Code
@@ -158,7 +155,7 @@ pictures() {  # <light|dark>
   xdotool click --repeat 20 --delay 30 5
   xdotool mousemove 1300 60
   sleep 0.6
-  shot "window-$1"
+  shot window
   close
 }
 
@@ -170,17 +167,12 @@ cut() {
   # What stands there until it plays: the refused link.
   ffmpeg -loglevel error -y -ss 5.4 -i "$1/mend.mp4" -frames:v 1 \
     -c:v libwebp -quality 86 "$media/mend.webp"
-  local theme
-  for theme in light dark; do
-    ffmpeg -loglevel error -y -i "$1/window-$theme.png" -c:v libwebp \
-      -quality 88 "$media/window-$theme.webp"
-  done
   # For the software centres, which want this kind.
-  cp "$1/window-light.png" "$media/window.png"
+  cp "$1/window.png" "$media/window.png"
   # For the README, where no film plays by itself.
-  ffmpeg -loglevel error -y -i "$media/people.mp4" \
+  ffmpeg -loglevel error -y -i "$media/film-cameras.mp4" \
     -vf "fps=8,scale=880:-1:flags=lanczos" -c:v libwebp_anim -loop 0 \
-    -quality 58 -compression_level 6 "$media/people-film.webp"
+    -quality 58 -compression_level 6 "$media/film-cameras-moving.webp"
   ls -l "$media"
 }
 
