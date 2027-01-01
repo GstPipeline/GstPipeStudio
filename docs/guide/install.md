@@ -22,7 +22,7 @@ gstpipestudio
 You would rather click? On Ubuntu 24.04 and newer, open the file with **App Center** and press **Install**. GstPipeStudio is then among
 your apps.
 
-This guide is about version 1.1. An older package lacks most of the commands in it; the release's page says which version it has.
+This guide is about version 1.2. An older package lacks most of the commands in it; the release's page says which version it has.
 
 `apt` brings GStreamer and its usual elements with it. The program itself carries the Qt it needs, so nothing else changes on your computer.
 A compiler is needed only to make elements and libraries of your own; `gps-doctor check` gives you the command for it.
