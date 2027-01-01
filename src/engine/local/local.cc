@@ -394,10 +394,18 @@ class LocalRun : public RunControl {
         // Of a source that gave nothing this is what is to be said, however
         // short the run was.
         if (options_.measure && GaveNothing(result.element, pipe.pads())) {
-          const Silence all =
-              WaitsFor(pipe, plan_, gst::Factories(), os::MsSince(played));
-          result.element = all.element;
-          result.message = all.message;
+          const double waited = os::MsSince(played);
+          const double start = os::MsSince(begin) - waited;
+          if (waited < start && waited < policy::kTellSilenceMs) {
+            result.element.clear();
+            result.message = "It took " + os::InWords(start) +
+                             " to start, and was stopped before anything came. "
+                             "Let it play longer.";
+          } else {
+            const Silence all = WaitsFor(pipe, plan_, gst::Factories(), waited);
+            result.element = all.element;
+            result.message = all.message;
+          }
         }
       } else if (const auto untold = pipe.UntoldDisagreement()) {
         if (result.end == End::kEos) result.end = End::kError;

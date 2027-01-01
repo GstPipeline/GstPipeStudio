@@ -505,6 +505,26 @@ void SlowStart() {
   r = Validate(p, 1000);
   GPS_CHECK(r.status == Status::kError && r.error_element == "bad");
   GPS_CHECK(Contains(r.message, "the model is broken"));
+
+  std::puts("-- a run stopped while it starts: no source is to blame");
+  struct Silent : engine::RunObserver {
+    void Log(const std::string&) override {}
+    void Sample(const engine::MetricsSample&) override {}
+    void Finished(const engine::RunResult&) override {}
+  };
+  p.elements = {El("film", "uridecodebin", {{"uri", "file:///dev/zero"}}),
+                El("k", "slowsink")};
+  p.links = {Ln("film", "src_%u#0", "k", "sink")};
+  engine::RunOptions measured;
+  measured.measure = true;
+  measured.timeout_ms = 1000;
+  engine::LocalEngine e;
+  const auto ended = e.Run(p, {}, measured, std::make_shared<Silent>()).Wait();
+  GPS_CHECK(Starts(ended.message, "It took 3") && ended.element.empty() &&
+            Contains(ended.message, "before anything came"));
+  if (!Starts(ended.message, "It took 3")) {
+    std::printf("   said: %s\n", ended.message.c_str());
+  }
 }
 
 // A recording that this computer opens and a graphics card does not.

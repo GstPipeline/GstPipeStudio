@@ -32,6 +32,9 @@ namespace {
 constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 3000;
 constexpr double kSeeAfterMs = 1000;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
+// How long it may take to start: a model is loaded then, or even made ready for
+// this computer.
+constexpr double kStartMs = 60'000;
 
 Answer No(const std::string& why) { return {why, false}; }
 
@@ -44,6 +47,7 @@ class Samples : public engine::RunObserver {
   void Log(const std::string&) override {}
   void Sample(const engine::MetricsSample& sample) override {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (!started_) started_ = os::Now();
     explainer_.Add(sample);
     before_ = last_.empty() ? sample.elements : last_;
     last_ = sample.elements;
@@ -63,6 +67,11 @@ class Samples : public engine::RunObserver {
     }
   }
   void Finished(const engine::RunResult&) override {}
+  // Measured from the first sample on: there is none while it starts.
+  bool HavePlayed(double ms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return started_ && os::MsSince(*started_) >= ms;
+  }
   std::optional<engine::Explanation> why() {
     std::lock_guard<std::mutex> lock(mutex_);
     return explainer_.Now();
@@ -94,6 +103,7 @@ class Samples : public engine::RunObserver {
  private:
   std::mutex mutex_;
   engine::Explainer explainer_;
+  std::optional<os::Moment> started_;
   std::vector<engine::ElementMetrics> before_, last_, sum_;
 };
 
@@ -104,9 +114,12 @@ wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
   const auto samples = std::make_shared<Samples>(plan);
   const os::Moment began = os::Now();
   engine::RunHandle run = engine.Run(plan, {}, options, samples);
-  const auto result =
-      run.WaitUntil([&] { return stop() || os::MsSince(began) >= ms; },
-                    engine::policy::kStopPollMs);
+  const auto result = run.WaitUntil(
+      [&] {
+        return stop() || samples->HavePlayed(ms) ||
+               os::MsSince(began) >= ms + kStartMs;
+      },
+      engine::policy::kStopPollMs);
   return {result, samples->all(), samples->why(), samples->Findings(),
           samples->Incidents()};
 }

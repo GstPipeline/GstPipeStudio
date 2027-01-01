@@ -54,11 +54,17 @@ namespace {
 bool Never() { return false; }
 
 struct Run : engine::RunControl {  // plays until it is stopped
-  explicit Run(std::shared_ptr<engine::RunObserver> o)
-      : observer(std::move(o)) {}
+  explicit Run(std::shared_ptr<engine::RunObserver> o, double start_ms = 0)
+      : observer(std::move(o)), start(start_ms) {}
   void Stop() override { stopped = true; }
   bool WaitFor(std::int64_t ms) override {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    if (gps::os::MsSince(began) >= start) {
+      engine::MetricsSample s;
+      s.elements.resize(1);
+      s.elements[0].element = "v_0";
+      observer->Sample(s);
+    }
     return stopped;
   }
   engine::RunResult Wait() override {
@@ -75,6 +81,8 @@ struct Run : engine::RunControl {  // plays until it is stopped
     return {engine::RunResult::End::kInterrupted, "", "", 7};
   }
   std::shared_ptr<engine::RunObserver> observer;
+  const gps::os::Moment began = gps::os::Now();
+  double start;  // it gives no sample before
   bool stopped = false;
 };
 
@@ -503,6 +511,16 @@ void Document() {
   GPS_CHECK(ms >= 200 && ms < 1000);
   ms = took(R"({"durationMs":99999})", [] { return true; });
   GPS_CHECK(ms < 200);
+
+  std::puts("-- while a model is loaded the time does not run");
+  const auto at_once = c.engine.on_run;
+  c.engine.on_run = [](const model::Plan&, const engine::RunOptions&,
+                       std::shared_ptr<engine::RunObserver> observer) {
+    return engine::RunHandle(std::make_unique<Run>(std::move(observer), 600));
+  };
+  ms = took(R"({"durationMs":1})", Never);
+  GPS_CHECK(ms >= 800 && ms < 2000);
+  c.engine.on_run = at_once;
 
   std::puts("-- a media file: taken apart, then each stream is read");
   const std::string movie = c.folder.path() + "/a.mp4",
