@@ -512,7 +512,7 @@ void SlowStart() {
     void Sample(const engine::MetricsSample&) override {}
     void Finished(const engine::RunResult&) override {}
   };
-  p.elements = {El("film", "uridecodebin", {{"uri", "file:///dev/zero"}}),
+  p.elements = {El("film", "uridecodebin", {{"uri", "udp://127.0.0.1:0"}}),
                 El("k", "slowsink")};
   p.links = {Ln("film", "src_%u#0", "k", "sink")};
   engine::RunOptions measured;
