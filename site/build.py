@@ -60,7 +60,7 @@ FILMS = {
     'count': ('', '0:59', 'Cars cross a line on a motorway and the counter '
               'stays at 0. In GstPipeStudio one click puts the missing tracker '
               'in, and the same script counts one, two, three.'),
-    'hide': ('', '0:45', 'People on a crossing. Seven lines are typed in '
+    'hide': ('', '0:47', 'People on a crossing. Seven lines are typed in '
              'GstPipeStudio, compiled and put behind the detector: everybody '
              'it finds is a black box now.'),
     'ai': ('', '0:41', 'A camera that hangs upside down, and a detector that '
