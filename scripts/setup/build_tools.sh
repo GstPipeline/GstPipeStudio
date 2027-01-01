@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build_tools.sh – makes sure the tools that build GstPipeStudio are on this system (it uses apt).
+# build_tools.sh – makes sure the tools that build and test GstPipeStudio are on this system (it uses apt).
 set -euo pipefail
 
 MIN_CMAKE=3.16
@@ -9,7 +9,7 @@ SUDO=sudo
 [ "$(id -u)" = 0 ] && SUDO=
 
 $SUDO apt-get update
-$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential cmake ninja-build pkg-config python3
+$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential cmake ninja-build pkg-config python3 python3-numpy
 
 # "cmake version 3.22.1" is the first line of its answer
 version="$(cmake --version | head -n1 | awk '{print $NF}')"
