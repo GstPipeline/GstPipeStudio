@@ -121,7 +121,7 @@ struct Meter::Impl {
     std::atomic<std::int64_t> processing_total_us{0}, age_total_us{0};
     std::atomic<std::int64_t> pending_since_us{
         0};  // the input that waits for an output; 0 = none
-    std::atomic<bool> has_src_pad{false};
+    std::atomic<bool> has_src_pad{false}, has_sink_pad{false};
     std::atomic<int> in_thread{0}, out_thread{0};
 
     // A queue, by what it tells: an element with an input that says how many
@@ -150,6 +150,8 @@ struct Meter::Impl {
     };
     std::map<std::int64_t, Seen> found;  // by camera: the others, on its last
                                          // picture
+    std::map<std::int64_t, std::uint64_t> gave;  // pictures by camera, of a
+                                                 // source, not told by Read()
   };
   struct Probe {
     Impl* owner;
@@ -188,7 +190,7 @@ struct Meter::Impl {
     p.pad = GST_PAD(gst_object_ref(pad));
     p.is_src = GST_PAD_DIRECTION(pad) == GST_PAD_SRC;
     gst_segment_init(&p.segment, GST_FORMAT_UNDEFINED);
-    if (p.is_src) node.has_src_pad = true;
+    (p.is_src ? node.has_src_pad : node.has_sink_pad) = true;
     if (!p.is_src && (TellsHeld(node.element) || TellsHeld(pad))) {
       node.is_queue = true;
     }
@@ -296,8 +298,8 @@ struct Meter::Impl {
     const std::vector<FoundPicture> pictures = FoundIn(buffer);
     if (pictures.empty()) return;
     std::lock_guard<std::mutex> lock(node.found_mutex);
-    node.looked_before = true;
     for (const FoundPicture& picture : pictures) {
+      node.looked_before = node.looked_before || picture.looked_at;
       for (const FoundObject& o : picture.objects) node.came.insert(o.label);
     }
   }
@@ -306,6 +308,8 @@ struct Meter::Impl {
     if (pictures.empty()) return;
     std::lock_guard<std::mutex> lock(node.found_mutex);
     for (const FoundPicture& picture : pictures) {
+      if (!node.has_sink_pad) ++node.gave[picture.camera];
+      if (!picture.looked_at) continue;
       auto& [at_us, counts] = node.found[picture.camera];
       at_us = g_get_monotonic_time();
       for (auto& [label, count] : counts) count = 0;
@@ -565,6 +569,9 @@ std::vector<model::MeterReading> Meter::Read() {
         for (const auto& [label, count] : seen.counts) {
           r.found.push_back({camera, label, count});
         }
+      }
+      for (auto& [camera, pictures] : n.gave) {
+        r.cameras.push_back({camera, std::exchange(pictures, 0)});
       }
     }
     std::lock_guard<std::mutex> lock(n.qos_mutex);

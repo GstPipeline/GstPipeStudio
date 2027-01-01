@@ -12,8 +12,10 @@
 #include <vector>
 
 #include <gst/base/gstbasesink.h>
+#include <gst/base/gstpushsrc.h>
 #include <gst/gst.h>
 
+#include "gst/found/tests/batch.h"
 #include "gst/pipeline/bin_host.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/pretend/pretend.h"
@@ -23,6 +25,7 @@
 
 namespace gst = gps::gst;
 namespace model = gps::model;
+using gps::testing::Batch;
 using model::MeterReading;
 using model::Plan;
 
@@ -78,6 +81,35 @@ bool Play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
 }
 bool Never(const std::vector<MeterReading>&) { return false; }
 
+// Two cameras in one source, as DeepStream gives them: the second is there for
+// three pictures, the first for seven.
+struct TwoCameras {
+  GstPushSrc parent;
+  int given;
+};
+struct TwoCamerasClass {
+  GstPushSrcClass parent_class;
+};
+G_DEFINE_TYPE(TwoCameras, two_cameras, GST_TYPE_PUSH_SRC)
+void two_cameras_init(TwoCameras*) {}
+void two_cameras_class_init(TwoCamerasClass* klass) {
+  auto* element = GST_ELEMENT_CLASS(klass);
+  gst_element_class_set_metadata(element, "Cameras", "Source", "Two cameras",
+                                 "test");
+  static GstStaticPadTemplate out = GST_STATIC_PAD_TEMPLATE(
+      "src", GST_PAD_SRC, GST_PAD_ALWAYS, GST_STATIC_CAPS_ANY);
+  gst_element_class_add_static_pad_template(element, &out);
+  GST_PUSH_SRC_CLASS(klass)->create = [](GstPushSrc* src, GstBuffer** buffer) {
+    using Pictures = std::vector<Batch::Picture>;
+    static auto* both = new Batch(Pictures{{0}, {1}});
+    static auto* first = new Batch(Pictures{{0}});
+    const int n = reinterpret_cast<TwoCameras*>(src)->given++;
+    if (n == 7) return GST_FLOW_EOS;
+    *buffer = (n < 3 ? both : first)->Buffer();
+    return GST_FLOW_OK;
+  };
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -118,6 +150,29 @@ int main(int argc, char** argv) {
     }
     g_usleep(3'100'000);  // a camera that has gone
     GPS_CHECK(p->ReadMeter()[1].found.empty());
+  }
+
+  std::puts(
+      "-- what each camera of a source gives, and that one gives nothing");
+  {
+    GPS_CHECK(gst_element_register(nullptr, "twocameras", GST_RANK_NONE,
+                                   two_cameras_get_type()));
+    auto p = Make(Chain({{"c", "twocameras", {}, {}},
+                         {"i", "identity", {}, {}},
+                         {"k", "fakesink", {}, {}}}));
+    p->Play();
+    bool eos = false;
+    for (int i = 0; i < 250 && !eos; ++i) {
+      const auto e = p->PollBus(20);
+      eos = e && e->kind == gst::BusEvent::Kind::kEos;
+    }
+    GPS_CHECK(eos);
+    using From = std::vector<model::FromCamera>;
+    const auto all = p->ReadMeter();
+    GPS_CHECK(all[0].cameras == (From{{0, 7}, {1, 3}}));
+    GPS_CHECK(all[1].cameras.empty());  // told where they come in
+    GPS_CHECK(all[0].found.empty());    // no model has looked at them
+    GPS_CHECK(p->ReadMeter()[0].cameras == (From{{0, 0}, {1, 0}}));
   }
 
   std::puts("-- a queue's level; a live source's buffers have an age");

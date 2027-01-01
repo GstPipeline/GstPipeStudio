@@ -80,11 +80,11 @@ void ReadBatch(char* batch, std::vector<FoundPicture>& out) {
   for (const auto* f = At<const GList*>(batch, batch::kFrames); f != nullptr;
        f = f->next) {
     const auto* o = At<const GList*>(f->data, frame::kObjects);
-    if (o == nullptr && At<gboolean>(f->data, frame::kInferDone) == FALSE) {
-      continue;  // nvinfer lets some pass, when its interval says so
-    }
     FoundPicture& picture = out.emplace_back();
     picture.camera = At<guint>(f->data, frame::kSource);
+    // nvinfer lets some pass, when its interval says so.
+    picture.looked_at =
+        o != nullptr || At<gboolean>(f->data, frame::kInferDone) != FALSE;
     for (; o != nullptr; o = o->next) {
       picture.objects.push_back(ObjectAt(o->data, label_at));
     }
@@ -132,7 +132,8 @@ void ReadRegions(GstBuffer* buffer, std::vector<FoundPicture>& out) {
     found.height = region->h;
     picture.objects.push_back(std::move(found));
   }
-  if (!picture.objects.empty()) out.push_back(std::move(picture));
+  picture.looked_at = !picture.objects.empty();
+  if (picture.looked_at) out.push_back(std::move(picture));
 }
 
 }  // namespace

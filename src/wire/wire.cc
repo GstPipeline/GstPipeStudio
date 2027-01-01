@@ -139,6 +139,11 @@ void Fields(V& v, model::Tally& t) {
   v("count", t.count);
 }
 template <class V>
+void Fields(V& v, model::FromCamera& c) {
+  v("camera", c.camera);
+  v("pictures", c.pictures);
+}
+template <class V>
 void Fields(V& v, model::Passage& p) {
   v("pad", p.pad);
   v("out", p.out);
@@ -167,6 +172,7 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v("outThread", m.out_thread);
   v.Unless(m.found.empty(), "found", m.found);
   v.Unless(m.passages.empty(), "pads", m.passages);
+  v.Unless(m.cameras.empty(), "cameras", m.cameras);
 }
 template <class V>
 void Fields(V& v, engine::Silence& s) {

@@ -1,4 +1,4 @@
-// found.h – what models found, read off a buffer.
+// found.h – what is written on a buffer about its pictures.
 // Secret: where it is written: GStreamer's regions of interest, and
 // DeepStream's batch metadata, which is read without its headers, so that a
 // program built where DeepStream is not reads it too. The places of its fields
@@ -26,11 +26,11 @@ struct FoundObject {
 
 struct FoundPicture {
   std::int64_t camera = 0;  // in a batch of several
+  bool looked_at = false;   // by a model, also when it found nothing
   std::vector<FoundObject> objects;
 };
 
-// Each camera's picture in the buffer that a model has looked at, also when it
-// found nothing on it.
+// Each camera's picture in a batch; of any other, one with regions of interest.
 std::vector<FoundPicture> FoundIn(_GstBuffer* buffer);
 
 }  // namespace gps::gst

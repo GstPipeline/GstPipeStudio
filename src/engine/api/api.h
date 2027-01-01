@@ -114,6 +114,8 @@ struct ElementMetrics {
   // of a model that has found nothing yet. Empty: there is no model in it.
   std::vector<model::Tally> found{};
   std::vector<model::Passage> passages{};  // what went through each of its pads
+  // What came from each camera of a source that holds several.
+  std::vector<model::FromCamera> cameras{};
 };
 struct Diagnostic {
   std::string element, pad, message;

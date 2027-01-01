@@ -44,6 +44,7 @@ MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
     m.out_thread = r.out_thread;
     m.found = r.found;
     m.passages = r.passages;
+    m.cameras = r.cameras;
   }
   return sample;
 }

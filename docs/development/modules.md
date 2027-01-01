@@ -38,7 +38,7 @@ The only modules that include its headers. Everything above them sees plain valu
 | [`gst.base`](../../src/gst/base) | 0 | How the program talks to the GStreamer and GLib C API, for gst.* modules only. Starts GStreamer in this process and shows it plugins; no GStreamer header, so the programs can call it. Where engine text lines go: one function, no GStreamer header. | Version differences (1.20 and later), reference and GError ownership. |
 | [`gst.crash`](../../src/gst/crash) | 0 | Names the element that crashed the program. | How that is known and told from inside a crash. |
 | [`gst.culprit`](../../src/gst/culprit) | 1 | Finds the element that failed and did not say so. | How it is traced, and when. |
-| [`gst.found`](../../src/gst/found) | 0 | What models found, read off a buffer. | Where it is written: GStreamer's regions of interest, and DeepStream's batch metadata, which is read without its headers, so that a program built where DeepStream is not reads it too. |
+| [`gst.found`](../../src/gst/found) | 0 | What is written on a buffer about its pictures. | Where it is written: GStreamer's regions of interest, and DeepStream's batch metadata, which is read without its headers, so that a program built where DeepStream is not reads it too. |
 | [`gst.mainloop`](../../src/gst/mainloop) | 0 | Turns GLib's main loop in a program that runs none. | How such a program is told from one with a loop of its own. |
 | [`gst.mismatch`](../../src/gst/mismatch) | 3 | Finds the link at which a pipeline's formats did not meet. | How it is traced. |
 | [`gst.parse`](../../src/gst/parse) | 4 | A pipeline description (gst-launch) as a plan. | How GStreamer's parser builds a description, and how what it built is read back. gst_init must have been called. |

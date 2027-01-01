@@ -20,6 +20,13 @@ struct Tally {
   bool operator==(const Tally&) const = default;
 };
 
+// So many pictures came from one camera.
+struct FromCamera {
+  std::int64_t camera = 0;
+  std::uint64_t pictures = 0;
+  bool operator==(const FromCamera&) const = default;
+};
+
 // What went through one of an element's pads between two readings.
 struct Passage {
   std::string pad;    // its name while it plays: "src_0"
@@ -58,6 +65,9 @@ struct MeterReading {
   // nothing yet has a label "" with a count of 0.
   std::vector<Tally> found{};
   std::vector<Passage> passages{};  // a pad each, in the order they came
+  // Of a source of several cameras: what each gave. One that has given stays,
+  // with 0 when nothing comes from it any more.
+  std::vector<FromCamera> cameras{};
 };
 
 }  // namespace gps::model

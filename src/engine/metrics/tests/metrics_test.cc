@@ -17,6 +17,7 @@ int main() {
   busy.qos_processed = 8, busy.qos_dropped = 2;
   busy.pending_ms = 7, busy.queue_ms = 0;
   busy.waited_count = 2, busy.waited_total_us = 9000, busy.lost = 0;
+  busy.cameras = {{0, 3}, {1, 0}};
   model::MeterReading idle;
   idle.element = "b";
 
@@ -33,6 +34,7 @@ int main() {
 
   GPS_CHECK_EQ(a.waiting_ms, 4.5);
   GPS_CHECK(a.lost_buffers == 0);
+  GPS_CHECK(a.cameras == busy.cameras);
 
   const auto& b = s.elements[1];  // nothing came: unknown, not 0 and not NaN
   GPS_CHECK_EQ(b.processing_ms, -1.0);
