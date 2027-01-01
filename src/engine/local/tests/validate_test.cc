@@ -543,8 +543,10 @@ void OddColours() {
   auto r = Validate(p);
   GPS_CHECK(r.status == Status::kOk && r.diagnostics.size() == 1);
   if (r.diagnostics.empty()) return;
+  // videoconvert offers x264enc 4:2:2 in GStreamer 1.20 and 4:4:4 in 1.24.
+  const std::string& said = r.diagnostics[0].message;
   GPS_CHECK(!r.diagnostics[0].is_error && r.diagnostics[0].element == "enc" &&
-            Contains(r.diagnostics[0].message, "4:2:2"));
+            (Contains(said, "4:2:2") || Contains(said, "4:4:4")));
   p.links[2].caps = r.diagnostics[0].caps;
   r = Validate(p);
   GPS_CHECK(r.status == Status::kOk && r.diagnostics.empty());
