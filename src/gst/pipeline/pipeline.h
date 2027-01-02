@@ -45,6 +45,7 @@ struct HostPort {
   bool is_src = false;
   std::string caps;  // a sink pad's, used when they are one exact format;
                      // otherwise the first frame must tell
+  bool wait_for_preroll = true;
 };
 
 struct Detection {
@@ -71,6 +72,8 @@ struct Options {
   std::function<void(_GstElement*)> with_pipeline{};
   bool meter =
       false;  // count what flows through every plan element, for ReadMeter()
+  bool mark = false;  // every raw picture gets a number where it first shows,
+                      // and a host port tells it: Frame::request_id
 };
 
 struct BuildError {

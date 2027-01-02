@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/frames.h"
 
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -13,31 +12,12 @@
 
 #include "gst/base/gst.h"
 #include "gst/found/found.h"
+#include "gst/pipeline/marks.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/plan/plan.h"
 
 namespace gps::gst {
 namespace {
-
-// Keep identity separate from stream time. A transform may discard metadata.
-// Reject multiple markers rather than guessing which input produced a result.
-constexpr const char* kRequest = "timestamp/x-gps-request";
-std::uint64_t RequestOf(GstBuffer* buffer) {
-  gpointer state = nullptr;
-  std::uint64_t id = 0;
-  while (auto* meta = gst_buffer_iterate_meta_filtered(
-             buffer, &state, GST_REFERENCE_TIMESTAMP_META_API_TYPE)) {
-    const auto* ref = reinterpret_cast<const GstReferenceTimestampMeta*>(meta);
-    if (!gst_caps_is_fixed(ref->reference) ||
-        !gst_structure_has_name(gst_caps_get_structure(ref->reference, 0),
-                                kRequest)) {
-      continue;
-    }
-    if (id || !ref->timestamp) return 0;
-    id = ref->timestamp;
-  }
-  return id;
-}
 
 // Core plumbing named like the temporary end's.
 const char* const kIn = "appsrc";
@@ -98,7 +78,7 @@ struct Frames::Port {
       return;
     }
     Frame frame;
-    frame.request_id = RequestOf(buffer);
+    frame.request_id = MarkOf(buffer);
     for (const FoundPicture& picture : FoundIn(buffer)) {
       for (const FoundObject& o : picture.objects) {
         frame.objects.push_back({o.label, o.confidence, o.id, picture.camera,
@@ -126,6 +106,7 @@ Frames::Frames(const std::vector<HostPort>& ports, model::Plan& plan) {
     if (p.is_src) {
       plan.elements.push_back(
           {end, kOut, {{"signal-handoffs", "true"}, {"sync", "false"}}, {}});
+      if (!p.wait_for_preroll) plan.elements.back().props["async"] = "false";
       plan.links.push_back({{p.element, p.pad, -1}, {end, "sink"}, "", {}});
     } else {
       plan.elements.push_back(
@@ -186,11 +167,7 @@ std::optional<std::string> Frames::Push(const std::string& name,
   if (!buffer) return "no memory for the frame";
   gst_buffer_fill(buffer, 0, frame.data, frame.size);
   if (frame.request_id) {
-    GstCaps* reference = gst_caps_new_empty_simple(kRequest);
-    auto* marker = gst_buffer_add_reference_timestamp_meta(
-        buffer, reference, frame.request_id, GST_CLOCK_TIME_NONE);
-    gst_caps_unref(reference);
-    if (!marker) {
+    if (!SetMark(buffer, frame.request_id)) {
       gst_buffer_unref(buffer);
       return "Cannot attach request ID.";
     }

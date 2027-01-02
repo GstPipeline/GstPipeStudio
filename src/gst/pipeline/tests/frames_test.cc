@@ -150,6 +150,55 @@ int main(int argc, char** argv) {
               objects[0].confidence > 0.9);
   }
 
+  // Nobody numbered the pictures: each gets its own, and it is the same one
+  // behind a filter that changes the size and the colours.
+  {
+    Plan plan;
+    plan.elements = {El("camera", "videotestsrc", {{"num-buffers", "8"}}),
+                     El("fork", "tee"),
+                     El("one", "queue"),
+                     El("two", "queue"),
+                     El("convert", "videoconvert"),
+                     El("scale", "videoscale")};
+    plan.elements[1].request_src = {{"src_%u", 2}};
+    plan.links = {Ln("camera", "fork"),
+                  {{"fork", "src_%u", 0}, {"one", "sink"}, "", {}},
+                  {{"fork", "src_%u", 1}, {"two", "sink"}, "", {}},
+                  Ln("two", "convert"),
+                  {{"convert", "src", -1},
+                   {"scale", "sink"},
+                   "video/x-raw,format=RGB",
+                   {}}};
+    for (const bool mark : {true, false}) {
+      gst::Options options;
+      options.mark = mark;
+      options.host_ports = {{"as-is", "one", "src", true, ""},
+                            {"changed", "scale", "src", true, ""}};
+      std::mutex mutex;
+      std::map<std::string, std::vector<std::uint64_t>> numbers;
+      auto p = Make(plan, options);
+      for (const std::string name : {"as-is", "changed"}) {
+        p->OnFrame(name, [&, name](const gst::Frame& frame) {
+          const std::lock_guard<std::mutex> lock(mutex);
+          numbers[name].push_back(frame.request_id);
+        });
+      }
+      GPS_CHECK(p->Play());
+      bool ended = false;
+      for (int i = 0; i < 100 && !ended; ++i) {
+        const auto event = p->PollBus(50);
+        ended = event && event->kind == gst::BusEvent::Kind::kEos;
+      }
+      GPS_CHECK(ended);
+      const std::lock_guard<std::mutex> lock(mutex);
+      const auto expected =
+          mark ? std::vector<std::uint64_t>{1, 2, 3, 4, 5, 6, 7, 8}
+               : std::vector<std::uint64_t>(8);
+      GPS_CHECK(numbers["as-is"] == expected);
+      GPS_CHECK(numbers["changed"] == expected);
+    }
+  }
+
   // Twenty frames in, the same twenty out: bytes, times, caps; a format that
   // changes on the way.
   {

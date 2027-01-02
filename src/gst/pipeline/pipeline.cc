@@ -26,6 +26,7 @@
 #include "gst/pipeline/ending.h"
 #include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
+#include "gst/pipeline/marks.h"
 #include "gst/pipeline/meter.h"
 #include "gst/registry/registry.h"
 #include "gst/value/value.h"
@@ -229,6 +230,7 @@ struct LivePipeline::Impl {
   bool stopped = false;
   bool live = false;
   std::unique_ptr<Meter> meter;    // only with Options::meter
+  std::unique_ptr<Marks> marks;    // only with Options::mark
   std::unique_ptr<Frames> frames;  // the host ports
 
   mutable std::recursive_mutex mutex;
@@ -346,10 +348,12 @@ struct LivePipeline::Impl {
 
     // 2. One handler serves every kind of src pad.
     if (options.meter) meter = std::make_unique<Meter>(pipeline);
+    if (options.mark) marks = std::make_unique<Marks>();
     for (auto& node : nodes) {
       if (meter && !frames->Owns(node.first)) {
         meter->Watch(node.first, node.second);
       }
+      if (marks) marks->Watch(node.second);
       g_signal_connect(node.second, "pad-added", G_CALLBACK(OnPadAdded), this);
       g_signal_connect(node.second, "no-more-pads", G_CALLBACK(OnNoMorePads),
                        this);
@@ -414,6 +418,7 @@ struct LivePipeline::Impl {
       impl->meter->WatchPad(GST_OBJECT_NAME(element),
                             pad);  // before a link lets data through
     }
+    if (impl->marks) impl->marks->WatchPad(pad);
     impl->OnSrcPad(element, pad);
   }
 
@@ -1018,6 +1023,7 @@ struct LivePipeline::Impl {
     if (pipeline) Stop();
     meter.reset();  // after NULL: no streaming thread is inside a probe or a
                     // frame callback any more
+    marks.reset();
     frames.reset();
     for (auto& node : nodes) gst_object_unref(node.second);
     for (PadInfo& p : pads) gst_object_unref(p.pad);
