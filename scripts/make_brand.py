@@ -50,7 +50,7 @@ def mark(size):
 def social():
   """What a chat or a feed shows beside a link to the website: 1200 x 630."""
   ground, panel, line = '#111214', '#17191c', '#2a2e33'
-  text, muted, wire, amber = '#e7e9ec', '#9aa0a8', '#6b717a', '#f2b54a'
+  text, muted, violet = '#e7e9ec', '#9aa0a8', '#a3a3ff'
   fine = 2
   image = Image.new('RGB', (1200 * fine, 630 * fine), ground)
   draw = ImageDraw.Draw(image)
@@ -65,31 +65,32 @@ def social():
   big = mark(72 * fine)
   image.paste(big, (72 * fine, 64 * fine), big)
   write(164, 113, 'GstPipeStudio', 'sans-semibold', 38, text)
-  write(70, 250, 'GStreamer pipelines', 'sans-semibold', 82, text)
-  write(70, 342, 'you can see.', 'sans-semibold', 82, text)
+  write(70, 250, 'Draw the vision pipeline.', 'sans-semibold', 82, text)
+  write(70, 342, 'Drive it from your code.', 'sans-semibold', 82, text)
 
-  # A camera that is recorded, and the element that is too slow for it.
-  boxes = [('camera', 'v4l2src', 72), ('sharpen', 'my own', 352),
-           ('encoder', 'x264enc', 632), ('file', 'filesink', 912)]
+  # The pipeline of the first page (site/build.py, PROJECT), and its last part
+  # marked as there.
+  boxes = [('nvinfer', 'finds people', 72), ('nvtracker', 'follows them', 352),
+           ('nvdsosd', 'draws them', 632), ('your program', 'acts on it', 912)]
   top, width, height = 430, 216, 92
   middle = top + height / 2
-  for i, (name, factory, x) in enumerate(boxes):
-    slow = i == 1
+  for i, (name, does, x) in enumerate(boxes):
+    yours = i == len(boxes) - 1
     draw.rounded_rectangle([x * fine, top * fine, (x + width) * fine,
                             (top + height) * fine], radius=12 * fine,
-                           fill=panel, outline=amber if slow else line,
-                           width=3 * fine if slow else 2 * fine)
-    write(x + 22, top + 40, name, 'sans-semibold', 25, text)
-    write(x + 22, top + 70, factory, 'mono-regular', 20, muted)
+                           fill=panel, outline=violet if yours else line,
+                           width=3 * fine if yours else 2 * fine)
+    write(x + 22, top + 40, name, 'mono-regular', 24, text)
+    write(x + 22, top + 71, does, 'sans-medium', 21, muted)
     if i:
       from_x = boxes[i - 1][2] + width
       draw.line([from_x * fine, middle * fine, x * fine, middle * fine],
-                fill=wire, width=4 * fine)
+                fill=GREEN, width=4 * fine)
       for at in (from_x, x):
         draw.ellipse([(at - 7) * fine, (middle - 7) * fine,
                       (at + 7) * fine, (middle + 7) * fine], fill=GREEN)
-  write(352, top + height + 40, 'too slow: 12 of 30 pictures a second pass',
-        'sans-medium', 24, amber)
+  write(72, top + height + 52, 'For NVIDIA DeepStream and GStreamer. '
+        'Free and open source.', 'sans-medium', 24, muted)
   return image.resize((1200, 630), Image.LANCZOS)
 
 
