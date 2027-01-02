@@ -20,6 +20,7 @@
 #include <variant>
 #include <vector>
 
+#include "base64/base64.h"
 #include "engine/api/api.h"
 #include "engine/chroma/chroma.h"
 #include "engine/copies/copies.h"
@@ -278,6 +279,22 @@ class LocalRun : public RunControl {
     });
     gst::Options gopts;
     gopts.meter = options_.measure;
+    gopts.mark = !options_.previews.empty();
+    // Nothing is kept of a run that is only looked at: its end is not waited
+    // for, which takes seconds when a film is read ahead.
+    if (!options_.previews.empty()) cut_off_ = true;
+    // Only bounded, owned JPEGs leave a streaming thread. Never block one on
+    // the worker connection. The pipeline dies before its callbacks' storage.
+    std::mutex preview_mutex;
+    std::vector<std::deque<Preview>> pending(options_.previews.size());
+    for (const std::string& name : options_.previews) {
+      const auto* encoder = plan_.Find(name);
+      if (!encoder || encoder->factory != "jpegenc" ||
+          plan_.Find("gps_fakesink_" + name)) {
+        return {End::kError, "Invalid preview endpoint", name, 0};
+      }
+      gopts.host_ports.push_back({name, name, "src", true, "", false});
+    }
     auto created = gst::LivePipeline::Create(
         plan_, gopts, [this](const std::string& l) { lines_.Push(l); });
     if (created.error) {
@@ -287,6 +304,34 @@ class LocalRun : public RunControl {
     gst::LivePipeline& pipe = *created.pipeline;
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
 
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+      pipe.OnFrame(options_.previews[i], [&, i](const gst::Frame& f) {
+        if (!f.data || f.size > 512 * 1024) return;
+        Preview picture{
+            static_cast<int>(i), f.pts_ns, f.request_id,
+            std::string(reinterpret_cast<const char*>(f.data), f.size)};
+        std::lock_guard<std::mutex> guard(preview_mutex);
+        if (pending[i].size() >= 16) pending[i].pop_front();
+        pending[i].push_back(std::move(picture));
+      });
+    }
+    auto publish = [&] {
+      if (pending.empty()) return;
+      MetricsSample frames;
+      {
+        std::lock_guard<std::mutex> guard(preview_mutex);
+        for (auto& queue : pending) {
+          while (!queue.empty()) {
+            frames.pictures.push_back(std::move(queue.front()));
+            queue.pop_front();
+          }
+        }
+      }
+      if (frames.pictures.empty()) return;
+      for (auto& p : frames.pictures) p.encoded = base64::ForLink(p.encoded);
+      frames.elapsed_ms = os::MsSince(begin);
+      observer_->Sample(frames);
+    };
     RunResult result;
     os::Moment last_sample = begin;
     SilenceWatch watch(plan_);
@@ -314,6 +359,7 @@ class LocalRun : public RunControl {
     os::Moment stop_since, arrived_at, said_at;
     std::uint64_t arrived = 0;
     for (;;) {
+      publish();
       lines_.DrainTo(*observer_);
       if (options_.measure &&
           os::MsSince(last_sample) >= metrics::kSampleEveryMs) {
@@ -384,6 +430,7 @@ class LocalRun : public RunControl {
       if (result.end == End::kEos && stopping) result.end = *stopping;
       break;
     }
+    publish();
     if (options_.measure) sample();  // what the last interval held
     if (result.end == End::kEos || result.end == End::kInterrupted ||
         result.end == End::kTimeout) {

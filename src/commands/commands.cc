@@ -21,14 +21,14 @@ constexpr std::array kAll = {
     Command::kCopy,        Command::kPaste,        Command::kDuplicate,
     Command::kDelete,      Command::kSelectAll,    Command::kFind,
     Command::kArrange,     Command::kSetOutside,   Command::kValidate,
-    Command::kRun,         Command::kStop,         Command::kSettings,
-    Command::kPalette,     Command::kTogglePane,   Command::kZoomIn,
-    Command::kZoomOut,     Command::kActualSize,   Command::kFit,
-    Command::kNextTab,     Command::kPreviousTab,  Command::kGuide,
-    Command::kExample,     Command::kShortcuts,    Command::kMissing,
-    Command::kReport,      Command::kLicenses,     Command::kAbout,
-    Command::kActivity,    Command::kSavePicture,  Command::kCopyLaunch,
-    Command::kCopyLink,    Command::kOwnModel,
+    Command::kInspect,     Command::kRun,          Command::kStop,
+    Command::kSettings,    Command::kPalette,      Command::kTogglePane,
+    Command::kZoomIn,      Command::kZoomOut,      Command::kActualSize,
+    Command::kFit,         Command::kNextTab,      Command::kPreviousTab,
+    Command::kGuide,       Command::kExample,      Command::kShortcuts,
+    Command::kMissing,     Command::kReport,       Command::kLicenses,
+    Command::kAbout,       Command::kActivity,     Command::kSavePicture,
+    Command::kCopyLaunch,  Command::kCopyLink,     Command::kOwnModel,
 };
 
 // The first reason that is not "".
@@ -200,6 +200,11 @@ CommandText TextOf(Command command) {
       return {"&Check", "Ctrl+R; F5",
               "Looks whether every element is there and fits the next. Nothing "
               "is shown or played"};
+    case Command::kInspect:
+      return {"Visual &Debugger…", "F6",
+              "Plays the checked pipeline on its own and shows the pictures of "
+              "up to "
+              "four outputs side by side"};
     case Command::kRun:
       return {"&Run", "Ctrl+Return", "Plays the pipeline"};
     case Command::kStop:
@@ -304,6 +309,8 @@ std::string WhyOff(Command command, const State& s) {
           {Studio(s), Edit(s), If(!s.has_selection, "Nothing is selected")});
     case Command::kValidate:
       return FirstOf({Studio(s), Play(s), Checked(s)});
+    case Command::kInspect:
+      return FirstOf({Studio(s), Play(s), Checked(s), VerdictWhy(s.verdict)});
     case Command::kRun:
       return FirstOf({Studio(s), Play(s),
                       If(s.run_wanted, "It runs as soon as the check is done"),

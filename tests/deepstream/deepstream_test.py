@@ -277,6 +277,23 @@ def monitored(path):
     return [(called[e["element"]], *t.values()) for s in samples for e in s["elements"] for t in e.get("found", [])]
 
 
+def looked_into(path):
+    """The same frame before and behind a model and its boxes, of a film that would run through as fast as it can. The check
+    before it counts for nothing in the time it may play; the model's start does."""
+    print("-- one frame in three places", flush=True)
+    names = {factory: element for element, factory in factories(path).items()}
+    places = [o for f in ("nvinfer", "nvvideoconvert", "nvdsosd") for o in ("--inspect", f"{names[f]}.src")]
+    code, answer, said = tool("gps-monitor", path, *places, "--matched", "--timeout-ms", "12000", "--json", timeout=300)
+    check(code == 0 and answer["status"] in ("timeout", "eos"), f"gps-monitor --inspect: {code} {answer} {said[-300:]}")
+    rows = [json.loads(line)["pictures"] for line in said.split("\n") if line.startswith("{") and '"pictures"' in line]
+    check(len(rows) > 20, f"too few frames in all three places: {len(rows)}")
+    check(all(len({p["marker"] for p in row}) == 1 and row[0]["marker"] for row in rows), "two frames in one row")
+    # nvdsosd draws into the picture it is given: what stands before it is to be seen without.
+    drawn = sum(row[1]["jpeg"] != row[2]["jpeg"] for row in rows)
+    print(f"   {len(rows)} frames, {drawn} of them without boxes before nvdsosd and with them behind it")
+    check(drawn > 0.9 * len(rows), "the boxes are seen before they are drawn")
+
+
 def heard(path):
     """The written class tells a program what the model found, the same in both languages; gps-monitor says it for a person."""
     print("-- a program hears what the model finds")
@@ -645,6 +662,7 @@ def model():
     empty = f"{RAW.replace('num-buffers=30', 'num-buffers=90 is-live=true')} ! {MUX} batch-size=1 ! nvinfer config-file-path={config} ! fakesink"
     check_eq(set(monitored(imported("empty", empty))), {("nvinfer", 0, "", 0)}, "a model that finds nothing says so")
     runtime_results(video, sound)
+    looked_into(path)
 
     print("-- an element written as a script reads what the model found")
     ports = [{"name": n, "direction": d, "capsPreset": "VideoRaw", "capsDetail": "RGBA"} for n, d in (("sink", "Sink"), ("src", "Src"))]

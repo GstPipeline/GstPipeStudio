@@ -1,6 +1,6 @@
 // glimpse_test.cc – pictures out of pipelines that really play: the last place
-// with one, a place by name, an output that leads nowhere; and that the file
-// the pipeline would write is not there afterwards.
+// with one, a place by name, an output that leads nowhere, several at once; and
+// that the file the pipeline would write is not there afterwards.
 // SPDX-License-Identifier: MIT
 #include "engine/glimpse/glimpse.h"
 
@@ -112,5 +112,38 @@ int main(int argc, char** argv) {
                        {"end", "fakesink", {}, {}}}),
                   ""),
                std::string("no pictures go through this pipeline"));
+
+  std::puts("-- several places at once: nothing is written, at its own speed");
+  record.elements.back().props["sync"] = "false";
+  const auto pads = engine.Validate(record, {}, engine::CancelToken()).pads;
+  GPS_CHECK(engine::VideoOutputs(engine, pads) ==
+            (std::vector<std::string>{"camera.src", "turn.src"}));
+  const auto around = [&](const std::vector<std::string>& chosen) {
+    return engine::Around(record, {"turn.src", "camera.src"}, chosen);
+  };
+  const std::vector<std::string> both{"camera.src", "turn.src"};
+  GPS_CHECK(around({"turn"}) == both && around({"camera.src"}) == both);
+  GPS_CHECK(around({}) == both && around({"file"}) == both);
+  GPS_CHECK(around({"turn", "file"}) == std::vector<std::string>{"turn.src"});
+  GPS_CHECK(around({"camera"}) == std::vector<std::string>{"camera.src"});
+  const auto made =
+      engine::Inspect(engine, record, pads, {"turn.src", "camera.src"});
+  const auto* all = std::get_if<engine::Inspection>(&made);
+  GPS_CHECK(all && all->options.previews.size() == 2);
+  for (const Plan::Element& e : all ? all->plan.elements : record.elements) {
+    GPS_CHECK(e.factory != "filesink");
+    GPS_CHECK(e.factory != "fakesink" || e.props.at("sync") == "true");
+  }
+  const auto refused = [&](const std::vector<std::string>& outputs) {
+    const auto answer = engine::Inspect(engine, record, pads, outputs);
+    const auto* said = std::get_if<std::string>(&answer);
+    return said ? *said : "";
+  };
+  GPS_CHECK_EQ(refused({}), std::string("Choose one to four video outputs."));
+  GPS_CHECK_EQ(refused({"turn.src", "turn.src"}),
+               std::string("Choose turn.src only once."));
+  GPS_CHECK_EQ(refused({"pack.src"}),
+               std::string("pack.src gives no unpacked video. These do: "
+                           "camera.src, turn.src"));
   return gps::testing::Finish("glimpse_test");
 }

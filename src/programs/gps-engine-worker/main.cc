@@ -84,7 +84,7 @@ struct Forward : engine::RunObserver {
 
 std::string Run(engine::Engine& engine, const wire::Request& q, Out& out) {
   engine::RunHandle handle =
-      engine.Run(q.plan, q.values, {q.timeout_ms, q.measure},
+      engine.Run(q.plan, q.values, {q.timeout_ms, q.measure, q.previews},
                  std::make_shared<Forward>(out));
   return wire::ResultLine(handle.WaitUntil(Ended, engine::policy::kStopPollMs));
 }

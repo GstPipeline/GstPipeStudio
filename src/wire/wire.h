@@ -328,7 +328,8 @@ struct Request {
   model::Plan plan;  // validate, run
   std::int64_t timeout_ms = 0;  // validate, run; import: its probe
   model::ParamValues values;    // run
-  bool measure = false;         // run: with sample lines
+  std::vector<std::string> previews{};
+  bool measure = false;  // run: with sample lines
 };
 std::string ToJson(const Request& request);
 std::optional<Request> RequestOf(

@@ -3,6 +3,7 @@ class "engine::RunOptions" as C_0011979360686058085971
 class C_0011979360686058085971 {
 __
 +measure : bool
++previews : std::vector<std::string>
 +timeout_ms : std::int64_t
 }
 class "engine::PadReport" as C_0014120836780385304711
@@ -93,11 +94,20 @@ __
 +message : std::string
 +places : std::vector<Diagnostic>
 }
+class "engine::Preview" as C_0004196608401049710362
+class C_0004196608401049710362 {
+__
++encoded : std::string
++marker : std::uint64_t
++pts : std::uint64_t
++view : int
+}
 class "engine::MetricsSample" as C_0003472098405653911115
 class C_0003472098405653911115 {
 __
 +elapsed_ms : double
 +elements : std::vector<ElementMetrics>
++pictures : std::vector<Preview>
 +silence : engine::Silence
 }
 abstract "engine::RunObserver" as C_0018002792955903834558
@@ -231,6 +241,7 @@ C_0004196573140795463361 o-- C_0011960606026759529106 : +settings
 C_0004488942847120769022 o-- C_0004196573140795463361 : +places
 C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
 C_0003472098405653911115 o-- C_0004488942847120769022 : +silence
+C_0003472098405653911115 o-- C_0004196608401049710362 : +pictures
 C_0018002792955903834558 ..> C_0003472098405653911115
 C_0018002792955903834558 ..> C_0006030612541680684986
 C_0008003477826628786486 ..> C_0006030612541680684986

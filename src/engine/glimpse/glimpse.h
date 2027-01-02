@@ -1,9 +1,9 @@
-// glimpse.h – one picture of what goes through a playing pipeline.
+// glimpse.h – pictures of what goes through a playing pipeline.
 // Secret: how a picture is got out without disturbing it: a branch beside the
-// place looked at that drops what it cannot take, whose memory the pictures are
-// in, how several cameras in one buffer are laid side by side, and that nothing
-// is shown, written or sent meanwhile: each end of the pipeline only counts the
-// time.
+// place looked at that drops what it cannot take, and takes a copy before the
+// next element may draw into it, whose memory the pictures are in, how several
+// cameras in one buffer are laid side by side, and that nothing is shown,
+// written or sent meanwhile: each end of the pipeline only counts the time.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_ENGINE_GLIMPSE_GLIMPSE_H_
 #define GPS_ENGINE_GLIMPSE_GLIMPSE_H_
@@ -17,6 +17,29 @@
 #include "model/plan/plan.h"
 
 namespace gps::engine {
+
+// The outputs Inspect() can look at, by the names it wants: "filter.src".
+std::vector<std::string> VideoOutputs(Catalog& catalog,
+                                      const std::vector<PadReport>& pads);
+// Which of those to look at first, in the order of the flow. One element: what
+// goes into it and what comes out. One output: that, and what the element
+// behind it makes of it. Several: theirs. None: where pictures begin and where
+// they end.
+std::vector<std::string> Around(const model::Plan& plan,
+                                const std::vector<std::string>& outputs,
+                                const std::vector<std::string>& chosen);
+struct Inspection {
+  model::Plan plan;
+  RunOptions options;
+};
+// What to run to see one to four of them together, in small: the observer's
+// samples bring the pictures (MetricsSample::pictures; a view is the place in
+// outputs). As with Look(), nothing is shown, written or sent. The string: why
+// not.
+std::variant<Inspection, std::string> Inspect(
+    Catalog& catalog, const model::Plan& plan,
+    const std::vector<PadReport>& pads,
+    const std::vector<std::string>& outputs);
 
 struct Sight {
   // Whose picture: what comes out of it, of an end what goes in. "": the last

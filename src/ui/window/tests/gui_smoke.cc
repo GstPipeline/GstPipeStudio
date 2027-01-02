@@ -12,6 +12,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDialog>
 #include <QTest>
 
 #include "commands/commands.h"
@@ -99,12 +100,22 @@ int main(int argc, char** argv) {
   }
   Shoot(w, "smoke-open");
 
+  std::puts("-- open the visual debugger from the checked document");
+  GPS_CHECK(w.action(Command::kInspect)->isEnabled());
+  w.action(Command::kInspect)->trigger();
+  auto* debugger = w.findChild<QDialog*>("VisualDebugger");
+  GPS_CHECK(debugger && debugger->isVisible() && !debugger->isModal());
+  GPS_CHECK(w.action(Command::kRun)->isEnabled());  // the work goes on
+  if (debugger) debugger->close();
+  GPS_CHECK(settled());
+
   std::puts("-- run until it logs, then stop");
   w.action(Command::kRun)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return !w.document().log().text().empty(); },
                             30000));
   GPS_CHECK(
       QTest::qWaitFor([&] { return w.document().live().rows() > 0; }, 30000));
+  GPS_CHECK(!w.action(Command::kInspect)->isEnabled());
   Shoot(w, "smoke-live");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(settled());

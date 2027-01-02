@@ -23,6 +23,26 @@ the card says what will flow, before anything plays.
 
 In a terminal: `gps-monitor examples/find-the-slow-one.conf --element vp8enc_3`.
 
+## See where a picture goes wrong
+
+Press **Check**, select a box or a link and press **F6** (**Pipeline > Visual Debugger**). It begins with what goes into
+the box and what comes out; choose up to four outputs and press **Start inspection**. You see the picture at each of them while
+the pipeline plays.
+
+- **Freeze** holds the moment. **Previous**, **Next** and the slider go back over the last second or two.
+- **Wipe** lays two pictures over each other. Drag the line between them.
+- With three or four outputs, click two of the small pictures at the bottom to compare them.
+
+Below the pictures it says how sure the pair is. "The same frame" is certain. "About the same time" is said of two cameras, and
+of a picture that `compositor` or `nvmultistreamtiler` made out of several.
+
+The pipeline plays on its own for this, as it was at the last check. Cameras and models start as in a run. Nothing is shown,
+written or sent, and your file stays as it is. A busy branch may leave out pictures. Measure speed with a normal run.
+
+In a terminal: `gps-monitor examples/four-in-one.conf --inspect compositor_8.src --inspect videoconvert_9.src --json`.
+Each line's `pictures` has small JPEGs (base64 for links), with `view`, `pts` in nanoseconds and `marker`: two with the same
+marker are the same frame. `--matched` gives only those.
+
 ## What the numbers mean
 
 | Number | Says |

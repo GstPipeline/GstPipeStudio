@@ -320,6 +320,7 @@ RunHandle SupervisorEngine::Run(const model::Plan& plan,
   q.values = values;
   q.timeout_ms = options.timeout_ms;
   q.measure = options.measure;
+  q.previews = options.previews;
   // A run with a timeout ends by itself; the watchdog catches a worker that
   // does not. A run without one is watched by its caller (stop).
   const std::int64_t watchdog_ms =

@@ -45,6 +45,7 @@ enum class Command {
   kArrange,     // the layout places every box again
   kSetOutside,  // what whoever runs the pipeline can set, listed
   kValidate,    // "Check": it is played for a moment, unseen
+  kInspect,     // what the pictures look like between the elements
   kRun,
   kStop,
   kPalette,     // commands and elements, found by typing

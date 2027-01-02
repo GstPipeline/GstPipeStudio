@@ -85,6 +85,21 @@ def main():
         with open(picture, "rb") as f:
             check(f.read(2) == b"\xff\xd8", "a JPEG")
         check(not os.path.exists(kept), "nothing is written meanwhile")
+        code, lines = run(writes, "--inspect", "v.src", "--timeout-ms", "800", "--json")
+        pictures = [p for line in lines for p in line.get("pictures", [])]
+        check(code == 0 and pictures and all(p["view"] == 0 and p["jpeg"].startswith("_9j") for p in pictures),
+              "inspection streams JPEG samples")
+        check(not os.path.exists(kept), "inspection leaves the output file alone")
+        code, lines = run(writes, "--inspect", "v.src", "--inspect", "v.src", "--timeout-ms", "300")
+        check(code == 2 and lines[-1]["error"] == "Choose v.src only once.", f"twice the same: {code} {lines}")
+        code, lines = run(writes, "--inspect", "v.scr", "--timeout-ms", "300")
+        check(code == 2 and lines[-1]["error"] == "v.scr gives no unpacked video. These do: v.src", f"a wrong name: {code} {lines}")
+        grey = conf("grey.conf", "[element:v]\nfactory=videotestsrc\nprop.is-live=true\n[element:g]\nfactory=videobalance\nprop.saturation=0\n"
+                                 "[element:e]\nfactory=fakesink\n[link:0]\nsrc=v\nsrcpad=src\nsink=g\nsinkpad=sink\n[link:1]\nsrc=g\nsrcpad=src\nsink=e\nsinkpad=sink\n")
+        code, lines = run(grey, "--inspect", "v.src", "--inspect", "g.src", "--matched", "--timeout-ms", "1500", "--json")
+        groups = [l["pictures"] for l in lines if l.get("pictures")]
+        check(code == 0 and len(groups) > 5 and all(len(g) == 2 and g[0]["marker"] == g[1]["marker"] > 0 and g[0]["jpeg"] != g[1]["jpeg"] for g in groups),
+              f"an ordinary pipeline: each frame before and after the filter: {code} {len(groups)}")
         code, lines = run(writes, "--picture", picture, "--at", "nobody")
         check(code == 1 and lines == [{"status": "error", "message": "there is no element nobody"}], f"of whom: {code} {lines}")
         code, lines = run(writes, "--picture")

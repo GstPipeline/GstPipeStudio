@@ -29,6 +29,9 @@ struct RunOptions {
   bool measure = false;  // the observer hears samples too, and a run in which
                          // something never came says so; false: nothing is
                          // measured, at no cost
+  // Elements of the plan that give JPEGs nobody reads (engine.glimpse puts
+  // them in): the observer gets their pictures, as samples.
+  std::vector<std::string> previews{};
 };
 
 struct PadReport {
@@ -144,12 +147,24 @@ struct Silence {
   std::vector<Diagnostic> places{};  // where something helps, with this message
   bool operator==(const Silence&) const = default;
 };
+// A small picture of what left one of RunOptions::previews.
+struct Preview {
+  int view = 0;  // which of them
+  std::uint64_t pts = 0;
+  // Two with the same number are the same frame; 0: nobody numbered it. What
+  // is made out of several pictures has a number of its own.
+  std::uint64_t marker = 0;
+  std::string encoded;  // a JPEG in base64's URL alphabet
+};
 struct MetricsSample {
   double elapsed_ms = 0;                 // since the run began
   std::vector<ElementMetrics> elements;  // plan order
   // What has given nothing since the run began, once that is long enough to be
   // told; its message is empty while there is none.
   Silence silence{};
+  // What RunOptions::previews gave since the last one. A sample with pictures
+  // has no elements: they come as soon as they are there.
+  std::vector<Preview> pictures{};
 };
 
 // Hears a run. Called on the engine's own thread, never at the same time from

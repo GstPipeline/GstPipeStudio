@@ -838,6 +838,7 @@ void Window::ShowMenu(const QPoint& at) {
     for (const Command c : commands) menu->addAction(action(c));
     menu->addSeparator();
   };
+  menu->addAction(action(Command::kInspect));
   const Selection selection = document().canvas().selection();
   const bool can_edit = CanEdit();
   if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {

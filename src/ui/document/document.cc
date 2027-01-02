@@ -43,6 +43,7 @@
 #include "qtui/dragged/dragged.h"
 #include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
+#include "ui/debugger/debugger.h"
 #include "ui/disknotice/disknotice.h"
 #include "ui/dock/dock.h"
 #include "ui/drawing/drawing.h"
@@ -462,6 +463,21 @@ void Document::Do(Command command) {
       runs_.Ask();
       Know();
       break;
+    case Command::kInspect: {
+      if (!session_.validation() || !CanChange()) break;
+      const auto target = session_.PlayedPlan();
+      const auto* plan = std::get_if<model::Plan>(&target);
+      if (!plan) break;
+      const auto& selection = canvas_->selection();
+      const auto boxes = BoxesIn(selection);
+      std::vector<std::string> chosen(boxes.begin(), boxes.end());
+      if (const auto* link = std::get_if<model::SrcPadKey>(&selection)) {
+        chosen.push_back(model::DisplayName(*link));
+      }
+      ShowDebugger(this, library_, *plan, session_.validation()->report.pads,
+                   chosen);
+      break;
+    }
     case Command::kRun:
       if (runs_.validating()) {
         run_wanted_ = true;

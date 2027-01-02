@@ -180,7 +180,15 @@ void Fields(V& v, engine::Silence& s) {
   v("message", s.message);
 }
 template <class V>
+void Fields(V& v, engine::Preview& p) {
+  v("view", p.view);
+  v("pts", p.pts);
+  v("marker", p.marker);
+  v("jpeg", p.encoded);
+}
+template <class V>
 void Fields(V& v, engine::MetricsSample& s) {
+  v.Unless(s.pictures.empty(), "pictures", s.pictures);
   v.Constant(
       "type",
       "sample");  // gps-monitor prints samples and, at the end, a RunResult
@@ -796,6 +804,7 @@ void Fields(V& v, Request& r) {
   v("timeoutMs", r.timeout_ms);
   v("values", r.values);
   v("measure", r.measure);
+  v.Unless(r.previews.empty(), "previews", r.previews);
 }
 
 // Pad keys travel as their display text, "dm.src_%u#0" and "mix.sink_%u"; a

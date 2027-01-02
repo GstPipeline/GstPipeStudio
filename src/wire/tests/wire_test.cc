@@ -125,6 +125,17 @@ int main() {
         gps::wire::ToJson(sees),
         "\"pads\":[{\"pad\":\"src\",\"out\":true,\"other\":\"k\","
         "\"caps\":\"video/x-raw\",\"buffers\":7,\"bytes\":700}]"));
+    GPS_CHECK(!gps::testing::Contains(gps::wire::ToJson(s), "pictures"));
+    gps::engine::MetricsSample looked{250, {}};
+    looked.pictures = {{2, 40'000'000, 7, "_9j_"}};
+    GPS_CHECK(gps::testing::Contains(
+        gps::wire::ToJson(looked),
+        "\"pictures\":[{\"view\":2,\"pts\":40000000,\"marker\":7,"
+        "\"jpeg\":\"_9j_\"}]"));
+    const auto look = gps::wire::Frame::Of(gps::wire::SampleLine(looked));
+    gps::engine::MetricsSample got;
+    GPS_CHECK(look && look->Read(got) && got.pictures.size() == 1 &&
+              got.pictures[0].marker == 7 && got.pictures[0].encoded == "_9j_");
     sees.elements[0].cameras = {{0, 8}, {1, 0}};
     GPS_CHECK(
         gps::testing::Contains(gps::wire::ToJson(sees),

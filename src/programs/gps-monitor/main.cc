@@ -22,6 +22,7 @@
 #include "doc/planning/planning.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/comparison/comparison.h"
 #include "engine/explain/explain.h"
 #include "engine/glimpse/glimpse.h"
 #include "engine/local/local.h"
@@ -58,6 +59,8 @@ using gps::programs::Values;
 const char* const kHelp =
     R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>]
                    [--played | --only <elements>] [--element <name>] [--json]
+       gps-monitor <pipeline.conf> --inspect <output> [--inspect <output> ...]
+                   [--matched]
        gps-monitor <pipeline.conf> --picture <file.jpg> [--at <element>]
                    [--after-ms <N>]
 
@@ -72,6 +75,10 @@ what would help. Ctrl+C ends it.
                    in, what goes out, how long it takes
 --json             The answer for a program, in a terminal too
 
+--inspect <output> Small pictures of an output, such as videoconvert_3.src, up
+                   to four of them in one run, as JSON lines. Nothing is
+                   shown, written or sent meanwhile
+--matched          Only pictures of the same frame, one of every output
 --picture <file>   Writes one picture of what the pipeline shows into this file
                    instead. Nothing is shown, written or sent meanwhile
 --at <element>     The picture that comes out of this element
@@ -218,6 +225,62 @@ int Picture(os::JsonOut& out, const model::Plan& plan, const Wanted& wanted) {
                       ok ? 0 : 1, engine::policy::kStopForceKillMs);
 }
 
+// The pictures of an inspection, line by line.
+struct Stream final : engine::RunObserver {
+  Stream(os::JsonOut& output, std::size_t count, bool matched)
+      : output(output), rows(count), matched(matched) {}
+  os::JsonOut& output;
+  engine::Comparisons rows;
+  bool matched;
+  void Sample(const engine::MetricsSample& sample) override {
+    if (!matched) {
+      output.Line(wire::ToJson(sample));
+      return;
+    }
+    for (const auto& p : sample.pictures) {
+      const auto* row = rows.Add(p);
+      if (!row) continue;
+      engine::MetricsSample group;
+      group.elapsed_ms = sample.elapsed_ms;
+      int index = 0;
+      for (const auto& image : row->images) {
+        group.pictures.push_back(
+            {index++, row->pts, row->marks.front(), image});
+      }
+      output.Line(wire::ToJson(group));
+    }
+  }
+  void Log(const std::string& line) override { output.Log(line); }
+  void Finished(const engine::RunResult&) override {}
+};
+
+// Its engine is a worker of its own, which has its own watch: a check before it
+// may take minutes, when a model is prepared for the first time.
+int Inspected(os::JsonOut& out, const model::Plan& plan,
+              const std::vector<std::string>& taps, bool matched,
+              std::int64_t timeout_ms) {
+  const auto& own = os::places();
+  engine::SupervisorEngine worker(
+      engine::SupervisorOptions{own.worker, {forge::Binaries(own.plugins)}});
+  const auto report =
+      worker.Validate(plan, {}, engine::CancelToken(os::StopRequested));
+  if (report.status != engine::Report::Status::kOk) {
+    return Usage(out, report.message);
+  }
+  auto variant = engine::Inspect(worker, plan, report.pads, taps);
+  if (const auto* error = std::get_if<std::string>(&variant)) {
+    return Usage(out, *error);
+  }
+  auto& job = std::get<engine::Inspection>(variant);
+  job.options.timeout_ms = timeout_ms;
+  auto run = worker.Run(job.plan, {}, job.options,
+                        std::make_shared<Stream>(out, taps.size(), matched));
+  const auto result =
+      run.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
+  return os::LastLine(out, Summary(out, result, {}), ExitCode(result),
+                      engine::policy::kStopForceKillMs);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -226,6 +289,14 @@ int main(int argc, char** argv) {
   if (!gps::programs::StartGStreamer(&argc, &argv)) return 2;
 
   std::vector<std::string> given{argv + 1, argv + argc};
+  std::vector<std::string> taps;
+  while (const auto name = Taken(given, "--inspect")) taps.push_back(*name);
+  const auto flag = std::find(given.begin(), given.end(), "--matched");
+  const bool matched = flag != given.end();
+  if (matched) {
+    if (taps.empty()) return Usage(out, "--matched requires --inspect");
+    given.erase(flag);
+  }
   Wanted wanted;
   if (const auto file = Taken(given, "--picture")) {
     if (file->empty()) return Usage(out, "--picture needs a file to write");
@@ -255,7 +326,8 @@ int main(int argc, char** argv) {
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   os::ForceEndSays(out, Summary(out, engine::Hangs(), {}));
-  if (options.timeout_ms > 0) {  // also while an element blocks at its start
+  if (options.timeout_ms > 0 && taps.empty()) {
+    // Also while an element blocks at its start.
     os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
   }
   engine::LocalEngine engine;
@@ -265,6 +337,10 @@ int main(int argc, char** argv) {
   const model::Plan plan = std::move(std::get<doc::SelectedPlan>(picked).plan);
   if (!alone.empty() && plan.Find(alone) == nullptr) {
     return Usage(out, "--element " + alone + ": it is not in " + path);
+  }
+  if (!taps.empty()) {
+    if (!wanted.file.empty() || !alone.empty()) return Usage(out, kUsage);
+    return Inspected(out, plan, taps, matched, options.timeout_ms);
   }
   if (!wanted.file.empty()) return Picture(out, plan, wanted);
   const auto print = std::make_shared<Print>(out, path, alone, plan);

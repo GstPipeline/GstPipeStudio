@@ -4,11 +4,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -28,8 +31,9 @@
 namespace gps::engine {
 namespace {
 
-constexpr int kLongestSide = 1024;  // enough to read a label
-constexpr double kNoneMs = 60'000;  // no picture for so long: there is none
+constexpr int kLongestSide = 1024;      // enough to read a label
+constexpr double kNoneMs = 60'000;      // no picture for so long: there is none
+constexpr std::size_t kMostPlaces = 4;  // at once
 constexpr const char* kPerSecond = "4";
 constexpr const char* kJpegEnd = "\xFF\xD9";
 
@@ -110,9 +114,9 @@ std::variant<Place, std::string> PlaceOf(Catalog& catalog,
 }
 
 // No side longer than kLongestSide, and even, as JPEG's colours want it.
-Size Shrunk(Size size) {
-  const double by = std::min(1.0, static_cast<double>(kLongestSide) /
-                                      std::max(size.width, size.height));
+Size Shrunk(Size size, int limit = kLongestSide) {
+  const double by = std::min(
+      1.0, static_cast<double>(limit) / std::max(size.width, size.height));
   const auto side = [&](int of) {
     return std::max(2, static_cast<int>(std::lround(of * by / 2)) * 2);
   };
@@ -143,7 +147,8 @@ class Changed {
   }
 
   // Where the pipeline ends, only the time is kept.
-  void EndQuietly(Catalog& catalog, const std::vector<PadReport>& pads) {
+  void EndQuietly(Catalog& catalog, const std::vector<PadReport>& pads,
+                  bool inspecting = false) {
     std::vector<model::Plan::Element> kept, ends;
     for (const model::Plan::Element& e : plan_.elements) {
       const auto info = catalog.Factory(e.factory);
@@ -157,6 +162,9 @@ class Changed {
         const auto set = end.props.find(same);
         if (set != end.props.end()) props[same] = set->second;
       }
+      // At its own speed: of a film that runs through as fast as it can, each
+      // place would show other frames.
+      if (inspecting) props = {{"sync", "true"}, {"async", "false"}};
       for (model::Plan::Link& link : plan_.links) {
         if (link.sink.element != end.name) continue;
         link.sink = {Add("fakesink", props), "sink"};
@@ -165,8 +173,11 @@ class Changed {
     }
     for (const PadReport& pad : pads) {
       const auto key = model::SrcFromText(pad.element, pad.identity);
+      if (inspecting && pad.spare) continue;
       if (pad.is_src && !pad.linked && key && plan_.Find(pad.element)) {
-        Connect(*key, Add("fakesink", {{"sync", "true"}}));
+        Connect(*key,
+                Add("fakesink", {{"sync", "true"},
+                                 {"async", inspecting ? "false" : "true"}}));
       }
     }
     std::erase_if(plan_.params, [&](const model::Plan::Param& p) {
@@ -175,26 +186,34 @@ class Changed {
   }
 
   // Everything goes on as it did; a second way leads to the files.
-  void Branch(const Place& place, Size picture, const std::string& files) {
+  std::string Branch(const Place& place, Size picture,
+                     const std::string& files) {
     const std::string tee = Add("tee");
     plan_.elements.back().request_src = {{"src_%u", 2}};
     const auto link =
         std::find_if(plan_.links.begin(), plan_.links.end(),
                      [&](const auto& l) { return l.src == place.pad; });
-    if (link == plan_.links.end()) return;  // each output has one by now
+    if (link == plan_.links.end()) return {};  // each output has one by now
     const std::string caps = std::exchange(link->caps, "");
-    link->src = {tee, "src_%u", 0};
-    Connect(place.pad, tee, caps);
-    at_ = {tee, "src_%u", 1};
-    Then("queue", {{"leaky", "downstream"},
-                   {"max-size-buffers", "1"},
-                   {"max-size-bytes", "0"},
-                   {"max-size-time", "0"}});
-    Then("videorate", {{"drop-only", "true"}, {"max-rate", kPerSecond}});
     // Behind DeepStream videoscale may crash, off the card too.
     const bool by_card =
         place.memory == "memory:NVMM" ||
         (place.memory.empty() && IsMarked(plan_, place.pad.element));
+    // The look comes first, and by the card in the same step: what follows may
+    // draw into this very picture, as nvdsosd does.
+    link->src = {tee, "src_%u", 1};
+    Connect(place.pad, tee, caps);
+    at_ = {tee, "src_%u", 0};
+    const auto wait = [&] {
+      Then("queue", {{"leaky", "downstream"},
+                     {"max-size-buffers", files.empty() ? "4" : "1"},
+                     {"max-size-bytes", "0"},
+                     {"max-size-time", "0"}});
+    };
+    if (!by_card) wait();
+    if (!files.empty()) {
+      Then("videorate", {{"drop-only", "true"}, {"max-rate", kPerSecond}});
+    }
     if (by_card) {
       if (place.cameras > 1) {
         const Grid grid = GridFor(place.cameras);
@@ -206,6 +225,7 @@ class Changed {
       }
       Then("nvvideoconvert");
       next_ = SizeCaps(picture);
+      wait();
     } else if (place.memory == "memory:GLMemory") {
       Then("gldownload");
     } else if (place.memory == "memory:CUDAMemory") {
@@ -217,10 +237,12 @@ class Changed {
       next_ = SizeCaps(picture);
     }
     Then("jpegenc");
+    if (files.empty()) return at_.element;
     Then("multifilesink", {{"location", files},
                            {"max-files", "3"},
                            {"async", "false"},
                            {"sync", "false"}});
+    return {};
   }
 
   const model::Plan& Made() const { return plan_; }
@@ -255,6 +277,97 @@ std::string LastIn(const std::string& folder) {
 }
 
 }  // namespace
+
+std::vector<std::string> VideoOutputs(Catalog& catalog,
+                                      const std::vector<PadReport>& pads) {
+  std::vector<std::string> names;
+  for (const auto& pad : pads) {
+    if (const auto place = PicturesAt(catalog, pad)) {
+      names.push_back(model::DisplayName(place->pad));
+    }
+  }
+  return names;
+}
+
+std::vector<std::string> Around(const model::Plan& plan,
+                                const std::vector<std::string>& outputs,
+                                const std::vector<std::string>& chosen) {
+  const auto of = [](const std::string& output, const std::string& element) {
+    return output.starts_with(element + ".");
+  };
+  std::set<std::string> wanted;
+  for (const std::string& one : chosen) {
+    for (const std::string& output : outputs) {
+      if (output == one || of(output, one)) wanted.insert(output);
+    }
+    if (chosen.size() > 1) continue;  // these, and no others
+    for (const model::Plan::Link& link : plan.links) {
+      const std::string from = model::DisplayName(link.src);
+      if (link.sink.element == one) wanted.insert(from);
+      if (from != one) continue;
+      for (const std::string& output : outputs) {
+        if (of(output, link.sink.element)) wanted.insert(output);
+      }
+    }
+  }
+  std::vector<std::string> in_order;
+  for (const std::string& element : model::FlowOrder(plan)) {
+    std::ranges::copy_if(
+        outputs, std::back_inserter(in_order),
+        [&](const auto& output) { return of(output, element); });
+  }
+  std::vector<std::string> first;
+  std::ranges::copy_if(
+      in_order, std::back_inserter(first),
+      [&](const auto& output) { return wanted.contains(output); });
+  if (first.empty() && !in_order.empty()) {
+    first = {in_order.front()};
+    if (in_order.size() > 1) first.push_back(in_order.back());
+  }
+  if (first.size() > kMostPlaces) first.resize(kMostPlaces);
+  return first;
+}
+
+std::variant<Inspection, std::string> Inspect(
+    Catalog& catalog, const model::Plan& plan,
+    const std::vector<PadReport>& pads,
+    const std::vector<std::string>& outputs) {
+  if (outputs.empty() || outputs.size() > kMostPlaces) {
+    return "Choose one to four video outputs.";
+  }
+  Changed changed(plan);
+  changed.EndQuietly(catalog, pads, true);
+  RunOptions options;
+  std::map<std::string, Place> choices;
+  for (const auto& pad : pads) {
+    if (const auto at = PicturesAt(catalog, pad)) {
+      choices.emplace(model::DisplayName(at->pad), *at);
+    }
+  }
+  std::string all;
+  for (const auto& [name, place] : choices) {
+    all += (all.empty() ? "" : ", ") + name;
+  }
+  for (const auto& name : outputs) {
+    if (std::count(outputs.begin(), outputs.end(), name) > 1) {
+      return "Choose " + name + " only once.";
+    }
+    const auto it = choices.find(name);
+    if (it == choices.end()) {
+      return name + " gives no unpacked video. " +
+             (all.empty() ? "No output of this pipeline does."
+                          : "These do: " + all);
+    }
+    const Place& at = it->second;
+    const Grid grid = GridFor(at.cameras);
+    const auto size =
+        Shrunk({at.size.width * grid.columns, at.size.height * grid.rows}, 480);
+    auto end = changed.Branch(at, size, "");
+    if (end.empty()) return "No video link at " + name;
+    options.previews.push_back(end);
+  }
+  return Inspection{changed.Made(), options};
+}
 
 std::variant<Glimpse, std::string> Look(Engine& engine, const model::Plan& plan,
                                         const std::vector<PadReport>& pads,

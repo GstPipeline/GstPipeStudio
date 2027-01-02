@@ -21,7 +21,7 @@ foreach(library Core DBus Gui Widgets XcbQpa)
     install(DIRECTORY ${qt}/lib/ DESTINATION ${private}/lib COMPONENT studio FILES_MATCHING PATTERN "libQt6${library}.so.*"
             PATTERN cmake EXCLUDE PATTERN pkgconfig EXCLUDE PATTERN metatypes EXCLUDE PATTERN "objects-*" EXCLUDE)
 endforeach()
-foreach(plugin platforms/libqxcb platformthemes/libqxdgdesktopportal platforminputcontexts/libcomposeplatforminputcontextplugin
+foreach(plugin imageformats/libqjpeg platforms/libqxcb platformthemes/libqxdgdesktopportal platforminputcontexts/libcomposeplatforminputcontextplugin
                platforminputcontexts/libibusplatforminputcontextplugin)
     get_filename_component(folder ${plugin} DIRECTORY)
     install(PROGRAMS ${qt}/plugins/${plugin}.so DESTINATION ${private}/plugins/${folder} COMPONENT studio)

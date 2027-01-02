@@ -16,7 +16,7 @@ foreach(module
         model/padkey model/caps model/capswords model/mismatch model/catalog model/change model/kind model/filesetting model/everyday model/factoryfilter model/stock model/plan model/planjson model/graph model/meter
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/culprit gst/mainloop gst/crash gst/found gst/pipeline gst/parse gst/registry gst/pretend
-        engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/unset engine/copies engine/shape engine/chroma engine/metadata engine/deepstream engine/glimpse engine/local engine/supervisor
+        engine/api engine/comparison engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/unset engine/copies engine/shape engine/chroma engine/metadata engine/deepstream engine/glimpse engine/local engine/supervisor
         doc/conffile doc/codetext doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/ownsource doc/filenaming doc/planning doc/editrules doc/editops doc/remedy
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/found doc/answer doc/backups doc/known doc/versions doc/pace doc/peek
         doc/timeline doc/hotexit doc/padrows doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice
@@ -35,7 +35,7 @@ endforeach()
 if(Qt6_FOUND)
     foreach(module
             qtui/portal qtui/theme qtui/scale qtui/frame qtui/background qtui/filewatch qtui/prompt qtui/dragged qtui/rows qtui/searchfield qtui/splitter qtui/words
-            ui/look ui/dock
+            ui/look ui/debugger ui/dock
             ui/codeview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/peek ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
             ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/modelview ui/modelflow ui/codeflow ui/shareflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window
