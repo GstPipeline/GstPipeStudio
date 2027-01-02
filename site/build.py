@@ -55,6 +55,22 @@ EXAMPLES = [
     'record-the-microphone', 'find-the-slow-one',
 ]
 
+# The projects above them, which need more than one file: their folder, a picture
+# and whose recording it shows.
+PROJECTS = [
+    ('films', 'What the films use', 'film-photos.webp',
+     'A camera that dies, a counter that stays at 0, a photo of every truck. '
+     'Each begins with what does not work, and ends with the program that '
+     'does.', 'Kathinka Engels / Sounds of Changes', '3.0'),
+    ('robot-eyes', 'Eyes for a robot', 'robot-eyes.webp',
+     'Find people, follow one, turn to them, wait for who is lost, choose '
+     'among four cameras: six short Python programs over one detector.',
+     'MEVA, Kitware and IARPA', '4.0'),
+]
+
+# What the viewer shows besides the gallery's.
+VIEWED = {'four-cameras': 'robot-eyes/wall'}
+
 # The films of the first page: their address on YouTube, how long they are, and
 # what is seen. media/film-<name>.mp4 is a silent part, which plays by itself.
 FILMS = {
@@ -168,7 +184,8 @@ class Site:
     self.out = out
     self.wasm = wasm
     self.examples = {n: Example(n) for n in EXAMPLES}
-    every = list(self.examples.values())
+    self.viewed = {n: Example(at) for n, at in VIEWED.items()}
+    every = [*self.examples.values(), *self.viewed.values()]
     for example, answer in zip(every, drawn(wasm, [e.text for e in every])):
       example.picture, example.launch = answer['svg'], answer['launch']
     self.not_yet = not_yet()
@@ -221,12 +238,29 @@ class Site:
     out = []
     for name in names:
       e = self.examples[name]
-      picture = inline(e.picture)
+      # Large enough to read: what is too wide goes on beyond the edge.
+      picture = re.sub(
+          r'width="(\d+)" height="(\d+)"',
+          lambda m: ' '.join(f'{side}="{int(n) * 0.72:.0f}"' for side, n in
+                             zip(('width', 'height'), m.groups())),
+          inline(e.picture), count=1)
       out.append(
           f'<li><a href="{root}examples/{name}/"><span class="shot canvas">'
           f'{picture}</span><b>{html.escape(e.title)}</b>'
           f'<span>{html.escape(e.words)}</span></a></li>')
     return f'<ul class="gallery">{"".join(out)}</ul>'
+
+  def projects(self, root):
+    out = []
+    for folder, title, picture, words, owner, licence in PROJECTS:
+      terms = f'https://creativecommons.org/licenses/by/{licence}/'
+      out.append(
+          f'<li><a href="{CODE.replace("/blob/", "/tree/")}examples/{folder}">'
+          f'<img src="{root}media/{picture}" alt="" width="800" height="450" '
+          f'loading="lazy"><b>{title}</b><span>{words}</span></a>'
+          f'<small>Recording: {owner}, <a href="{terms}">CC BY {licence}</a>, '
+          'drawn over</small></li>')
+    return f'<ul class="gallery projects">{"".join(out)}</ul>'
 
   # ---- the guide
 
@@ -301,15 +335,19 @@ class Site:
 
   def gallery_pages(self):
     self.write(
-        'examples/', f'GStreamer examples that work · {TITLE}',
-        'GStreamer pipelines for cameras, recording, the network and more, '
-        'each with its picture, its parameters and its gst-launch line.',
+        'examples/', f'DeepStream and GStreamer examples · {TITLE}',
+        'Vision projects with NVIDIA DeepStream and Python, and GStreamer '
+        'pipelines for cameras, recording and the network, to run and change.',
         '<div class="hero" style="padding-bottom:0"><h1 style="font-size:'
-        'clamp(2.2rem,5vw,3.6rem)">Examples</h1><p class="lead">Pipelines '
-        'that work as they are. Each says what it does, which values are '
-        'yours to change, and what it is as a gst-launch line. In the program '
-        'they are under Help &gt; Open an Example.</p></div>'
-        '<div class="story">' + literal(self.gallery(EXAMPLES, '../')) +
+        'clamp(2.2rem,5vw,3.6rem)">Examples</h1><p class="lead">Files to run, '
+        'to break and to change.</p></div><div class="story">'
+        '<h2>Vision projects</h2><p>A detector, and a program that acts on '
+        'what it finds. For NVIDIA DeepStream.</p>'
+        + self.projects('../') +
+        '<h2>Single pipelines</h2><p>They need no graphics card. '
+        'Each says which values are yours to change. In the program they are '
+        'under Help &gt; Open an Example.</p>'
+        + literal(self.gallery(EXAMPLES, '../')) +
         '</div>')
     for name, e in self.examples.items():
       values = ''.join(
@@ -358,7 +396,7 @@ class Site:
         shutil.copy(pathlib.Path(PREVIEW) / f'{name}.mp4', media)
     shutil.copy(self.wasm, self.out / 'viewer.wasm')
     ex_json = {n: {'title': e.title, 'text': e.text, 'launch': e.launch}
-               for n, e in self.examples.items()}
+               for n, e in (self.examples | self.viewed).items()}
     (self.out / 'examples.json').write_text(json.dumps(ex_json))
     (self.out / '.nojekyll').touch()
     (self.out / 'sitemap.xml').write_text(
@@ -376,8 +414,8 @@ class Site:
     self.guide()
     self.gallery_pages()
     self.write('view/', f'GStreamer pipeline viewer · {TITLE}',
-               'Paste a gst-launch line and see the pipeline. It is drawn in '
-               'your browser; nothing is sent.',
+               'Paste a gst-launch line, or the code that holds one, and see '
+               'the pipeline. It is drawn in your browser; nothing is sent.',
                (HERE / 'view.html').read_text(), 'viewer')
     self.write('404.html', f'No such page · {TITLE}',
                'There is no page at this address.',

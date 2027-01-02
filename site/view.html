@@ -1,8 +1,8 @@
 <div class="look">
   <section class="write">
     <h1>Look at a pipeline</h1>
-    <p>Paste a gst-launch line or a .conf file. It is drawn in your browser, and nothing is sent.</p>
-    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line or a .conf file" placeholder="videotestsrc ! videoconvert ! autovideosink"></textarea>
+    <p>Paste a gst-launch line, the Python or C++ code that holds one, or a .conf file. It is drawn in your browser, and nothing is sent.</p>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line, code or a .conf file" placeholder="videotestsrc ! videoconvert ! autovideosink"></textarea>
     <p class="said" id="said" role="status"></p>
     <noscript><p class="said bad">The drawing needs JavaScript. <a href="{{root}}examples/">The examples</a> show finished ones.</p></noscript>
     <div class="do">
@@ -22,9 +22,9 @@
     <div class="begin">
       <p>Paste a pipeline, or look at one of these:</p>
       <div class="do">
+        <button class="button small" type="button" data-example="four-cameras">Four cameras and a detector</button>
         <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
         <button class="button small" type="button" data-example="four-in-one">Four pictures in one</button>
-        <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
       </div>
     </div>
   </div>

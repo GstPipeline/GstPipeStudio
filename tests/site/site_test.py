@@ -6,6 +6,7 @@ tests/site/site_test.py <build-site>
 # SPDX-License-Identifier: MIT
 
 import html.parser
+import json
 import pathlib
 import re
 import subprocess
@@ -60,11 +61,28 @@ def lost_in_texts(repo):
   return wrong
 
 
+def misread(repo, wasm):
+  """What the viewer says to texts that people paste."""
+  told = {
+      'videotestsrc ! fakesink': 2,
+      'p = Gst.parse_launch("videotestsrc ! identity ! fakesink")': 3,
+      '<img src=x> ! fakesink': 'no element',
+      'videotestsrc ! ! fakesink': 'missing',
+  }
+  answers = json.loads(subprocess.run(
+      ['node', repo / 'site/viewer/draw.mjs', wasm], check=True, text=True,
+      input=json.dumps(list(told)), capture_output=True).stdout)
+  return [f'the viewer says {got.get("error") or got["elements"]!r} to {text}'
+          for (text, want), got in zip(told.items(), answers)
+          if not (got.get('elements') == want if isinstance(want, int)
+                  else want in got.get('error', ''))]
+
+
 def main():
   root = pathlib.Path(sys.argv[1]).resolve()
   pages = {f: Page(f) for f in root.rglob('*.html')}
   repo = pathlib.Path(__file__).resolve().parents[2]
-  wrong = lost_in_texts(repo)
+  wrong = lost_in_texts(repo) + misread(repo, root / 'viewer.wasm')
   checked = 0
   # The software centres show the window's picture from here.
   for told in (repo / 'packaging').glob('*.metainfo.xml'):

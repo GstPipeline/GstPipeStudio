@@ -53,6 +53,8 @@ bool IsConf(std::string_view text) {
 }
 
 const char *Drawn(const Graph &graph) {
+  if (graph.elements().empty())
+    return Problem("There is no element in this text.");
   const auto plan = gps::doc::PlanOf(graph);
   if (const auto *wrong = std::get_if<gps::model::PlanError>(&plan)) {
     return Problem(wrong->message);
