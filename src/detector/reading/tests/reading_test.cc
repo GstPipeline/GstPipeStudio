@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 #include "detector/reading/reading.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -128,6 +129,34 @@ int main() {
                              "sure it is of any thing. A box is its centre and "
                              "its size, in squares of the picture, from the "
                              "box's own square on"));
+  }
+  {  // an output for each size: all of them are read, never one alone
+    Answer answer = SizesApart();
+    const Reading r = read(answer);
+    GPS_CHECK(r.things == 6300 && r.from_spot && r.any && !r.which);
+    GPS_CHECK(r.box.next ==
+              (std::vector<Place::Next>{{"bbox_16", 4800}, {"bbox_32", 6000}}));
+    GPS_CHECK(FindsBoth(answer, r));
+    GPS_CHECK(InWords(r).starts_with(
+        "6300 boxes in bbox_8, bbox_16, bbox_32, each with 3 scores in cls_8, "
+        "cls_16, cls_32 and how sure it is of any thing."));
+    std::ranges::reverse(answer);  // in whatever order they come
+    GPS_CHECK(FindsBoth(answer, read(answer)));
+
+    for (Tensor& t : answer) {  // of dogs alone: two numbers, each by itself
+      if (!t.name.starts_with("cls_")) continue;
+      for (std::size_t i = 0; i < t.values.size() / kClasses; ++i) {
+        t.values[i] = t.values[(i * kClasses) + 2];
+      }
+      t.values.resize(t.values.size() / kClasses);
+      t.dims[1] = 1;
+    }
+    const auto dogs = ReadingOf({answer}, 1, kPicture);
+    GPS_CHECK(std::holds_alternative<Reading>(dogs));
+    const std::vector<Thing> found =
+        ThingsIn(answer, std::get<Reading>(dogs), kPicture, 0.25);
+    GPS_CHECK(found.size() == 1 && Near(found[0].left, Things()[0].left) &&
+              Near(found[0].score, Things()[0].score));
   }
   for (const bool relative : {false, true}) {  // as many, but near their spots
     Answer answer = FromSpots();

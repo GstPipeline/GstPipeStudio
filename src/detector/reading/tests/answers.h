@@ -131,6 +131,34 @@ inline Answer FromSpots() {
   return {t};
 }
 
+// The same, but each size of square in outputs of its own, and the kinds of
+// numbers apart: twelve in all, with some points that are no boxes.
+inline Answer SizesApart() {
+  const Tensor whole = FromSpots().front();
+  constexpr int kAll = 5 + kClasses;
+  Answer answer;
+  struct Kind {
+    const char* name;
+    int first, numbers;
+  };
+  for (const auto& [name, first, numbers] :
+       {Kind{"cls_", 5, kClasses}, Kind{"obj_", 4, 1}, Kind{"bbox_", 0, 4},
+        Kind{"kps_", 0, 2}}) {
+    std::size_t at = 0;
+    for (const int size : kSpots) {
+      const int things = (640 / size) * (480 / size);
+      Tensor t{name + std::to_string(size), {things, numbers}, {}};
+      for (int i = 0; i < things; ++i, at += kAll) {
+        for (int n = first; n < first + numbers; ++n) {
+          t.values.push_back(whole.values[at + static_cast<std::size_t>(n)]);
+        }
+      }
+      answer.push_back(t);
+    }
+  }
+  return answer;
+}
+
 }  // namespace gps::detector::testing
 
 #endif  // GPS_DETECTOR_READING_TESTS_ANSWERS_H_

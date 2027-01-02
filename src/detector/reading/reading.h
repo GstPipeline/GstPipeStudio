@@ -4,7 +4,8 @@
 // Every detector gives some number of things, each with four numbers for its
 // box and how sure it is of a class; they differ in where these stand, and in
 // what the four numbers mean, for which one rule helps: a model that looks at
-// every spot of the picture tells of each what is near it.
+// every spot of the picture tells of each what is near it. Some give the spots
+// of each size in outputs of their own.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DETECTOR_READING_READING_H_
 #define GPS_DETECTOR_READING_READING_H_
@@ -24,9 +25,16 @@ struct Tensor {  // one output, for one picture
 };
 using Answer = std::vector<Tensor>;  // all it gives for one picture
 
-struct Place {  // number n of thing t: values[first + t * thing + n * number]
+struct Place {   // number n of thing t: values[first + t * thing + n * number]
+  struct Next {  // the things from this one on are in another output, where
+                 // they are counted from 0 again
+    std::string tensor;
+    int from = 0;
+    bool operator==(const Next&) const = default;
+  };
   std::string tensor;
   int first = 0, thing = 1, number = 1;
+  std::vector<Next> next{};
   bool operator==(const Place&) const = default;
 };
 

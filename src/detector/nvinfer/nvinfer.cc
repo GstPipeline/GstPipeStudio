@@ -39,6 +39,7 @@ constexpr char kIncludes[] = R"(
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nvdsinfer_custom_impl.h>
@@ -50,11 +51,60 @@ constexpr char kSignature[] =
     const NvDsInferParseDetectionParams& params, std::vector<NvDsInferObjectDetectionInfo>& objects) {
 )";
 
+// How the C++ finds a number when all things are in one output,
+constexpr char kInOne[] = R"(
+  Numbers(const std::vector<NvDsInferLayerInfo>& layers, const std::string& name, int first, int thing, int number)
+      : first(first), thing(thing), number(number) {
+    for (const NvDsInferLayerInfo& one : layers) {
+      if (one.layerName == name) layer = &one;
+    }
+    if (layer == nullptr) std::fprintf(stderr, "The model gives no %s.\n", name.c_str());
+  }
+  float operator()(int t, int n) const {
+    const int at = first + t * thing + n * number;
+)";
+// and when those of each size of square are in one of their own.
+constexpr char kInSeveral[] = R"(
+  struct Part {  // an output, and the first thing that is in it
+    std::string name;
+    int from;
+    const NvDsInferLayerInfo* layer = nullptr;
+  };
+  std::vector<Part> parts;
+
+  Numbers(const std::vector<NvDsInferLayerInfo>& layers, std::vector<Part> all, int first, int thing, int number)
+      : first(first), thing(thing), number(number), parts(std::move(all)) {
+    for (Part& part : parts) {
+      for (const NvDsInferLayerInfo& one : layers) {
+        if (one.layerName == part.name) part.layer = &one;
+      }
+      layer = part.layer;
+      if (layer == nullptr) {
+        std::fprintf(stderr, "The model gives no %s.\n", part.name.c_str());
+        return;
+      }
+    }
+  }
+  float operator()(int t, int n) const {
+    std::size_t in = parts.size() - 1;
+    while (t < parts[in].from) --in;
+    const NvDsInferLayerInfo* const layer = parts[in].layer;
+    const int at = first + (t - parts[in].from) * thing + n * number;
+)";
+
 // One set of numbers as a line of the function: where number n of thing t is.
 std::string Line(const char* name, const Place& place, const char* about) {
-  return std::string("  const Numbers ") + name + "{layers, " +
-         CppLiteral(place.tensor) + ", " + N(place.first) + ", " +
-         N(place.thing) + ", " + N(place.number) + "};  // " + about + "\n";
+  std::string where = CppLiteral(place.tensor);
+  if (!place.next.empty()) {
+    where = "{{" + where + ", 0}";
+    for (const Place::Next& next : place.next) {
+      where += ", {" + CppLiteral(next.tensor) + ", " + N(next.from) + "}";
+    }
+    where += "}";
+  }
+  return std::string("  const Numbers ") + name + "{layers, " + where + ", " +
+         N(place.first) + ", " + N(place.thing) + ", " + N(place.number) +
+         "};  // " + about + "\n";
 }
 
 }  // namespace
@@ -182,17 +232,7 @@ std::string ParserText(const std::string& name, const Reading& r,
 struct Numbers {
   const NvDsInferLayerInfo* layer = nullptr;
   int first, thing, number;
-
-  Numbers(const std::vector<NvDsInferLayerInfo>& layers, const std::string& name, int first, int thing, int number)
-      : first(first), thing(thing), number(number) {
-    for (const NvDsInferLayerInfo& one : layers) {
-      if (one.layerName == name) layer = &one;
-    }
-    if (layer == nullptr) std::fprintf(stderr, "The model gives no %s.\n", name.c_str());
-  }
-  float operator()(int t, int n) const {
-    const int at = first + t * thing + n * number;
-)" +
+)" + std::string(r.box.next.empty() ? kInOne : kInSeveral) +
       std::string(
           r.which
               ? R"(    if (layer->dataType == INT32) return static_cast<float>(static_cast<const int*>(layer->buffer)[at]);

@@ -188,5 +188,6 @@ int main() {
   ReadsTheSame("three", ThreeTables());
   ReadsTheSame("any", ThingThenClass());
   ReadsTheSame("spots", FromSpots());
+  ReadsTheSame("apart", SizesApart());
   return gps::testing::Finish("nvinfer_test");
 }
