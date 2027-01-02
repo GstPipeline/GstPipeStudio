@@ -32,12 +32,19 @@ SITE = 'https://gstpipeline.github.io/GstPipeStudio/'
 CODE = 'https://github.com/GstPipeline/GstPipeStudio/blob/main/'
 TITLE = 'GstPipeStudio'
 
-GUIDE = [
-    ('Begin', ['install', 'first-pipeline']),
-    ('Do something with it', ['from-gst-launch', 'cameras', 'problems', 'slow',
-                              'use-it', 'own-element', 'deepstream', 'ai']),
-    ('Look something up', ['words', 'commands', 'language', 'file']),
-]
+
+def guide_order():
+  """The guide's groups and their pages, as its first page lists them."""
+  groups = []
+  for line in (REPO / 'docs/guide/README.md').read_text().splitlines():
+    if heading := re.fullmatch(r'\*\*([^,*]+).*\*\*', line):
+      groups.append((heading[1], []))
+    elif page := re.match(r'(?:-|\d\.) \[[^]]+\]\(([\w-]+)\.md\)', line):
+      groups[-1][1].append(page[1])
+  return groups
+
+
+GUIDE = guide_order()
 
 # The gallery's order: from what everybody can try to what one looks for.
 EXAMPLES = [
