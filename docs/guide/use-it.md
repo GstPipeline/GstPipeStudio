@@ -269,6 +269,7 @@ objects by source and avoid assuming that one request represents every image.
 
 | | Needs GstPipeStudio there | Good for |
 |---|---|---|
+| Code | no | most programs: it hears what was found and changes settings while it plays |
 | `gps-run` | yes | trying, scripts, services |
 | An element | yes | programs that use GStreamer already |
 | A library | no | a product you hand over |

@@ -28,7 +28,7 @@ camera or a connection. From then on it is checked like your own.
 | *The camera … is gone* | It went off, or the network did, and with it all the others. | The button beside it: DeepStream asks it again, and the others play on. [When a camera goes](deepstream.md#when-a-camera-goes) |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |
 | *A queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |
-| *It writes H.264 with 4:2:2 colours* | A webcam or a screen gives finer colours than most videos have, and `x264enc` keeps them. A player opens such a recording. The decoder of most NVIDIA cards does not, and DeepStream then speaks of *not enough memory or failing driver*. | The button beside it asks for `profile=high`. For a recording you already have: `ffmpeg -i video.mp4 -pix_fmt yuv420p copy.mp4` |
+| *It writes H.264 with 4:2:2 colours*, on Ubuntu 24.04 *4:4:4* | A webcam or a screen gives finer colours than most videos have, and `x264enc` keeps them. A player opens such a recording. The decoder of most NVIDIA cards does not, and DeepStream then speaks of *not enough memory or failing driver*. | The button beside it asks for `profile=high`. For a recording you already have: `ffmpeg -i video.mp4 -pix_fmt yuv420p copy.mp4` |
 | *… wants dozens of pictures before it gives the first* | `x264enc` looks ahead to compress better, and behind a `tee` the other branch does not wait that long. | `tune=zerolatency` on the encoder. |
 
 ## Free pads
