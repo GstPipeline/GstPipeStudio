@@ -56,6 +56,11 @@ struct Silent : qtui::Prompt {
   Text AskProject(const std::string&) override {
     return Unexpected("AskProject");
   }
+  std::optional<qtui::TemplateAnswer> AskTemplate(
+      const qtui::TemplateQuestion&) override {
+    Unexpected("AskTemplate");
+    return std::nullopt;
+  }
   std::optional<qtui::PackageAnswer> AskPackage(
       const qtui::PackageAnswer&) override {
     Unexpected("AskPackage");

@@ -295,19 +295,26 @@ std::vector<TemplateFile> Session::TemplateFiles() const {
   return doc::TemplateFiles(folder(), libraries_);
 }
 
-std::optional<std::string> Session::SaveTemplate(const std::string& name,
+bool Session::InLibrary(const TemplateFile& file) const {
+  return !libraries_.empty() && os::FolderOf(file.path) == libraries_.back();
+}
+
+std::optional<std::string> Session::SaveTemplate(const model::Graph& content,
+                                                 const std::string& name,
                                                  bool overwrite) const {
   if (libraries_.empty()) return "there is no library to save it in";
-  return doc::SaveTemplate(graph_, templates(), name, libraries_.back(),
+  return doc::SaveTemplate(content, templates(), name, libraries_.back(),
                            overwrite);
 }
 
 std::map<std::string, std::string> Session::Owners() const {
-  std::map<std::string, std::string> owners;
+  std::map<std::string, Member> members;
   if (!std::holds_alternative<model::Graph>(
-          Expand(graph_, templates(), &owners))) {
+          Expand(graph_, templates(), &members))) {
     return {};
   }
+  std::map<std::string, std::string> owners;
+  for (const auto& [name, member] : members) owners[name] = member.reference;
   for (const auto& e : graph_.elements()) owners[e.name] = e.name;
   return owners;
 }

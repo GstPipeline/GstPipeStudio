@@ -29,6 +29,7 @@
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/examples/examples.h"
+#include "doc/extraction/extraction.h"
 #include "doc/launchsyntax/launchsyntax.h"
 #include "doc/library/library.h"
 #include "doc/mending/mending.h"
@@ -125,6 +126,8 @@ constexpr std::array kCommands{
     Command{kShare, "part", "<pipeline.conf> <box>...", 2, kAny,
             "Some of it, to add to another or to your code"},
     Command{kTemplates, "templates", "", 0, 0, "Those there are"},
+    Command{kTemplates, "template-make", "<pipeline.conf> <name> [<box>...]", 2,
+            kAny, "Makes one of it, or of those boxes"},
     Command{kTemplates, "template-rename", "<name> <new name>", 2, 2,
             "Gives one another name"},
     Command{kTemplates, "template-remove", "<name>", 1, 1,
@@ -162,6 +165,11 @@ Example
   gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
                           {"op":"add_after","element":"s","factory":"autovideosink"}]'
   gps-edit picture cam.conf cam.svg
+  gps-edit template-make cam.conf "Find people" nvinfer_2 nvtracker_3 --replace
+With --replace the template's box stands in their place in the file;
+--overwrite: also over a template of that name. The operation open_template puts
+the elements back.
+
 An id is a name for that one command; "created" in the answer has the names in
 the file: videotestsrc_0, autovideosink_1.
 
@@ -655,6 +663,11 @@ int main(int argc, char** argv) {
       scheme = light ? doc::PictureScheme::kLight : doc::PictureScheme::kDark;
     }
   }
+  doc::ExtractOrder extract;
+  if (command == "template-make") {
+    extract.in_place = std::erase(args, "--replace") > 0;
+    extract.overwrite = std::erase(args, "--overwrite") > 0;
+  }
   if (args.size() <= known->fewest || args.size() - 1 > known->most) {
     return Usage(out, "gps-edit " + Typed(*known));
   }
@@ -745,7 +758,21 @@ int main(int argc, char** argv) {
     return Viewed(out, args, session, engine);
   }
   gps::json::Writer w;
-  if (command == "edit") {
+  if (command == "template-make") {
+    extract.name = args[2];
+    extract.boxes = {args.begin() + 3, args.end()};
+    const auto answer = doc::MakeTemplate(session, extract);
+    if (const auto* bad = std::get_if<std::string>(&answer)) {
+      return Failed(out, *bad);
+    }
+    const std::string& box = std::get<doc::Extracted>(answer).box;
+    if (!box.empty()) {
+      if (auto bad = session.Save("", false)) return Failed(out, *bad);
+    }
+    Document(w, session);
+    w.Key("template").String(extract.name);
+    if (!box.empty()) w.Key("box").String(box);
+  } else if (command == "edit") {
     const std::optional<gps::json::Value> operations =
         gps::json::Parse(Input(args[2]));
     if (!operations || operations->type != gps::json::Value::Type::kArray) {

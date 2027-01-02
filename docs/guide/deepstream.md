@@ -62,6 +62,27 @@ window, press **Fill in COCO's 80**.
 
 The first time takes minutes. When you train the model again, run it again: DeepStream goes on with the old one otherwise, and says nothing.
 
+## The same row in the next pipeline
+
+Most pipelines share a part that took long to get right: the model, its tracker and what draws the boxes. Keep it as one box, a *template*:
+
+1. Select the boxes: Shift and the mouse, one by one or with a frame around them.
+2. Is there a setting that differs from use to use, such as `interval`? Rest the mouse on it and press the arrow beside it first. The new
+   box shows it.
+3. **File > Save as Template** (Ctrl+G), and a name. It says what goes in, what comes out, and which box between them you left out.
+
+The box stands where the others were and plays the same. Under **Your templates** in the list of elements it waits for the next pipeline.
+A double click shows what is inside; **Take the Template Apart** (Ctrl+Shift+G) puts the elements back.
+
+Files that its elements name, such as the model's, are found from every folder on this computer. A pipeline that you save keeps its
+templates in `templates/` beside it, and uses those from then on: a change in the library does not reach it.
+
+In a terminal, with `--replace` behind it when the box is to stand in this pipeline too:
+
+```sh
+gps-edit template-make examples/films/crossing.conf "find and follow" nvinfer_2 nvtracker_3 nvdsosd_4
+```
+
 ## Five things to know
 
 **The first check takes long.** `nvinfer` turns the model into one for your card (TensorRT) the first time: minutes, not seconds. A check

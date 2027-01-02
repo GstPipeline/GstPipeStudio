@@ -5,7 +5,9 @@
 
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
+#include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
+#include "doc/extraction/extraction.h"
 #include "doc/templates/templates.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
@@ -69,10 +71,11 @@ Answer InspectTemplate(const Studio& studio, const json::Value& arguments,
 Answer SaveTemplate(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
   const std::string name = Text(arguments, "name");
-  if (auto why = studio.session.SaveTemplate(
-          name, Flag(arguments, "overwrite", false))) {
-    return {*why, false};
-  }
+  const auto made = doc::MakeTemplate(
+      studio.session, {.boxes = doc::NamesIn(Text(arguments, "elements")),
+                       .name = name,
+                       .overwrite = Flag(arguments, "overwrite", false)});
+  if (const auto* why = std::get_if<std::string>(&made)) return {*why, false};
   if (studio.desk) studio.desk->Reread();
   json::Writer w;
   return {w.BeginObject()

@@ -27,7 +27,7 @@ State Ready() {
   s.empty = false;
   s.can_undo = true;
   s.can_redo = true;
-  s.has_selection = s.has_box = s.by_hand = true;
+  s.has_selection = s.has_box = s.has_template = s.by_hand = true;
   s.verdict = Verdict::kReady;
   return s;
 }
@@ -144,11 +144,14 @@ int main() {
   std::puts("-- nothing to undo, redo, delete");
   s = Ready();
   s.can_undo = s.can_redo = s.has_selection = s.has_box = s.by_hand = false;
+  s.has_template = false;
   GPS_CHECK(Off(Command::kUndo, s, "Nothing to undo") &&
             Off(Command::kRedo, s, "Nothing to redo") &&
             Off(Command::kDelete, s, "Nothing is selected") &&
             Off(Command::kDuplicate, s, "No element is selected") &&
             Off(Command::kCopy, s, "No element is selected") &&
+            Off(Command::kTakeApart, s, "No template's box") &&
+            WhyOff(Command::kSaveTemplate, s).empty() &&
             Off(Command::kArrange, s, "No box was moved"));
 
   std::puts("-- every command has a text; no key is used twice");

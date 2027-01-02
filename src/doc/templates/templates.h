@@ -30,11 +30,15 @@ using TemplateSource = std::function<std::variant<model::Graph, std::string>(
 // "element.property", "element.caps.<field>" (the element's caps property, else
 // its one src link's caps) or "element.<srcpad>.caps.<field>" (that pad's
 // link); "" removes. The document's own links come last, in their order. Errors
-// read "template <name>: <why>". owners, when given:
-// each element a reference placed, and that reference's id.
+// read "template <name>: <why>". members, when given: each element a reference
+// placed, by its new name. only: the one reference that is opened; "": all.
+struct Member {
+  std::string reference, inside;  // the reference's id, its name in there
+};
 std::variant<model::Graph, std::string> Expand(
     const model::Graph& doc, const TemplateSource& source,
-    std::map<std::string, std::string>* owners = nullptr);
+    std::map<std::string, Member>* members = nullptr,
+    const std::string& only = "");
 
 // Template files: <folder>/templates/<safe name>.conf, then each library folder
 // in order; folder "": the document is in no file yet, the libraries only. A

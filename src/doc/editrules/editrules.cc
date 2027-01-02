@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
@@ -323,15 +324,26 @@ std::vector<Template> OpenPads(const Graph& content, engine::Catalog& catalog) {
     const auto* info = std::get_if<model::FactoryInfo>(&answer);
     if (!info) continue;
     for (Template t : info->pad_templates) {
+      if (t.is_src && t.presence == PadPresence::kRequest) {
+        const auto asked = e.request_src.find(t.name);
+        const int count = asked == e.request_src.end() ? 0 : asked->second;
+        for (int k = 0; k < count; ++k) {
+          const SrcPadKey pad{e.name, t.name, k};
+          if (Linked(content, pad)) continue;
+          Template one = t;
+          one.name = e.name + "." + model::PadText(pad);
+          one.presence = PadPresence::kAlways;
+          out.push_back(std::move(one));
+        }
+        continue;
+      }
       const bool taken =
-          t.is_src
-              ? t.presence == PadPresence::kRequest ||
-                    std::any_of(content.links().begin(), content.links().end(),
-                                [&](const auto& l) {
-                                  return l.src.element == e.name &&
-                                         l.src.template_name == t.name;
-                                })
-              : Linked(content, SinkPadKey{e.name, t.name});
+          t.is_src ? std::any_of(content.links().begin(), content.links().end(),
+                                 [&](const auto& l) {
+                                   return l.src.element == e.name &&
+                                          l.src.template_name == t.name;
+                                 })
+                   : Linked(content, SinkPadKey{e.name, t.name});
       if (taken) continue;
       t.name = e.name + "." + t.name;
       out.push_back(std::move(t));
@@ -540,6 +552,24 @@ std::variant<Editor::Added, std::string> Editor::Append(const Graph& other) {
   return added;
 }
 
+std::variant<Editor::Added, std::string> Editor::Open(
+    const std::string& reference) {
+  if (!ReferenceNamed(graph_, reference)) {
+    return graph_.Find(reference) ? reference + " is an element, no template"
+                                  : NoElement(graph_, reference);
+  }
+  if (!templates_) return "there are no templates here";
+  std::map<std::string, Member> members;
+  auto opened = Expand(graph_, templates_, &members, reference);
+  if (auto* why = std::get_if<std::string>(&opened)) return *why;
+  graph_ = std::get<Graph>(std::move(opened));
+  Added added;
+  for (const Graph::Element& e : graph_.elements()) {
+    if (members.contains(e.name)) added.names.push_back(e.name);
+  }
+  return added;
+}
+
 Why Editor::Remove(const std::string& name, bool heal) {
   const Graph::Element* element = graph_.Find(name);
   if (!element && !ReferenceNamed(graph_, name)) return NoElement(graph_, name);
@@ -637,9 +667,10 @@ Editor::Pads Editor::PadsOf(const std::string& element, bool src,
   if (!node || !node->PadsKnown()) return {};
   Pads all = node->pads(src);
   if (!pad.empty()) {
-    all.erase(std::remove_if(all.begin(), all.end(),
-                             [&](const Template& t) { return t.name != pad; }),
-              all.end());
+    std::erase_if(all, [&](const Template& t) {
+      return t.name != pad &&
+             model::SrcFromText(element, t.name)->template_name != pad;
+    });
   }
   return all;
 }
@@ -654,22 +685,27 @@ std::variant<Editor::SrcEnd, std::string> Editor::FreeSrc(
   if (!node->PadsKnown()) {
     if (auto why = node->AsWritten(element, pad, "pad")) return *why;
   } else {
+    const Pads all = node->pads(true);
+    // A reference's may have its number in its name.
+    const bool is_one =
+        std::ranges::find(all, pad, &Template::name) != all.end();
     auto chosen = Choose(
-        element, node->pads(true), true, key.template_name,
+        element, all, true, is_one ? pad : key.template_name,
         [&](const Template& t) {
           return t.presence != PadPresence::kAlways ||
-                 !Linked(graph_, SrcPadKey{element, t.name, -1});
+                 !Linked(graph_, *model::SrcFromText(element, t.name));
         },
         others);
     if (auto* why = std::get_if<std::string>(&chosen)) return *why;
     const Template& t = std::get<Template>(chosen);
-    key.template_name = t.name;
     request = t.presence == PadPresence::kRequest;
+    if (t.presence != PadPresence::kAlways) key.template_name = t.name;
     if (t.presence == PadPresence::kAlways) {
-      if (key.ordinal >= 0) {
+      if (key.ordinal >= 0 && !is_one) {
         return element + " has no src pad " + pad + "; " + t.name +
                " is one pad";
       }
+      key = *model::SrcFromText(element, t.name);
     } else if (key.ordinal < 0) {
       key.ordinal = FirstFree(graph_, key);
     } else if (request) {

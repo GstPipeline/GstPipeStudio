@@ -149,6 +149,9 @@ int main() {
   GPS_CHECK_EQ(Text(doc::RowsOf(g, "q", {}), true), "src*");
   GPS_CHECK_EQ(Text(doc::RowsOf(g, "t", {}), true), "src_0*");
   GPS_CHECK_EQ(Text(doc::RowsOf(g, "m", {}), false), "sink_0*");
+  // A template's output of a tee inside it: that one, by its number.
+  GPS_CHECK_EQ(Text(doc::RowsOf(g, "box", {Pad("tee.src_%u#1", true)}), true),
+               "tee.src_1");
   Coming();
   MadeWhenAsked();
   return gps::testing::Finish("padrows_test");

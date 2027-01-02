@@ -35,8 +35,9 @@ struct Ends {
 };
 
 // The pads of a template's content a link to a reference of it may name, as
-// "<member>.<pad>": those without a link inside. A Request src pad is none: its
-// element would have to ask for it, and that is in the template.
+// "<member>.<pad>": those without a link inside. Of a Request src pad's: those
+// the template's element asked for ("tee_1.src_%u#1", an Always pad by now), no
+// others.
 std::vector<model::PadTemplateInfo> OpenPads(const model::Graph& content,
                                              engine::Catalog& catalog);
 
@@ -77,6 +78,9 @@ class Editor {
   // Another document's elements and references, under new names, and its links:
   // imported, pasted. Refused when one of its templates is not found here.
   std::variant<Added, std::string> Append(const model::Graph& other);
+  // The elements of the reference's template in its place, linked and set as
+  // they were played: from now on they are this document's own.
+  std::variant<Added, std::string> Open(const std::string& reference);
   // Its links, run-time parameters and traces in template copies go too. heal:
   // what it stood between is linked.
   Why Remove(const std::string& element, bool heal);

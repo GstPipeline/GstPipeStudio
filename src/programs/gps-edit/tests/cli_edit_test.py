@@ -214,6 +214,24 @@ with tempfile.TemporaryDirectory() as tmp:
     code, none = run("template-remove", "big rig")
     check(code == 1 and "no template named" in none["error"], f"no such template: {none}")
 
+    print("-- a template of some boxes, used in their place, and taken apart")
+    cam = os.path.join(tmp, "cam.conf")
+    run("new", cam)
+    run("edit", cam, json.dumps([
+        {"op": "add_element", "factory": "videotestsrc", "id": "s", "props": {"num-buffers": 5}},
+        {"op": "add_after", "id": "t", "element": "s", "factory": "tee"},
+        {"op": "add_after", "id": "a", "element": "t", "factory": "fakesink"},
+        {"op": "add_element", "factory": "fakesink", "id": "b"},
+        {"op": "connect", "src": "t", "sink": "b"}]))
+    code, made = run("template-make", cam, "two ways", "videotestsrc_0", "tee_1", "--replace")
+    check(code == 0 and made["box"] and len(made["graph"]["elements"]) == 2, f"made: {made}")
+    code, seen = run("flows", cam)
+    check(code == 0 and seen["ok"], f"it plays: {seen}")
+    code, again = run("template-make", cam, "two ways", "fakesink_2")
+    check(code == 1 and "already" in again["error"], f"not over it: {again}")
+    code, apart = run("edit", cam, json.dumps([{"op": "open_template", "element": made["box"]}]))
+    check(code == 0 and len(apart["graph"]["elements"]) == 4 and len(apart["created"]) == 2, f"apart: {apart}")
+
     print("-- a pipeline of a project: its saves keep versions and tell the project")
     project = os.path.join(tmp, "proj")
     os.makedirs(project)

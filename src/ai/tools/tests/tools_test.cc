@@ -845,8 +845,9 @@ void Templates() {
   std::puts("-- templates: saved, listed, looked at, used");
   Client c;
   GPS_CHECK_EQ(c.Tool("list_templates"), std::string(R"({"templates":[]})"));
-  GPS_CHECK_EQ(c.No("save_template", R"({"name":"cam"})"),
-               std::string("save_template: there is nothing in the document"));
+  GPS_CHECK_EQ(
+      c.No("save_template", R"({"name":"cam"})"),
+      std::string("save_template: there is nothing to make a template of"));
   c.Edit(
       R"([{"op":"add_element","factory":"videotestsrc","id":"a"},{"op":"add_element","factory":"videoconvert","id":"b"},
                {"op":"connect","src":"a","sink":"b"},{"op":"expose_param","name":"pattern","element":"a","property":"pattern"}])");
@@ -859,6 +860,10 @@ void Templates() {
       c.Tool("list_templates"),
       R"({"name":"cam","path":")" + c.folder.path() +
           R"(/templates/cam.conf","elements":["videotestsrc","videoconvert"],"parameters":["pattern"]})"));
+  c.Tool("save_template",
+         R"({"name":"colours","elements":"videoconvert_1, nobody"})");
+  GPS_CHECK(Contains(c.Tool("list_templates"),
+                     R"("elements":["videoconvert"],"parameters":[])"));
   const std::string seen = c.Tool("inspect_template", R"({"template":"cam"})");
   GPS_CHECK(
       Contains(seen,

@@ -47,7 +47,8 @@ class Rows {
       if (!t.is_src) {
         AddSink(t.name, t.presence == PadPresence::kRequest);
       } else if (t.presence == PadPresence::kAlways) {
-        AddSrc(t.name, -1, State::kThere);
+        const auto key = model::SrcFromText(box_, t.name);
+        AddSrc(key->template_name, key->ordinal, State::kThere);
       } else if (t.presence == PadPresence::kRequest) {
         AddAsked(t.name);
       } else {

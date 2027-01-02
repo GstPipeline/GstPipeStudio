@@ -49,6 +49,7 @@
 #include "ui/drawing/drawing.h"
 #include "ui/editflow/editflow.h"
 #include "ui/exportflow/exportflow.h"
+#include "ui/extractflow/extractflow.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
@@ -106,7 +107,7 @@ Document::Document(Shared shared)
                [this] {
                  Know();
                  emit FileChanged();       // Save As: another folder
-                 emit TemplatesChanged();  // or a template was written
+                 emit TemplatesChanged();  // it may be one
                  emit StateChanged();
                },
            .busy = [this](int change) { Busy(change); },
@@ -135,6 +136,15 @@ Document::Document(Shared shared)
                },
            .model = [this](const std::string& onnx,
                            const std::string& box) { BringModel(onnx, box); }}),
+      extracts_(session_, prompt_, *canvas_, edits_.arrangement(),
+                {.changed = [this] { Changed(); },
+                 .selected =
+                     [this] {
+                       ShowSelection();
+                       emit StateChanged();
+                     },
+                 .kept = [this] { emit TemplatesChanged(); },
+                 .say = [this](const std::string& text) { emit Said(text); }}),
       runs_(session_, library_, background_,
             {*problems_, *log_, *live_, *canvas_},
             std::move(shared.engine_ready), [this] { return busy_ > 0; }),
@@ -439,7 +449,7 @@ void Document::Do(Command command) {
       files_.SaveAs();
       break;
     case Command::kSaveTemplate:
-      files_.SaveTemplate();
+      extracts_.Ask();
       break;
     case Command::kExport:
       exports_.Export();
@@ -518,6 +528,8 @@ void Document::Fill(commands::State& s) const {
   s.has_selection =
       !std::holds_alternative<std::monostate>(canvas_->selection());
   s.has_box = !BoxesIn(canvas_->selection()).empty();
+  const auto* box = std::get_if<std::string>(&canvas_->selection());
+  s.has_template = box != nullptr && session_.graph().Find(*box) == nullptr;
   s.by_hand = edits_.arrangement().ByHand();
   s.validating = runs_.validating();
   s.run_wanted = run_wanted_;

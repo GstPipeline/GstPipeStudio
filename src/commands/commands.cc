@@ -29,6 +29,7 @@ constexpr std::array kAll = {
     Command::kMissing,     Command::kReport,       Command::kLicenses,
     Command::kAbout,       Command::kActivity,     Command::kSavePicture,
     Command::kCopyLaunch,  Command::kCopyLink,     Command::kOwnModel,
+    Command::kTakeApart,
 };
 
 // The first reason that is not "".
@@ -101,8 +102,10 @@ CommandText TextOf(Command command) {
     case Command::kSaveAs:
       return {"Save &as…", "Ctrl+Shift+S"};
     case Command::kSaveTemplate:
-      return {"Save as &template…", "Ctrl+G",
-              "Keeps this pipeline to be used as one box in others"};
+      return {
+          "Save as &Template…", "Ctrl+G",
+          "Keeps the selected elements, or the whole pipeline, to be used as "
+          "one box here and in others"};
     case Command::kNewProject:
       return {"New Pro&ject…", "Ctrl+Shift+N",
               "A folder that keeps the pipelines of one job together"};
@@ -164,6 +167,10 @@ CommandText TextOf(Command command) {
     case Command::kDuplicate:
       return {"D&uplicate", "Ctrl+D",
               "The same once more, not linked to the rest"};
+    case Command::kTakeApart:
+      return {"Ta&ke the Template Apart", "Ctrl+Shift+G",
+              "Puts its elements in its place, to change them in this pipeline "
+              "only"};
     case Command::kSelectAll:
       return {"Select &All", "Ctrl+A"};
     case Command::kSettings:
@@ -290,6 +297,9 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kDuplicate:
       return FirstOf(
           {Studio(s), Edit(s), If(!s.has_box, "No element is selected")});
+    case Command::kTakeApart:
+      return FirstOf({Studio(s), Edit(s),
+                      If(!s.has_template, "No template's box is selected")});
     case Command::kCopy:  // changes nothing: also while it runs
       return FirstOf({Studio(s), If(!s.has_box, "No element is selected")});
     case Command::kPaste:

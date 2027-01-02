@@ -191,15 +191,4 @@ bool FileFlow::SaveAs() {
   return true;
 }
 
-void FileFlow::SaveTemplate() {
-  const auto name = prompt_.AskName("Save as template", "Template name", "");
-  if (!name) return;
-  if (auto why = session_.SaveTemplate(*name, false)) {
-    prompt_.ShowError(*why);
-    return;
-  }
-  hooks_.say("Saved as template " + *name);
-  hooks_.saved();
-}
-
 }  // namespace gps::ui

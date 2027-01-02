@@ -34,7 +34,7 @@ class FileFlow {
   struct Hooks {
     std::function<void(From)> opened;  // another document is here
     std::function<void()> refused;     // an import came to nothing
-    std::function<void()> saved;       // a file or a template was written
+    std::function<void()> saved;       // a file was written
     std::function<void(int)> busy;     // +1, then -1: work off the GUI thread
     std::function<void(const std::string&)> say;  // a short word of success
     std::function<void()> changed_on_disk;  // not saved: that is asked first
@@ -61,7 +61,6 @@ class FileFlow {
   // Where it is told to, without a question; the string says why not.
   std::optional<std::string> SaveTo(const std::string& path, bool overwrite);
   bool SaveAs();
-  void SaveTemplate();
 
  private:
   using Opening =

@@ -369,11 +369,13 @@ int main() {
   GPS_CHECK(std::holds_alternative<Plan>(library.Plan()));  // not saved yet
   GPS_CHECK(library.TemplateFiles().size() == 1 &&
             library.TemplateFiles()[0].name == "cam");
-  GPS_CHECK(!library.SaveTemplate("two", false) &&
+  GPS_CHECK(!library.SaveTemplate(library.graph(), "two", false) &&
             library.TemplateFiles().size() == 2 && library.modified());
-  GPS_CHECK(Says(library.SaveTemplate("two", false), "already") &&
-            !library.SaveTemplate("two", true));
-  GPS_CHECK(Says(Session(engine, {}).SaveTemplate("x", false), "no library"));
+  GPS_CHECK(
+      Says(library.SaveTemplate(library.graph(), "two", false), "already") &&
+      !library.SaveTemplate(library.graph(), "two", true));
+  GPS_CHECK(
+      Says(Session(engine, {}).SaveTemplate({}, "x", false), "no library"));
   GPS_CHECK(!library.Save(folder.path() + "/else/l.conf", false) &&
             os::Exists(folder.path() + "/else/templates/cam.conf"));
   Session alone(engine, {});  // it runs from where it was saved

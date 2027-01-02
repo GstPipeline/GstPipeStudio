@@ -37,6 +37,17 @@ struct PackageAnswer {
   Make make = Make::kLibrary;
 };
 
+// A template to be made: what it would hold, in words.
+struct TemplateQuestion {
+  std::string about;
+  bool has_place = false;  // some boxes: the new one may stand for them
+  std::string why_not;     // "": it can
+};
+struct TemplateAnswer {
+  std::string name;
+  bool in_place = false;
+};
+
 class Prompt {
  public:
   Prompt() = default;
@@ -75,6 +86,8 @@ class Prompt {
   // where the answer says.
   virtual std::optional<std::string> AskProject(
       const std::string& location) = 0;
+  virtual std::optional<TemplateAnswer> AskTemplate(
+      const TemplateQuestion& question) = 0;
   // proposed: what the fields start with. Taken only with a name and a folder.
   virtual std::optional<PackageAnswer> AskPackage(
       const PackageAnswer& proposed) = 0;
@@ -116,6 +129,8 @@ class DialogPrompt : public Prompt {
   std::optional<std::string> AskNewFile(const std::string& title,
                                         const std::string& at) override;
   std::optional<std::string> AskProject(const std::string& location) override;
+  std::optional<TemplateAnswer> AskTemplate(
+      const TemplateQuestion& question) override;
   std::optional<PackageAnswer> AskPackage(
       const PackageAnswer& proposed) override;
   std::optional<ElementAnswer> AskElement(

@@ -850,6 +850,11 @@ void Window::ShowMenu(const QPoint& at) {
     add({Command::kDelete});
   } else if (!BoxesIn(selection).empty()) {
     add({Command::kCut, Command::kCopy, Command::kDuplicate, Command::kDelete});
+    menu->addAction(action(Command::kSaveTemplate));
+    if (action(Command::kTakeApart)->isEnabled()) {
+      menu->addAction(action(Command::kTakeApart));
+    }
+    menu->addSeparator();
   }
   QAction* element = menu->addAction("Add an Element…");
   element->setEnabled(can_edit);

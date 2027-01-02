@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -39,6 +40,8 @@ struct Edited {
                                      // removed again
   std::vector<std::string> warnings;
 };
+// Several elements in one field: "a, b".
+std::set<std::string> NamesIn(const std::string& text);
 // What each operation takes, for a program to list:
 // {"operations":[{"name","help","fields":[{"name","help","required"}]}]}.
 std::string OperationsJson();

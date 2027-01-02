@@ -94,6 +94,11 @@ void EditFlow::Do(Command command) {
     case Command::kDelete:
       Delete();
       break;
+    case Command::kTakeApart:
+      if (const auto* box = std::get_if<std::string>(&canvas_.selection())) {
+        AddNew([name = *box](doc::Editor& e) { return e.Open(name); });
+      }
+      break;
     case Command::kArrange:
       arrangement_.LayOut(session_.at());
       canvas_.Redraw();

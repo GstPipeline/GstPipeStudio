@@ -18,7 +18,7 @@ The words of GStreamer, one sentence each, the most needed first.
 | **Factory** | The kind of an element (`videoconvert`); the element itself has a name of its own (`videoconvert_1`). |
 | **Plugin** | A file with one or more elements in it. |
 | **Bin** | Several elements that look like one. |
-| **Template** | A pipeline saved to be used as one box in others. |
+| **Template** | A pipeline, or some boxes of one, [saved to be used as one box](deepstream.md#the-same-row-in-the-next-pipeline) in others. |
 | **Live** | Data that comes in its own time and does not wait: a camera, a microphone. |
 | **Latency** | How late something is shown, on purpose or not. |
 | **Clock** | What says when each picture is due. |

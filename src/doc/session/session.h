@@ -165,9 +165,12 @@ class Session {
   // libraries'.
   TemplateSource templates() const;
   std::vector<TemplateFile> TemplateFiles() const;
-  std::optional<std::string> SaveTemplate(
-      const std::string& name,
-      bool overwrite) const;  // the document as one; the string: why not
+  bool InLibrary(const TemplateFile& file) const;  // the user's own
+  // Into the user's own library; the string: why not. What is to be in it is
+  // doc.extraction's.
+  std::optional<std::string> SaveTemplate(const model::Graph& content,
+                                          const std::string& name,
+                                          bool overwrite) const;
 
  private:
   void Start(model::Graph graph);  // a new history: graph, as its file says

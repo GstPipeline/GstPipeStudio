@@ -16,11 +16,11 @@ enum class Command {
   kOpen,
   kSave,
   kSaveAs,
-  kSaveTemplate,
-  kNewProject,   // a folder of pipelines (doc.projectfile)
-  kOpenProject,  // one of them, or any folder
-  kHistory,      // the document's earlier versions, listed
-  kActivity,     // what AI clients did, listed
+  kSaveTemplate,  // the selected boxes, or the document (doc.extraction)
+  kNewProject,    // a folder of pipelines (doc.projectfile)
+  kOpenProject,   // one of them, or any folder
+  kHistory,       // the document's earlier versions, listed
+  kActivity,      // what AI clients did, listed
   kImport,
   kExport,       // the document as a shared library (ship.package)
   kSavePicture,  // the document drawn (doc.picture)
@@ -38,6 +38,7 @@ enum class Command {
   kCopy,
   kPaste,
   kDuplicate,
+  kTakeApart,  // a template's box: its elements come in its place
   kDelete,
   kSelectAll,
   kFind,        // boxes of the pipeline, by what is typed
@@ -76,10 +77,11 @@ struct State {
   bool can_undo = false;
   bool can_redo = false;
   bool has_selection = false;
-  bool has_box = false;     // it is elements or templates, not a link
-  bool by_hand = false;     // a box was moved: the layout is not the studio's
-  bool validating = false;  // or it is about to be, after an edit
-  bool run_wanted = false;  // Run was pressed meanwhile
+  bool has_box = false;       // it is elements or templates, not a link
+  bool has_template = false;  // it is one template's box
+  bool by_hand = false;       // a box was moved: the layout is not the studio's
+  bool validating = false;    // or it is about to be, after an edit
+  bool run_wanted = false;    // Run was pressed meanwhile
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI
   bool reading = false;   // that is a gst-launch command: it can be given up

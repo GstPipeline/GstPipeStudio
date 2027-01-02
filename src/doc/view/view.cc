@@ -311,7 +311,9 @@ std::optional<std::string> OfferOf(const Session& session, Library& library,
   const auto it = pads.find(box);
   if (it == pads.end()) return std::nullopt;
   for (const model::PadTemplateInfo& p : it->second) {
-    if (p.is_src && p.name == key->template_name) return p.caps;
+    if (p.is_src && (p.name == key->template_name || p.name == pad)) {
+      return p.caps;
+    }
   }
   return std::nullopt;
 }

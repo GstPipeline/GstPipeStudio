@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDialog>
@@ -40,6 +41,7 @@ namespace gps::qtui {
 namespace {
 
 constexpr QSize kLinesSize(640, 280);
+constexpr int kAboutWidth = 460;
 constexpr const char* kConfFilter = "Pipelines (*.conf)";
 
 std::optional<std::string> Path(const QString& chosen, std::string& folder) {
@@ -232,6 +234,45 @@ std::optional<std::string> DialogPrompt::AskProject(
   dialog.resize(480, dialog.sizeHint().height());
   if (dialog.exec() != QDialog::Accepted) return std::nullopt;
   return path().toStdString();
+}
+
+std::optional<TemplateAnswer> DialogPrompt::AskTemplate(
+    const TemplateQuestion& question) {
+  QDialog dialog(parent_);
+  dialog.setWindowTitle("Save as Template");
+  auto* about = new QLabel(Q(question.about));
+  about->setWordWrap(true);
+  auto* name = new QLineEdit;
+  name->setPlaceholderText("find-people");
+  auto* in_place = new QCheckBox("Use it here too, in their place");
+  in_place->setEnabled(question.why_not.empty());
+  in_place->setChecked(question.why_not.empty());
+  auto* why = new QLabel("Not here: " + Q(question.why_not));
+  why->setWordWrap(true);
+  auto* buttons =
+      new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+  auto* form = new QFormLayout(&dialog);
+  form->addRow(about);
+  form->addRow("Name", name);
+  if (question.has_place) form->addRow(in_place);
+  if (question.has_place && !question.why_not.empty()) form->addRow(why);
+  form->addRow(buttons);
+  const auto show = [buttons, name] {
+    buttons->button(QDialogButtonBox::Save)
+        ->setEnabled(!name->text().trimmed().isEmpty());
+  };
+  QObject::connect(name, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
+  show();
+  name->setFocus();
+  dialog.setMinimumWidth(kAboutWidth);
+  dialog.resize(kAboutWidth, form->totalHeightForWidth(kAboutWidth));
+  if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+  return TemplateAnswer{name->text().trimmed().toStdString(),
+                        question.has_place && in_place->isChecked()};
 }
 
 std::optional<PackageAnswer> DialogPrompt::AskPackage(

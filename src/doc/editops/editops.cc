@@ -121,10 +121,7 @@ Why AddAfter(Editing& e, const json::Value& op) {
 }
 Why Duplicate(Editing& e, const json::Value& op) {
   std::set<std::string> boxes;
-  std::istringstream names(Text(op, "element"));
-  for (std::string name; std::getline(names, name, ',');) {
-    name.erase(0, name.find_first_not_of(' '));
-    name.erase(name.find_last_not_of(' ') + 1);
+  for (const std::string& name : NamesIn(Text(op, "element"))) {
     const auto it = e.called.find(name);
     boxes.insert(it == e.called.end() ? name : it->second);
   }
@@ -139,6 +136,10 @@ Why AddTemplate(Editing& e, const json::Value& op) {
   return Named(
       e, op,
       e.editor.AddTemplate(Text(op, "template"), PropertiesOf(op, "props")));
+}
+
+Why OpenTemplate(Editing& e, const json::Value& op) {
+  return Named(e, op, e.editor.Open(e.Element(op, "element")));
 }
 
 using Changes =
@@ -267,6 +268,11 @@ const std::vector<Operation>& Operations() {
         {"x", Type::kNumber},
         {"y", Type::kNumber}},
        AddTemplate},
+      {"open_template",
+       "puts the elements of a template in its box's place, to change them in "
+       "this pipeline only",
+       {{"element", Type::kText, "the box's name", kRequired}},
+       OpenTemplate},
       {"duplicate_element",
        "adds another one with the same properties; it is not linked. Of "
        "several, the links between them come too",
@@ -461,6 +467,17 @@ void Write(json::Writer& w, const Remedy& remedy) {
       put({each->factory, pad, false, each->settings, ""});
     }
   }
+}
+
+std::set<std::string> NamesIn(const std::string& text) {
+  std::set<std::string> all;
+  std::istringstream names(text);
+  for (std::string name; std::getline(names, name, ',');) {
+    name.erase(0, name.find_first_not_of(' '));
+    name.erase(name.find_last_not_of(' ') + 1);
+    if (!name.empty()) all.insert(name);
+  }
+  return all;
 }
 
 std::variant<Edited, std::string> Apply(model::Graph& graph,

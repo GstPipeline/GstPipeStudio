@@ -70,10 +70,11 @@ Example:
 
 ## Templates
 A template is a pipeline with a pad or more left open, used as one element in others; its exposed properties are its parameters.
-- Make one: build it, `expose_param` what is to differ from use to use, `save_template`. `complete` is false then: a pad is open.
+- Make one: build it, `expose_param` what is to differ from use to use, `save_template`; its `elements` takes only some of them.
+  `complete` is false for a template by itself: a pad is open. `open_template` puts the elements back in the box's place.
 - Use it: `add_template` with its parameters in `props`; `set_property` changes one later. When it has several open pads, `srcPad` and
   `sinkPad` are `<element inside>.<pad>`, as `inspect_template` lists them.
-- It is a reference: saved again, it changes every pipeline that uses it.
+- It is a reference. A saved pipeline keeps the template in `templates/` beside it and uses that one from then on.
 - A validation and a measurement name the elements inside it: they have names of their own there.
 
 ## Reading a validation

@@ -272,11 +272,14 @@ const std::vector<Tool>& Tools() {
        {},
        InspectTemplate},
       {"save_template",
-       "Saves the document as a template, to be put into other pipelines with "
+       "Saves the document, or some of its elements, as a template, to be put "
+       "into other pipelines with "
        "edit_pipeline's add_template: leave open the pads they link, "
        "expose the properties they set. The document stays as it is and is not "
        "saved by it.",
        {{"name", Type::kText, "the template's name", kRequired},
+        {"elements", Type::kText,
+         "only these, with a comma between them; all when not given"},
         {"overwrite", Type::kFlag, "true: also in place of one that is there"}},
        {"saved", "save", "the template {/name}"},
        SaveTemplate,

@@ -37,6 +37,7 @@
 #include "ui/codeflow/codeflow.h"
 #include "ui/editflow/editflow.h"
 #include "ui/exportflow/exportflow.h"
+#include "ui/extractflow/extractflow.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/modelflow/modelflow.h"
 #include "ui/runflow/runflow.h"
@@ -219,6 +220,7 @@ class Document : public QWidget {
   CodePane* code_;
   FileFlow files_;
   EditFlow edits_;
+  ExtractFlow extracts_;
   RunFlow runs_;
   ExportFlow exports_;
   ModelFlow models_;

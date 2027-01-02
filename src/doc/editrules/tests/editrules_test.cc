@@ -481,6 +481,29 @@ void References() {
           "queue.sink <queue.src <identity.src wavparse.sink <wavparse.src "
           "decodebin.sink compositor.sink_%u <compositor.src"));
 
+  Graph ways =
+      With({"tee", "k1"});  // two outputs asked for, one goes on inside
+  ways.Find("tee")->request_src["src_%u"] = 2;
+  ways.Add(Graph::Link{{"tee", "src_%u", 0}, {"k1", "sink"}, "", {}});
+  open.clear();
+  for (const auto& p : doc::OpenPads(ways, g_engine)) open += p.name + " ";
+  GPS_CHECK_EQ(open, std::string("tee.sink tee.src_%u#1 "));
+  Graph uses = With({"v1", "k2"});
+  Editor of_ways(uses, g_engine,
+                 [&](const std::string&) -> std::variant<Graph, std::string> {
+                   return ways;
+                 });
+  GPS_CHECK(
+      std::holds_alternative<Editor::Added>(of_ways.AddTemplate("ways", {})));
+  const std::string box = uses.templates()[0].id;
+  Ok(of_ways.Connect({"v1", "", box, ""}, ""));
+  Ok(of_ways.Connect({box, "", "k2", ""}, ""));
+  Refused(of_ways.Connect({box, "tee.src_%u#1", "k2", ""}, ""), "linked");
+  GPS_CHECK(std::holds_alternative<Editor::Added>(of_ways.Open(box)));
+  GPS_CHECK(uses.templates().empty() && uses.elements().size() == 4 &&
+            uses.links().size() == 3);
+  GPS_CHECK(std::holds_alternative<std::string>(of_ways.Open("v1")));
+
   Graph one = With({"queue"}), several = cam,
         g = With({"v1", "v2", "k1", "k2"});
   Editor e(g, g_engine,

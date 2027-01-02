@@ -35,6 +35,7 @@ class C_0015692005555645138032 {
 +FileText() const : const std::optional<std::string> &
 +FinishValidation(const doc::ValidationJob & job, engine::Report report) : std::optional<Validation>
 -Holds(std::string text) : void
++InLibrary(const doc::TemplateFile & file) const : bool
 +KeepMine() : void
 +LastSeen() const : const std::optional<engine::Report> &
 +Mirror(const std::string & path, std::string_view text, bool modified) : std::optional<std::string>
@@ -49,7 +50,7 @@ class C_0015692005555645138032 {
 +Redo() : void
 +Restore(const std::string & path, std::string_view text, const std::optional<std::string> & file_text = std::nullopt) : std::optional<std::string>
 +Save(const std::string & path, bool overwrite) : std::optional<std::string>
-+SaveTemplate(const std::string & name, bool overwrite) const : std::optional<std::string>
++SaveTemplate(const model::Graph & content, const std::string & name, bool overwrite) const : std::optional<std::string>
 -Show() : void
 -Start(model::Graph graph) : void
 +StartValidation(bool fresh = false) const : std::variant<ValidationJob,std::string>

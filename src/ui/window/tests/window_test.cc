@@ -159,6 +159,8 @@ struct Written : gps::qtui::Prompt {
   static constexpr const char* kCancel = "<cancel>";  // no answer
   std::deque<SaveAnswer> saves;
   std::deque<std::string> paths, names, lines;
+  std::deque<gps::qtui::TemplateAnswer> templates;
+  gps::qtui::TemplateQuestion asked;  // the last one
   std::deque<gps::qtui::PackageAnswer> packages;
   std::deque<gps::qtui::ElementAnswer> elements;
   std::deque<std::string> choices;          // the answers
@@ -196,6 +198,15 @@ struct Written : gps::qtui::Prompt {
     why = text;
     suggestion = suggested;
     return Next(lines);
+  }
+  std::optional<gps::qtui::TemplateAnswer> AskTemplate(
+      const gps::qtui::TemplateQuestion& question) override {
+    asked = question;
+    GPS_CHECK(!templates.empty());
+    if (templates.empty()) return std::nullopt;
+    const auto answer = templates.front();
+    templates.pop_front();
+    return answer;
   }
   std::optional<std::string> AskOpenPath() override { return Next(paths); }
   std::optional<std::string> AskSavePath() override { return Next(paths); }
@@ -1123,6 +1134,69 @@ void GoesOn(Window& w, Written& prompt) {
   GPS_CHECK(Settled(w));
 }
 
+// Two selected boxes are kept as a template; its box stands for them, until it
+// is taken apart.
+void OneBox(Window& w, Written& prompt) {
+  std::puts("-- selected boxes become one, and two again");
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  for (const char* factory : {"videotestsrc", "queue", "fakesink"}) {
+    emit Elements(w).FactoryAdded(factory);
+    GPS_CHECK(Settled(w));
+  }
+  const std::string v = Doc(w).elements()[0].name;
+  const std::string q = Doc(w).elements()[1].name;
+  const std::string k = Doc(w).elements()[2].name;
+  GPS_CHECK(!w.action(Command::kTakeApart)->isEnabled());
+  // Moved by hand: the new box comes where they were.
+  const QPoint was = *Canvas(w).Where(Selection(q));
+  Drag(w, was, was + QPoint(40, 80));
+  GPS_CHECK(Settled(w));
+  const auto select = [&] {
+    Canvas(w).Select(gps::ui::Of({q, k}));
+    prompt.templates.push_back({"see it", true});
+    w.action(Command::kSaveTemplate)->trigger();
+    GPS_CHECK(Settled(w));
+  };
+  select();
+  GPS_CHECK(Contains(prompt.asked.about, "queue and fakesink") &&
+            Contains(prompt.asked.about, "Comes in at: " + q + ".sink") &&
+            prompt.asked.has_place && prompt.asked.why_not.empty());
+  GPS_CHECK(prompt.errors.empty());
+  GPS_CHECK(Doc(w).elements().size() == 1 && Doc(w).links().size() == 1 &&
+            Doc(w).templates().size() == 1);
+  const std::string box = Doc(w).templates()[0].id;
+  GPS_CHECK(Canvas(w).selection() == Selection(box));
+  GPS_CHECK_EQ(Elements(w).shown(), 6);  // it is in the list
+  Shoot(w, "window-one-box");
+
+  w.action(Command::kUndo)->trigger();  // the boxes; the template stays
+  Canvas(w).Select(gps::ui::Of({v, k}));
+  prompt.templates.push_back({"", false});
+  w.action(Command::kSaveTemplate)->trigger();
+  GPS_CHECK(Contains(prompt.asked.about, "though between them: " + q));
+  GPS_CHECK(prompt.errors.size() == 1);  // it has no name
+  prompt.errors.clear();
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).templates().empty());
+  prompt.whether.push_back(false);  // over the one of that name?
+  select();
+  GPS_CHECK(Contains(prompt.why, "already") && Doc(w).elements().size() == 3);
+  w.action(Command::kRedo)->trigger();
+  GPS_CHECK(Settled(w));
+
+  Click(w, Selection(box));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.action(Command::kTakeApart)->isEnabled());
+  w.action(Command::kTakeApart)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 2 &&
+            Doc(w).templates().empty());
+  GPS_CHECK(gps::ui::BoxesIn(Canvas(w).selection()).size() == 2);
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+}
+
 // Boxes put by hand, several at once, copied to another tab.
 void ByHand(Window& w, Written& prompt) {
   std::puts("-- a box moved: no change of the document, undone in its turn");
@@ -2004,8 +2078,11 @@ int main(int argc, char** argv) {
   GPS_CHECK(gps::os::Exists(folder.path() + "/a.conf") &&
             !w.session().modified());
   GPS_CHECK(Contains(w.windowTitle().toStdString(), "a.conf —"));
-  prompt.names.push_back("mine");
+  Canvas(w).Select(std::monostate{});
+  prompt.templates.push_back({"mine", false});
   w.action(Command::kSaveTemplate)->trigger();
+  GPS_CHECK(Contains(prompt.asked.about, "The whole pipeline") &&
+            !prompt.asked.has_place);
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Elements(w).shown(), 5);
 
@@ -2026,6 +2103,8 @@ int main(int argc, char** argv) {
   emit w.document().problems().ElementClicked("queue_2");
   GPS_CHECK(Canvas(w).selection() == Selection("queue_2"));
   Shoot(w, "window-problems");
+
+  OneBox(w, prompt);
 
   std::puts("-- Delete on the canvas removes what is selected");
   Click(w, model::SrcPadKey{"videotestsrc_0", "src", -1});
